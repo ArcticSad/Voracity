@@ -1,11 +1,12 @@
 // Headless bot-vs-bot battles: the balance harness.
 // node scripts/duel.mjs --seeds 1-4 --biome dunes --size 112 --a choir --b rot --diff 1 --minutes 20 [--json]
+// --diffA / --diffB give one side its own difficulty.
 import { fileURLToPath } from 'node:url';
 import { World, DT } from '../src/sim/world.js';
 import { createAI } from '../src/sim/ai/ai.js';
 
 function parseArgs(argv) {
-  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, minutes: 20, json: false };
+  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i].replace(/^--/, '');
     if (k === 'json') o.json = true;
@@ -16,14 +17,17 @@ function parseArgs(argv) {
   return o;
 }
 
-export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, minutes = 20 } = {}) {
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20 } = {}) {
+  const skill = [diffA || diff, diffB || diff];
   const ais = [];
-  const aiFactory = (world, id) => { const ai = createAI(world, id); ais[id] = ai; return ai; };
+  const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id] }); ais[id] = ai; return ai; };
   const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: diff, aiFactory, start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
   const aiMs = [0, 0];
-  let aiMax = 0;
+  let aiMax = 0, slow = 0;
+  const tier3 = [null, null];
+  let psy9 = null;
   for (const [i, ai] of ais.entries()) {
     const step = ai.step;
     ai.step = (dt) => {
@@ -32,6 +36,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
       const d = performance.now() - t;
       aiMs[i] += d;
       if (d > aiMax) aiMax = d;
+      if (d > 4) slow++;
     };
   }
 
@@ -67,6 +72,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
     for (const e of world.events) {
       if (e.team !== 0 && e.team !== 1) continue;
       const m = marks[e.team];
+      if (e.type === 'hatch' && (e.kind === 'behemoth' || e.kind === 'mindreaver')) tier3[e.team] ??= mmss();
       if (e.type === 'hatch') made[e.team][e.kind] = (made[e.team][e.kind] ?? 0) + 1;
       else if (e.type === 'death') lost[e.team][e.kind] = (lost[e.team][e.kind] ?? 0) + 1;
       else if (e.type === 'destroyed') organsLost[e.team][e.kind] = (organsLost[e.team][e.kind] ?? 0) + 1;
@@ -75,6 +81,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
       } else if (e.type === 'reject') rejects++;
     }
     world.events.length = 0;
+    if (world.tick === Math.round(540 / DT)) psy9 = [0, 1].map((id) => +(world.teams[id].psyche / world.teams[id].psycheCap).toFixed(2));
     if (world.tick % Math.round(120 / DT) === 0) snapshot();
   }
   if (world.over || world.tick % Math.round(120 / DT) !== 0) snapshot();
@@ -86,7 +93,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
     duration: +(world.time / 60).toFixed(1),
     firstWave: ais.map((x) => x.debug.army.log.firstWave && Math.round(x.debug.army.log.firstWave)),
     waves: ais.map((x) => x.debug.army.waves),
-    marks, made, lost, organsLost, series, rejects,
+    tier3, psy9, slow, marks, made, lost, organsLost, series, rejects,
     tickMs: +((performance.now() - t0) / world.tick).toFixed(3),
     aiMs: aiMs.map((v) => +(v / world.tick).toFixed(3)),
     aiMaxMs: +aiMax.toFixed(1),

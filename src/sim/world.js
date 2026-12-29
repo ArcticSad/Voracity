@@ -9,6 +9,8 @@ import { initUnits, stepUnits, handleUnitCommand } from './units.js';
 import { initProjectiles, stepProjectiles } from './projectiles.js';
 import { stepTurrets } from './combat.js';
 import { usePower, stepPowers } from './powers.js';
+import { initHazards, stepHazards } from './hazards.js';
+import { initBoss, applyAffixes, stepBoss } from './boss.js';
 import * as build from './build.js';
 import { initLogistics, stepLogistics } from './logistics.js';
 import { initProduction, stepProduction, stepPsyche } from './production.js';
@@ -74,6 +76,7 @@ export class World {
       if (team.kind === 'neutral') continue;
       team.strain = STRAINS[team.strain] ? team.strain : team.id === 0 ? 'choir' : 'rot';
       team.boons = [...(boons[team.id] ?? [])];
+      team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
       recompute(this, team.id);
       const pool = team.id === 0 && start ? start : DEFAULT_START;
       for (const [k, v] of Object.entries(pool)) team.pool[RI[k]] = v;
@@ -89,6 +92,11 @@ export class World {
     }
     initCreep(this);
     initUnits(this);
+    if (this.teams[1].heartId) {
+      applyAffixes(this);
+      if (opts.boss) initBoss(this);
+    }
+    if (opts.hazards !== false) initHazards(this);
     initProjectiles(this);
     initMilestones(this);
     stepPsyche(this);
@@ -134,6 +142,8 @@ export class World {
     stepUnits(this, DT);
     stepTurrets(this, DT);
     stepPowers(this, DT);
+    stepHazards(this, DT);
+    stepBoss(this, DT);
     stepProjectiles(this, DT);
     if (this.tick % 4 === 0) stepCreep(this, DT * 4);
     if (this.tick % 5 === 0) stepFog(this);

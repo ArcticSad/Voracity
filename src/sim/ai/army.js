@@ -55,7 +55,10 @@ export class Army {
     this.mine = [];
     this.foesVisible = [];
     this.log = { firstWave: null, firstContact: null };
-    this.harassAt = 240;
+    this.harassAt = difficulty < 1 ? 600 : 240;
+    this.final = false;
+    this.allIn = false;
+    this.packAt = 0;
   }
 
   issue(cmd) { this.world.issue(this.team, cmd); }
@@ -176,6 +179,10 @@ export class Army {
   }
 
   pickTarget(from) {
+    if (this.allIn) {
+      const h = [...this.seenOrgans.values()].find((o) => o.kind === 'heart');
+      return h ? { x: h.x, y: h.y, id: h.id } : { x: this.foe.x, y: this.foe.y };
+    }
     // in the last push nothing matters but the Heart
     if (this.final && dist(from.x, from.y, this.foe.x, this.foe.y) < 30) {
       const h = [...this.seenOrgans.values()].find((o) => o.kind === 'heart');
@@ -237,8 +244,13 @@ export class Army {
       if (s && s.order.t === 'idle' && !s.queue.length && t - this.scoutSent > 3) { this.scout = null; this.scoutAt = t + 75; }
     }
 
+    // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
+    const pace = Math.min(1, this.difficulty);
+    this.escalation = Math.max(0, Math.min(1, (t * pace - 780) / 240));
+    this.allIn = t * pace > 960;
+
     // defence first
-    if (this.threat) {
+    if (this.threat && !this.allIn) {
       const nearFoe = wave.length && wave.every((u) => dist(u.x, u.y, this.foe.x, this.foe.y) < 30);
       const atHeart = dist(this.threat.x, this.threat.y, this.home.x, this.home.y) < 14;
       if (wave.length && this.threatStr > this.homeStr * 1.2 && (!nearFoe || atHeart) && !this.final) {
@@ -247,7 +259,7 @@ export class Army {
       }
       if (clearing.length && this.threatStr > this.homeStr) { this.clearing.clear(); this.clearNest = null; }
       this.order('home', home, 'amove', this.threat.x, this.threat.y, 2);
-    } else this.order('home', home, 'amove', rally.x, rally.y, 6);
+    } else if (!this.allIn) this.order('home', home, 'amove', rally.x, rally.y, 6);
 
     this.stepNest(home, group(this.clearing));
     this.stepWave(home.filter((u) => !this.clearing.has(u.id)), group(this.wave), rally);
@@ -280,7 +292,24 @@ export class Army {
 
   stepWave(home, wave, rally) {
     const { world, params } = this, t = world.time;
-    this.final = t > 900 || (this.waves >= 4 && t > 720);
+    const esc = this.escalation;
+    this.final = t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720);
+    if (this.allIn) {
+      this.clearing.clear();
+      this.clearNest = null;
+      // fresh bodies march in packs, not one by one into the turrets
+      if (home.length >= 10 || t - this.packAt > 35) {
+        this.packAt = t;
+        for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
+      }
+      if (this.state !== 'attack' && wave.length) {
+        this.state = 'attack';
+        this.waves++;
+        this.waveStart = sumStr(wave);
+        this.flank = null;
+        delete this.orderAt.wave;
+      }
+    }
     const ready = home.filter((u) => dist(u.x, u.y, this.home.x, this.home.y) < 34);
     const readyStr = sumStr(ready);
     const team = world.teams[this.team];
@@ -288,10 +317,11 @@ export class Army {
     // hold back the waves for a while when a guardian blocks the way to brimstone
     const hunting = this.wantNest?.alive && this.wantNest.level === 3 && t > 420 && t < 660 && this.waves >= 1;
     if (this.state !== 'attack' && !this.threat && !this.clearNest && !hunting) {
-      const first = (300 - params.aggression * 90) / Math.min(1.5, this.difficulty);
-      const need = Math.min(800, 150 + this.waves * 160 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35);
+      const first = this.difficulty < 1 ? 300 + (1 - this.difficulty) * 200
+        : (300 - params.aggression * 90) / Math.min(1.5, this.difficulty);
+      const need = Math.min(800, 150 + this.waves * 160 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
-      const ratio = 1.55 - params.aggression * 0.35;
+      const ratio = (1.55 - params.aggression * 0.35) * (1 - 0.45 * esc);
       const eager = t >= first && ready.length >= 6
         && (readyStr >= Math.max(need, known * ratio)
           || (capped && readyStr > need * 0.5)
@@ -337,6 +367,13 @@ export class Army {
     }
     if (this.flank) { this.order('wave', wave, 'amove', this.flank.x, this.flank.y, 3); return; }
     const tg = this.pickTarget(c);
+    // at the end nothing distracts from the Heart
+    if (this.allIn && tg.id && this.visibleAt(tg.x, tg.y)) {
+      const close = wave.filter((u) => u.targetId !== tg.id && !UNITS[u.kind].heal && dist(u.x, u.y, tg.x, tg.y) < 11);
+      if (close.length) this.issue({ t: 'attack', units: close.map((u) => u.id), target: tg.id });
+      this.order('wave', wave.filter((u) => u.targetId !== tg.id && dist(u.x, u.y, tg.x, tg.y) >= 11), 'amove', tg.x, tg.y, 3);
+      return;
+    }
     // bodies that have arrived at a visible organ are told to tear it down
     if (tg.id && this.visibleAt(tg.x, tg.y)) {
       const idle = wave.filter((u) => u.order.t === 'idle' && u.targetId == null && dist(u.x, u.y, tg.x, tg.y) < 12);

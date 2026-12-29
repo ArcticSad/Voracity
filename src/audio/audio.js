@@ -79,6 +79,8 @@ export function createAudio() {
       case 'destroyed': return (e.size ?? 2) <= 1 ? 'demolished' : 'boom';
       case 'explode': return e.kind === 'bile' ? 'bile' : e.kind === 'volatile' ? 'volatile' : 'boom';
       case 'power': return 'power_' + e.id;
+      case 'hazard': return SOUNDS[`hazard_${e.kind}`] && e.phase === 'strike' ? `hazard_${e.kind}` : e.phase === 'strike' ? 'boom' : e.phase === 'warn' ? 'power_quake' : e.type;
+      case 'boss': return e.phase === 'roar' || e.phase === 'tendril-warn' ? 'power_quake' : e.phase === 'quake' || e.phase === 'tendril' ? 'boom' : e.type;
       case 'gameover': return e.winner === 0 ? 'win' : 'lose';
       default: return e.type;
     }

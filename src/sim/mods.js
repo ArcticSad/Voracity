@@ -3,6 +3,7 @@ import { BOON_BY_ID } from '../config/boons.js';
 import { STRAINS } from '../config/strains.js';
 import { UNITS } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
+import { AFFIX_BY_ID } from '../config/affixes.js';
 
 const teamOf = (world, t) => (typeof t === 'object' ? t : world.teams[t]);
 
@@ -35,6 +36,8 @@ export function recompute(world, teamId) {
   if (strain) apply(strain);
   for (const id of team.boons ?? []) if (BOON_BY_ID[id]) apply(BOON_BY_ID[id]);
 
+  for (const id of team.affixes ?? []) if (AFFIX_BY_ID[id]) apply(AFFIX_BY_ID[id]);
+
   team.mods = mods;
   team.flags = flags;
   const old = team.powers ?? [];
@@ -49,7 +52,7 @@ export function recompute(world, teamId) {
     if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp'));
   }
   for (const b of world.buildings?.values() ?? []) {
-    if (b.team === team.id && BUILDINGS[b.kind]) rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp'));
+    if (b.team === team.id && BUILDINGS[b.kind]) rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp') * (b.hpMul ?? 1));
   }
 }
 

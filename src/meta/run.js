@@ -2,6 +2,7 @@
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS } from '../config/strains.js';
+import { AFFIXES } from '../config/affixes.js';
 import { mulberry32 } from '../sim/util.js';
 
 export const LAYERS = 6;
@@ -52,6 +53,20 @@ export const EVENTS = [
     { text: 'Harvest. +180 calcite and +40 chitin at each battle start.', effect: { bonus: { calcite: 180, chitin: 40 } } },
     { text: 'Plant your own dead. Gain a rare evolution; future rivals gain 1 evolution.', effect: { rare: 1, rivalBoon: 1 } },
   ] },
+  { id: 'drowned_choir', title: 'The Drowned Voices', text: 'Under a still pool, something is singing your song, slightly wrong.', choices: [
+    { text: 'Take the verse you lack. Gain a rare evolution; rivals grow fiercer.', effect: { rare: 1, difficulty: 0.1 } },
+    { text: 'Drain the pool. +40 ichor and +30 bile at each battle start.', effect: { bonus: { ichor: 40, acid: 30 } } },
+    { text: 'Sing back until it stops. Gain 2 essence.', effect: { essence: 2 } },
+  ] },
+  { id: 'glass_egg', title: 'An Egg of Glass', text: 'Warm, clear, and very old. Something inside turns to watch you.', choices: [
+    { text: 'Hatch it inside you. Gain an apex evolution, lose a random one; future rivals gain 1 evolution.', effect: { apex: 1, lose: 1, rivalBoon: 1 } },
+    { text: 'Grind the shell. +150 calcite and +50 chitin at each battle start.', effect: { bonus: { calcite: 150, chitin: 50 } } },
+  ] },
+  { id: 'long_fast', title: 'The Long Fast', text: 'Nothing lives here. Hunger could be taught to cut deeper.', choices: [
+    { text: 'Fast. Lose 100 biomass at each battle start, gain 2 rare evolutions.', effect: { rare: 2, bonus: { biomass: -100 } } },
+    { text: 'Gnaw the old roots. Gain a common evolution and +80 biomass at each battle start.', effect: { common: 1, bonus: { biomass: 80 } } },
+    { text: 'Move on. The rivals you face are weakened.', effect: { difficulty: -0.1 } },
+  ] },
 ];
 
 const FEAST_BONUSES = [
@@ -60,6 +75,8 @@ const FEAST_BONUSES = [
   { text: 'Hoard plate: +60 chitin at each battle start.', effect: { bonus: { chitin: 60 } } },
   { text: 'Sip the deep: +60 ichor and +30 neurogel at each battle start.', effect: { bonus: { ichor: 60, neurogel: 30 } } },
   { text: 'Brew bile: +60 brimstone and +30 bile at each battle start.', effect: { bonus: { brimstone: 60, acid: 30 } } },
+  { text: 'Crack the marrow: +150 calcite at each battle start, and 2 essence.', effect: { bonus: { calcite: 150 }, essence: 2 } },
+  { text: 'Feed in the open: +300 biomass and +150 calcite at each battle start; rivals grow fiercer.', effect: { bonus: { biomass: 300, calcite: 150 }, difficulty: 0.1 } },
 ];
 
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
@@ -71,6 +88,12 @@ function rivalBoons(rng, n) {
     if (id) team.boons.push(id);
   }
   return team.boons;
+}
+
+/** Its own stream, so affixes never reshuffle the rest of a seeded run. */
+function rollAffixes(seed, n) {
+  const rng = mulberry32((seed ^ 0x41464658) >>> 0), pool = AFFIXES.map((a) => a.id);
+  return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
 }
 
 export function newRun(seed = Date.now() >>> 0, strainId = 'choir') {
@@ -122,6 +145,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir') {
     names.add(node.name);
     if (node.type === 'boss') node.name = 'The Maw of the First Hunger';
     node.rivalBoons = rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0));
+    if (node.type === 'elite') node.affixes = rollAffixes(node.seed, l >= 4 ? 2 : 1);
 
     if (node.type === 'mutation') {
       const fresh = EVENTS.filter((e) => !used.has(e.id));
@@ -171,8 +195,28 @@ export function completeRegion(run, { boons, stats } = {}) {
   run.layer = node.layer + 1;
   run.essence += { battle: 2, elite: 4, boss: 10 }[node.type] ?? 1;
   run.history.push({ id: node.id, type: node.type, name: node.name, stats: stats ?? null });
+  if (node.type === 'elite') offerSpoils(run, node);
   if (node.type === 'boss') run.won = true;
   return run;
+}
+
+/** Elite victory: three rare-or-better evolutions, one of which must be taken before moving on. */
+function offerSpoils(run, node) {
+  const picks = rollBoons(mulberry32((node.seed ^ 0x53504f49) >>> 0), { boons: run.boons }, 3, (x) => x.rarity !== 'common');
+  if (!picks.length) return;
+  run.reward = {
+    id: node.id, type: 'reward', name: node.name,
+    event: { id: 'spoils', title: 'Spoils of the Entrenched', text: 'Its Heart was old and well fed. Take one shape from it.' },
+    choices: picks.map((id) => ({ text: `${BOON_BY_ID[id].name} (${BOON_BY_ID[id].rarity}). ${BOON_BY_ID[id].desc}`, effect: { boon: id } })),
+  };
+}
+
+export function claimReward(run, choiceIndex) {
+  const choice = run.reward?.choices[choiceIndex];
+  if (!choice) return null;
+  run.boons.push(choice.effect.boon);
+  delete run.reward;
+  return { text: choice.text, gained: [choice.effect.boon], lost: [] };
 }
 
 export function battleConfig(run, node) {
@@ -184,6 +228,8 @@ export function battleConfig(run, node) {
     strains: [run.strain, node.rival],
     boons: [[...run.boons], [...node.rivalBoons, ...extra]],
     aiTeams: [1],
+    affixes: [...(node.affixes ?? [])],
+    boss: node.type === 'boss',
     difficulty: Math.round((node.difficulty + run.difficultyBonus) * 100) / 100,
     start,
   };

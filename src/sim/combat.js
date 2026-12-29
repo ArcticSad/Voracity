@@ -32,6 +32,10 @@ export function stats(world, team, kind) {
       cd: unitStat(world, team, kind, 'cd'), speed: unitStat(world, team, kind, 'speed'),
       armor: unitStat(world, team, kind, 'armor'), heal: unitStat(world, team, kind, 'heal'),
     };
+    if (world.hazards?.wind) {
+      // bone wind: ranged bodies lose reach, melee runs with it
+      if (s.range >= 2) s.range *= 0.5; else s.speed *= 1.1;
+    }
     c.stats.set(key, s);
   }
   return s;
@@ -215,7 +219,7 @@ export function stepTurrets(world, dt) {
     b.cd = Math.max(0, (b.cd ?? 0) - dt);
     if (b.cd > 0) continue;
     const team = world.teams[b.team];
-    const range = t.range * mul(team, 'turret.range');
+    const range = t.range * mul(team, 'turret.range') * (world.hazards?.wind ? 0.5 : 1);
     const reach = (e) => edgeDist(b.cx, b.cy, e);
     let target = lookup(world, b.targetId, b.targetOrgan);
     if (!alive(world, target) || target.team === b.team || reach(target) > range || reach(target) < (t.minRange ?? 0) || !canSee(world, b.team, target)) {

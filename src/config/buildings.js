@@ -37,12 +37,12 @@ export const BUILDINGS = {
     cat: 'logistics', size: 2, hp: 400, cost: c(50, { calcite: 30 }), time: 8, hotkey: 'k', needsCreep: true, heartRange: 16, max: 4,
   },
   gnawer: {
-    name: 'Gnawer', desc: 'Chews biomass or calcite out of the ground, 0.2 a second per ore tile.',
-    cat: 'extract', size: 2, hp: 160, cost: c(30), time: 4, hotkey: 'q', needsCreep: true, ores: [1, 2], rate: 0.2,
+    name: 'Gnawer', desc: 'Chews biomass or calcite out of the ground, 0.26 a second per ore tile.',
+    cat: 'extract', size: 2, hp: 160, cost: c(30), time: 4, hotkey: 'q', needsCreep: true, ores: [1, 2], rate: 0.26,
   },
   proboscis: {
-    name: 'Proboscis', desc: 'Drinks ichor or brimstone from vents, 0.16 a second per ore tile.',
-    cat: 'extract', size: 2, hp: 160, cost: c(40, { calcite: 25 }), time: 5, hotkey: 'e', needsCreep: true, ores: [3, 4], rate: 0.16,
+    name: 'Proboscis', desc: 'Drinks ichor or brimstone from vents, 0.2 a second per ore tile.',
+    cat: 'extract', size: 2, hp: 160, cost: c(40, { calcite: 25 }), time: 5, hotkey: 'e', needsCreep: true, ores: [3, 4], rate: 0.2,
   },
   gizzard: {
     name: 'Gizzard', desc: '2 calcite + 1 biomass become 1 chitin.',

@@ -11,6 +11,8 @@ const NONE = 0, OUT = 1, IN = 2, CROSS = 3;
 const MAX_STATES = 30000;
 const SHORT_STATES = 5000; // supply lines start at the Heart: a long search means no way through
 
+// Planners are generators: they yield a rough cost in milliseconds so the AI can spread one
+// search over several ticks (deterministic: the cost is counted, never timed).
 export class Layout {
   constructor(world, teamId) {
     this.world = world;
@@ -28,6 +30,7 @@ export class Layout {
     this.best = new Float64Array(n * 4);
     this.from = new Int32Array(n * 4);
     this.stamp = new Int32Array(n * 4);
+    this.load = new Float32Array(n);  // matter per second a port-bound vein already carries
     this.gen = 0;
     this.heart = null;
     this.danger = [];         // wild nests still alive: stay out of their reach
@@ -38,11 +41,16 @@ export class Layout {
 
   nearNest(x, y, r = 10) { return this.danger.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < r * r); }
 
-  onRim(x, y) {
-    const h = this.heart;
-    return (x >= h.x && x < h.x + h.size && (y === h.y - 1 || y === h.y + h.size))
-      || (y >= h.y && y < h.y + h.size && (x === h.x - 1 || x === h.x + h.size));
+  /** Is (x,y) on the outer ring of organ b (corners excluded)? */
+  beside(b, x, y) {
+    return (x >= b.x && x < b.x + b.size && (y === b.y - 1 || y === b.y + b.size))
+      || (y >= b.y && y < b.y + b.size && (x === b.x - 1 || x === b.x + b.size));
   }
+
+  onRim(x, y) { return this.allPorts.some((p) => this.beside(p, x, y)); }
+
+  /** The finished port (Heart or Ventricle) covering (x,y), if any. */
+  portAt(x, y) { return this.ports.find((p) => x >= p.x && y >= p.y && x < p.x + p.size && y < p.y + p.size); }
 
   inside(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
 
@@ -81,6 +89,8 @@ export class Layout {
       if (isMine) own.push(b);
     }
     this.own = own;
+    this.allPorts = [this.heart, ...own.filter((b) => b.kind === 'ventricle')].filter(Boolean);
+    this.ports = this.allPorts.filter((b) => b.kind === 'heart' || b.progress >= 1);
     const veins = own.filter((b) => b.kind === 'vein' || b.kind === 'crossvein');
     for (const b of veins) {
       const i = b.y * W + b.x;
@@ -107,6 +117,30 @@ export class Layout {
     for (const b of veins) {
       if (this.cls[b.y * W + b.x] === OUT) this.rim(b.x, b.y, 1, (x, y) => { this.outAdj[y * W + x] = 1; });
     }
+    this.load.fill(0);
+    for (const b of own) {
+      if (!PRODUCER.has(b.kind)) continue;
+      const mouths = [];
+      this.rim(b.x, b.y, b.size, (x, y, d) => {
+        const v = this.at[y * W + x];
+        if (v && this.cls[y * W + x] === OUT && v.rot !== (d + 2) % 4) mouths.push(v);
+      });
+      for (const v of mouths) for (const i of this.downstream(v)) this.load[i] += this.rateOf(b.kind) / mouths.length;
+    }
+  }
+
+  rateOf(kind) { return EXTRACT.has(kind) ? BUILDINGS[kind].rate * 3.5 : 0.6; }
+
+  /** Vein tiles an item passes from vein v until it leaves the belts. */
+  downstream(v) {
+    const out = [];
+    let b = v, dir = v.rot, x = v.x, y = v.y;
+    for (let n = 0; n < 200 && b && (b.kind === 'vein' || b.kind === 'crossvein'); n++) {
+      if (b.kind === 'vein') { dir = b.rot; out.push(y * this.W + x); }
+      x += DX[dir]; y += DY[dir];
+      b = this.inside(x, y) ? this.at[y * this.W + x] : null;
+    }
+    return out;
   }
 
   /** Mark the input line(s) fed by something that offers items into (x,y) travelling `dir`. */
@@ -159,7 +193,7 @@ export class Layout {
       x += DX[dir]; y += DY[dir];
       b = this.inside(x, y) ? this.at[y * this.W + x] : null;
       if (!b) return IN; // dangling: treat as fragile
-      if (b.kind === 'heart') return OUT;
+      if (b.kind === 'heart' || b.kind === 'ventricle') return OUT;
       if (b.kind !== 'vein' && b.kind !== 'crossvein') return IN;
     }
     return IN;
@@ -211,13 +245,13 @@ export class Layout {
     for (let i = 0; i < n; i++) solid[i] = world.map.tile[i] !== 0 ? 1 : 0;
     const hatch = [];
     for (const b of this.own) {
-      if (BUILDINGS[b.kind].cat === 'logistics') continue;
+      if (BUILDINGS[b.kind].cat === 'logistics' && b.kind !== 'ventricle') continue;
       for (let y = b.y; y < b.y + b.size; y++) for (let x = b.x; x < b.x + b.size; x++) solid[y * W + x] = 1;
       if (BUILDINGS[b.kind].cat === 'hatch') hatch.push(b);
     }
     for (const e of extra) {
       const s = BUILDINGS[e.kind].size;
-      if (BUILDINGS[e.kind].cat === 'logistics') continue;
+      if (BUILDINGS[e.kind].cat === 'logistics' && e.kind !== 'ventricle') continue;
       for (let y = e.y; y < e.y + s; y++) for (let x = e.x; x < e.x + s; x++) solid[y * W + x] = 1;
       if (BUILDINGS[e.kind].cat === 'hatch') hatch.push({ x: e.x, y: e.y, size: s });
     }
@@ -252,7 +286,7 @@ export class Layout {
    * isGoal(x,y,dir) -> true if a vein facing `dir` into (x,y) completes the line.
    * ok(i, terminal) -> may a new vein occupy tile i. hx/hy: heuristic target.
    */
-  route(starts, isGoal, ok, hx, hy, taken, sink = null, toll = null, limit = SHORT_STATES) {
+  *route(starts, isGoal, ok, hx, hy, taken, sink = null, toll = null, limit = SHORT_STATES) {
     const { W, world } = this;
     const gen = ++this.gen;
     const { best, from, stamp } = this;
@@ -300,6 +334,10 @@ export class Layout {
     }
     let count = 0;
     while (heap.length && count++ < limit) {
+      if (count % 350 === 0) {
+        yield 1;
+        if (gen !== this.gen) return null;
+      }
       const { s, g } = pop();
       if (g > best[s]) continue;
       const i = s >> 2, d = s & 3, x = i % W, y = (i / W) | 0;
@@ -397,14 +435,14 @@ export class Layout {
 
   /** Heart rim tiles where a siphon for resource r could go. */
   siphonSpots(r, taken) {
-    const h = this.heart, out = [], world = this.world, mine = this.team + 1;
+    const out = [], world = this.world, mine = this.team + 1;
     const bit = 1 << r;
-    this.rim(h.x, h.y, h.size, (x, y, d) => {
+    for (const h of this.ports) this.rim(h.x, h.y, h.size, (x, y, d) => {
       const i = y * this.W + x;
       if (this.blocked[i] || world.occ[i] || world.creep[i] !== mine || taken.has(i)) return;
       // veins beside the tap would drink from it, unless the new line turns that one into a crossing
       let ok = true, must = null;
-      if (this.outAdj[i] || true) this.rim(x, y, 1, (ax, ay, side) => {
+      this.rim(x, y, 1, (ax, ay, side) => {
         const j = ay * this.W + ax;
         const c = this.cls[j];
         if (c === NONE || c === CROSS || (c === IN && this.inRes[j] === bit)) return;
@@ -417,7 +455,7 @@ export class Layout {
   }
 
   /** Line carrying `res` out of the Heart into the organ footprint. Returns pieces or null. */
-  inputLine(res, target, taken, planned) {
+  *inputLine(res, target, taken, planned) {
     const r = RI[res], bit = 1 << r, { W } = this;
     const { x, y, size: s } = target;
     const refinery = PRODUCER.has(target.kind);
@@ -466,12 +504,11 @@ export class Layout {
         if (sp.must !== null && d !== sp.must) return;
         const from = this.beyond(tx, ty, d, taken);
         if (!from || inTarget(from.x, from.y)) return;
-        const h = this.heart;
-        if (from.x >= h.x && from.y >= h.y && from.x < h.x + h.size && from.y < h.y + h.size) return;
+        if (this.portAt(from.x, from.y)) return;
         starts.push({ x: from.x, y: from.y, pre: from.pre, dir: d, cost: 8 + from.pre.length * 4, src: { kind: 'siphon', x: sp.x, y: sp.y, rot: 0, res } });
       });
     }
-    const found = this.route(
+    const found = yield* this.route(
       starts.filter((st) => !inTarget(st.x, st.y)),
       (tx, ty) => inTarget(tx, ty),
       ok, x + (s >> 1), y + (s >> 1), taken,
@@ -488,36 +525,50 @@ export class Layout {
     return pieces;
   }
 
-  /** Line from a producer footprint to the Heart (or a trunk that already reaches it). */
-  outputLine(target, taken, planned) {
+  /** Line from a producer footprint to a port (or a trunk that already reaches one). */
+  *outputLine(target, taken, planned) {
     const { W } = this, h = this.heart;
     const { x, y, size: s } = target;
-    const inHeart = (tx, ty) => tx >= h.x && ty >= h.y && tx < h.x + h.size && ty < h.y + h.size;
     const sipNear = (tx, ty) => planned.some((p) => p.kind === 'siphon' && Math.abs(p.x - tx) + Math.abs(p.y - ty) === 1);
     let direct = false;
     const starts = [];
     this.rim(x, y, s, (tx, ty, d) => {
       const i = ty * W + tx;
-      if (inHeart(tx, ty) || this.cls[i] === OUT) direct = true;
+      if (this.portAt(tx, ty) || (this.cls[i] === OUT && this.load[i] < 6.5)) direct = true;
       else if (!taken.has(i) && !this.world.occ[i] && !this.blocked[i]) starts.push({ x: tx, y: ty, dir: d, cost: this.world.map.ore[i] ? 3 : 0 });
     });
     if (direct) return [];
-    // the Heart rim is where siphons go: after a few trunks, everything else has to merge into one
-    let entries = 0;
-    this.rim(h.x, h.y, h.size, (tx, ty) => { if (this.cls[ty * W + tx] === OUT) entries++; });
-    const crowded = entries >= 3;
-    const byHeart = (tx, ty) => (tx >= h.x && tx < h.x + h.size && (ty === h.y - 1 || ty === h.y + h.size))
-      || (ty >= h.y && ty < h.y + h.size && (tx === h.x - 1 || tx === h.x + h.size));
-    const found = this.route(
+    // a port's rim is where siphons go: after a few trunks, everything else has to merge into one
+    const full = new Set();
+    for (const p of this.ports) {
+      let entries = 0;
+      this.rim(p.x, p.y, p.size, (tx, ty) => { if (this.cls[ty * W + tx] === OUT) entries++; });
+      if (entries >= (p === h ? 4 : 3)) full.add(p);
+    }
+    const byFull = (tx, ty) => { for (const p of full) if (this.beside(p, tx, ty)) return true; return false; };
+    let aim = h, near = Infinity;
+    for (const p of this.ports) {
+      const d = Math.abs(p.cx - x) + Math.abs(p.cy - y);
+      if (!full.has(p) && d < near) { near = d; aim = p; }
+    }
+    // a vein moves 8 a second: never join a trunk that would choke
+    const rate = this.rateOf(target.kind), room = new Map();
+    const fits = (v) => {
+      let ok = room.get(v.id);
+      if (ok === undefined) room.set(v.id, ok = this.downstream(v).every((i) => this.load[i] + rate <= 7.2));
+      return ok;
+    };
+    const found = yield* this.route(
       starts,
       (tx, ty, dir) => {
-        if (inHeart(tx, ty)) return !crowded;
+        const port = this.portAt(tx, ty);
+        if (port) return !full.has(port);
         const i = ty * W + tx;
         const v = this.at[i];
-        return this.cls[i] === OUT && v.kind === 'vein' && v.rot !== (dir + 2) % 4;
+        return this.cls[i] === OUT && v.kind === 'vein' && v.rot !== (dir + 2) % 4 && fits(v);
       },
-      (i) => !this.sipAdj[i] && !sipNear(i % W, (i / W) | 0) && !this.blocked[i] && !this.world.occ[i] && !(crowded && byHeart(i % W, (i / W) | 0)),
-      h.x + 2, h.y + 2, taken, null,
+      (i) => !this.sipAdj[i] && !sipNear(i % W, (i / W) | 0) && !this.blocked[i] && !this.world.occ[i] && !byFull(i % W, (i / W) | 0),
+      aim.x + (aim.size >> 1), aim.y + (aim.size >> 1), taken, null,
       // extractor trunks keep out of the Heart's yard where organs will need siphon lines: they merge further out
       s === 2 ? (tx, ty) => (Math.max(Math.abs(tx - h.x - 2), Math.abs(ty - h.y - 2)) <= 7 ? 2.5 : 0) : null,
       s === 2 ? MAX_STATES : SHORT_STATES,
@@ -539,28 +590,32 @@ export class Layout {
     return { organ, pieces, cost, len };
   }
 
-  /** A refinery or hatchery close to the Heart with its supply lines. inputs: resource ids. */
-  planConsumer(kind, inputs) {
+  /** A refinery or hatchery close to a port with its supply lines. inputs: resource ids. */
+  *planConsumer(kind, inputs) {
     const h = this.heart;
     if (!h) return null;
     const s = BUILDINGS[kind].size, refinery = PRODUCER.has(kind);
-    const cx = h.cx, cy = h.cy;
     const enemy = this.world.map.starts[1 - this.team];
-    const cands = [];
-    for (let y = h.y - 12; y <= h.y + 14; y++) {
-      for (let x = h.x - 12; x <= h.x + 14; x++) {
-        if (!this.footprintOk(kind, x, y)) continue;
-        if (refinery && !this.producerClear(x, y, s)) continue;
-        const gx = Math.max(h.x - (x + s), x - (h.x + h.size), 0);
-        const gy = Math.max(h.y - (y + s), y - (h.y + h.size), 0);
-        // one tile gap (room for siphons) is ideal; flush against the Heart wastes its rim
-        const gap = gx + gy;
-        let d = gap === 0 ? 12 : gap === 1 ? 0 : gap * 2;
-        d += Math.hypot(x + s / 2 - cx, y + s / 2 - cy) * 0.3;
-        d += Math.hypot(x - enemy.x, y - enemy.y) * (kind === 'broodpit' || kind === 'warden' ? 0.03 : -0.03);
-        cands.push({ x, y, d });
+    const cands = [], seen = new Set();
+    for (const p of this.ports) {
+      const back = p === h ? 12 : 6, fwd = p === h ? 14 : 7;
+      for (let y = p.y - back; y <= p.y + fwd; y++) {
+        for (let x = p.x - back; x <= p.x + fwd; x++) {
+          if (seen.has(y * this.W + x) || !this.footprintOk(kind, x, y)) continue;
+          seen.add(y * this.W + x);
+          if (refinery && !this.producerClear(x, y, s)) continue;
+          // one tile gap (room for siphons) is ideal; flush against a port wastes its rim
+          let d = Infinity;
+          for (const q of this.ports) {
+            const gap = Math.max(q.x - (x + s), x - (q.x + q.size), 0) + Math.max(q.y - (y + s), y - (q.y + q.size), 0);
+            d = Math.min(d, (gap === 0 ? 12 : gap === 1 ? 0 : gap * 2) + Math.hypot(x + s / 2 - q.cx, y + s / 2 - q.cy) * 0.3 + (q === h ? 0 : 1.5));
+          }
+          d += Math.hypot(x - enemy.x, y - enemy.y) * (kind === 'broodpit' || kind === 'warden' ? 0.03 : -0.03);
+          cands.push({ x, y, d });
+        }
       }
     }
+    yield 1;
     cands.sort((a, b) => a.d - b.d);
     let best = null, good = 0, tries = 0;
     for (const c of cands) {
@@ -571,16 +626,18 @@ export class Layout {
       const lines = [];
       let fail = false;
       for (const res of inputs) {
-        const l = this.inputLine(res, organ, taken, lines);
+        const l = yield* this.inputLine(res, organ, taken, lines);
+        yield 0.3;
         if (!l) { fail = true; break; }
         lines.push(...l);
       }
       if (!fail && refinery) {
-        const l = this.outputLine(organ, taken, lines);
+        const l = yield* this.outputLine(organ, taken, lines);
         if (!l) fail = true;
         else lines.push(...l);
       }
       if (fail) continue;
+      yield 0.8;
       if (!this.exitsOk([organ])) continue;
       const plan = this.finish(organ, lines);
       plan.score = c.d + plan.len;
@@ -618,7 +675,7 @@ export class Layout {
     return out.sort((a, b) => b.n * 14 - b.d - (a.n * 14 - a.d));
   }
 
-  planExtractor(res, bad) {
+  *planExtractor(res, bad) {
     if (!this.heart) return null;
     let tries = 0;
     for (const c of this.extractorSpots(res)) {
@@ -628,7 +685,8 @@ export class Layout {
       const organ = { kind: c.kind, x: c.x, y: c.y, size: 2, rot: 0 };
       const taken = new Set();
       for (let j = 0; j < 4; j++) taken.add((c.y + (j >> 1)) * this.W + c.x + (j & 1));
-      const line = this.outputLine(organ, taken, []);
+      const line = yield* this.outputLine(organ, taken, []);
+      yield 0.8;
       if (!line || !this.exitsOk([organ])) { bad.set(key, this.world.time); continue; }
       const plan = this.finish(organ, line);
       plan.key = key;
@@ -638,7 +696,7 @@ export class Layout {
   }
 
   /** A free-standing organ (spine, synapse, mortar) on creep as near (tx,ty) as possible. */
-  planNear(kind, tx, ty, radius = 14, avoid = 2) {
+  *planNear(kind, tx, ty, radius = 14, avoid = 2) {
     const s = BUILDINGS[kind].size, h = this.heart;
     const cands = [];
     for (let y = Math.floor(ty) - radius; y <= ty + radius; y++) {
@@ -648,13 +706,60 @@ export class Layout {
         let bad = false;
         for (let j = 0; j < s * s && !bad; j++) if (this.world.map.ore[(y + ((j / s) | 0)) * this.W + x + (j % s)]) bad = true;
         if (bad) continue;
-        if (h && x + s > h.x - avoid && x < h.x + h.size + avoid && y + s > h.y - avoid && y < h.y + h.size + avoid) continue;
+        if (h && this.allPorts.some((p) => x + s > p.x - avoid && x < p.x + p.size + avoid && y + s > p.y - avoid && y < p.y + p.size + avoid)) continue;
         cands.push({ x, y, d: Math.hypot(x + s / 2 - tx, y + s / 2 - ty) });
       }
     }
     cands.sort((a, b) => a.d - b.d);
     for (const c of cands.slice(0, 8)) {
       const organ = { kind, x: c.x, y: c.y, size: s, rot: 0 };
+      yield 0.8;
+      if (this.exitsOk([organ])) return this.finish(organ, []);
+    }
+    return null;
+  }
+
+  /** Free siphon ground beside the finished ports. */
+  freeRim() {
+    const { W, world } = this, mine = this.team + 1;
+    let n = 0;
+    for (const p of this.ports) {
+      this.rim(p.x, p.y, p.size, (x, y) => {
+        const i = y * W + x;
+        if (!this.blocked[i] && !world.occ[i] && world.creep[i] === mine && this.cls[i] === NONE) n++;
+      });
+    }
+    return n;
+  }
+
+  /** A Ventricle where it opens the most fresh ground for siphons and organs. */
+  *planPort() {
+    const h = this.heart, { W, world } = this, def = BUILDINGS.ventricle, mine = this.team + 1;
+    if (!h) return null;
+    const cands = [];
+    const R = def.heartRange;
+    for (let y = Math.floor(h.cy) - R; y <= h.cy + R; y++) {
+      for (let x = Math.floor(h.cx) - R; x <= h.cx + R; x++) {
+        const far = Math.hypot(x + 1 - h.cx, y + 1 - h.cy);
+        if (far > R || !this.footprintOk('ventricle', x, y)) continue;
+        if (world.map.ore[y * W + x] || world.map.ore[y * W + x + 1] || world.map.ore[(y + 1) * W + x] || world.map.ore[(y + 1) * W + x + 1]) continue;
+        // well apart from the other ports, or it adds nothing
+        if (this.allPorts.some((p) => Math.max(Math.abs(x + 1 - p.cx), Math.abs(y + 1 - p.cy)) < p.size / 2 + 5)) continue;
+        let open = 0;
+        for (let ty = y - 3; ty < y + 5; ty++) {
+          for (let tx = x - 3; tx < x + 5; tx++) {
+            if (!this.inside(tx, ty)) continue;
+            const i = ty * W + tx;
+            if (!this.blocked[i] && !world.occ[i] && world.creep[i] === mine && this.cls[i] === NONE && !world.map.ore[i]) open++;
+          }
+        }
+        cands.push({ x, y, d: open - Math.abs(far - 10) * 1.2 });
+      }
+    }
+    cands.sort((a, b) => b.d - a.d);
+    for (const c of cands.slice(0, 4)) {
+      const organ = { kind: 'ventricle', x: c.x, y: c.y, size: 2, rot: 0 };
+      yield 0.8;
       if (this.exitsOk([organ])) return this.finish(organ, []);
     }
     return null;

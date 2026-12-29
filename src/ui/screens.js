@@ -1,4 +1,5 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
+import { AFFIX_BY_ID } from '../config/affixes.js';
 import { el, btn, text, fmtTime, cap } from './dom.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
@@ -109,6 +110,7 @@ export function createScreens(game, ui) {
         fight ? el('div', null,
           el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
+          (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
           n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
           : el('p', null, n.event?.title || ''),
         el('p', 'go', open.has(n.id) ? 'Click to descend' : taken.has(n.id) ? 'Already devoured' : 'Not yet within reach'));
@@ -144,7 +146,7 @@ export function createScreens(game, ui) {
     return page('event',
       el('article', 'plate',
         el('span', { class: 'art', html: glyph(feast ? 'feast' : 'event') }),
-        el('div', 'lbl', `${node.name} · ${feast ? 'Feast' : 'Mutation'}`),
+        el('div', 'lbl', `${node.name} · ${feast ? 'Feast' : node.type === 'reward' ? 'Spoils' : 'Mutation'}`),
         el('h1', null, node.event?.title || 'Something stirs'),
         el('p', 'story', node.event?.text || ''),
         el('div', 'choices', node.choices.map((c, i) => btn('choice', () => {

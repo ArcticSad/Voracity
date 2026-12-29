@@ -91,6 +91,7 @@ export function createBuildMenu(game) {
       b.addEventListener('blur', hideTip);
       return b;
     }));
+    toggle(grid, 'many', kinds.length > 6);
     for (const b of grid.children) {
       const kind = b.dataset.kind, d = BUILDINGS[kind], cost = scaledCost(d);
       const short = cost.some(([r, n]) => team.pool[RES.indexOf(r)] < n);

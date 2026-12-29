@@ -37,6 +37,8 @@ export function createOverlay(game) {
   let mx = 0, my = 0;
   addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; });
   addEventListener('pointerdown', (e) => { if (ask && !chooser.contains(e.target)) closeChooser(); }, true);
+  // any command means the player has moved on: never leave the chooser in the way
+  addEventListener('keydown', () => { if (ask) closeChooser(); }, true);
 
   const me = () => game.local || 0;
   function project(x, y, lift = 0.1) {
@@ -172,13 +174,14 @@ export function createOverlay(game) {
         if (g.type === 'starved' && g.res) art = icon(resIcon(g.res), -9, -9, 18);
         else if (g.type === 'psyche') art = `<g style="color:#efe6d2">${icon(glyph('psyche'), -10, -10, 20)}</g>`;
         else art = '<path d="M-7 0h14" stroke="#e2a94a" stroke-width="4.5"/>'; // no way out
-        return `<g class="badge ${g.type}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="13"/>${art}</g>`;
+        const why = !game.controls?.preview && Math.hypot(mx - p[0], my - p[1]) < 18 ? label(mx, my, g.msg, 'bad') : '';
+        return `<g class="badge ${g.type}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="13"/>${art}</g>${why}`;
       }).join('');
   }
 
   function closeChooser() { ask = null; chooser.hidden = true; }
   function askSiphon(x, y, res) {
-    ask = { x, y, until: performance.now() + 9000, placed: false };
+    ask = { x, y, until: performance.now() + 6000, placed: false };
     cur = res;
     const picks = RES.map((id) => {
       const b = btn('rpick' + (id === res ? ' on' : ''), () => {
@@ -199,10 +202,11 @@ export function createOverlay(game) {
     if (at?.kind === 'siphon') ask.placed = true;
     else if (ask.placed) return closeChooser();
     if (performance.now() > ask.until) return closeChooser();
-    const p = project(ask.x + 0.5, ask.y + 0.5, 1);
+    const p = project(ask.x + 0.5, ask.y + 0.5, 0);
     if (!p) return;
     chooser.style.left = Math.max(8, Math.min(innerWidth - 300, p[0] - 140)) + 'px';
-    chooser.style.top = Math.max(60, p[1] - 90) + 'px';
+    // well clear of the siphon itself: the next thing the player does is drag out of it
+    chooser.style.top = Math.max(60, p[1] - 150) + 'px';
   }
 
   function update() {

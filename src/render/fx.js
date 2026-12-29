@@ -246,6 +246,7 @@ export function createFx(ctx) {
 
   return {
     handle,
+    kit: { P, fx, emitters, ground, decal, shake },
     update(dt, w = world, alpha = 1) {
       world = w;
       dt = Math.min(dt || 0, 0.1);

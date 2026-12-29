@@ -32,7 +32,7 @@ export function snapOrgan(world, team, x, y, exclude = null) {
   // only organs that take matter pull the end in from the side
   for (let d = 0; d < 4; d++) {
     const b = at(x + DX[d], y + DY[d]);
-    if (ok(b) && ['core', 'refine', 'hatch'].includes(BUILDINGS[b.kind]?.cat)) return b;
+    if (ok(b) && (['core', 'refine', 'hatch'].includes(BUILDINGS[b.kind]?.cat) || b.kind === 'ventricle')) return b;
   }
   return null;
 }

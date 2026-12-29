@@ -124,6 +124,9 @@
 .arrow { color: var(--ochre); }
 .tip .stats { display: flex; gap: 10px; font-size: 11.5px; color: var(--bone-3); }
 
+.bgrid.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bgrid.many .oname { font-size: 11px; }
+
 /* ---- selection ---- */
 .sel { position: absolute; bottom: 10px; left: 236px; right: 350px; margin: 0 auto; max-width: 560px; min-height: 208px; max-height: 250px; display: flex; gap: 12px; padding: 10px 12px; overflow: hidden; }
 .sel-id { width: 96px; flex: none; }

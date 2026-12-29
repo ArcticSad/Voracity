@@ -7,6 +7,9 @@ import { CameraRig } from './render/cameraRig.js';
 import { createTerrain } from './render/terrain.js';
 import { createProps } from './render/props.js';
 import { createFx } from './render/fx.js';
+import { createHazardFx } from './render/fx/hazards.js';
+import { triggerHazard } from './sim/hazards.js';
+import { AFFIX_BY_ID } from './config/affixes.js';
 import { prewarm, getPortrait } from './render/models.js';
 import { createUnitsView } from './render/unitsView.js';
 import { createBuildingsView } from './render/buildingsView.js';
@@ -15,7 +18,7 @@ import { createAudio } from './audio/audio.js';
 import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent } from './meta/run.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun } from './meta/save.js';
 
 const FIGHT = new Set(['battle', 'elite', 'boss']);
@@ -130,11 +133,13 @@ export class Game {
     const run = loadRun();
     if (!run) return this.ui.show('strains');
     this.run = run;
+    if (run.reward) return this.ui.show('event', run.reward);
     this.ui.show('planet', { run });
   }
 
   enterRegion(id) {
     if (this.loading || !this.run) return;
+    if (this.run.reward) return this.ui.show('event', this.run.reward);
     const node = available(this.run).find((n) => n.id === id);
     if (!node) return;
     if (FIGHT.has(node.type)) this.startBattle(node);
@@ -145,6 +150,12 @@ export class Game {
   }
 
   resolveEvent(i) {
+    if (this.run?.reward) {
+      const out = claimReward(this.run, i);
+      if (!this.run.quick) saveRun(this.run);
+      this.ui.show('planet', { run: this.run });
+      return out;
+    }
     const node = this.run?.nodes.find((n) => n.id === this.run.pending);
     if (!node) return null;
     const out = resolveEvent(this.run, node, i);
@@ -177,6 +188,7 @@ export class Game {
     this.rig.setZoom(from.d, true);
     if (this.autoplaying) this.autoplay(true);
     this.ui.show('battle');
+    for (const id of node.affixes ?? []) this.ui.toast(`${AFFIX_BY_ID[id].name}: ${AFFIX_BY_ID[id].desc}`);
   }
 
   /** build world and every view, with real progress on the loading screen */
@@ -207,6 +219,7 @@ export class Game {
     session.units = createUnitsView(ctx, world);
     session.buildings = createBuildingsView(ctx, world);
     session.fx = createFx(ctx);
+    session.hazards = createHazardFx(ctx, session.fx.kit);
     this.buildingsView = session.buildings;
     this.rig = new CameraRig(this.engine.camera, { W: world.W, H: world.H, heightAt: terrain.heightAt, domElement: this.canvas });
     this.session = session;
@@ -228,7 +241,7 @@ export class Game {
     this.world = null;
     this.buildingsView = null;
     this.selection.clear();
-    for (const k of ['fx', 'buildings', 'units', 'props', 'terrain']) guard(`dispose ${k}`, () => s[k].dispose());
+    for (const k of ['hazards', 'fx', 'buildings', 'units', 'props', 'terrain']) guard(`dispose ${k}`, () => s[k].dispose());
     this.ctx.world = null;
     this.ctx.terrain = null;
     this.ctx.heightAt = () => 0;
@@ -265,7 +278,8 @@ export class Game {
     const won = s?.result?.won;
     const run = this.run;
     this.disposeSession();
-    if (won && !run.won) this.ui.show('planet', { run });
+    if (won && run.reward) this.ui.show('event', run.reward);
+    else if (won && !run.won) this.ui.show('planet', { run });
     else this.ui.show('runEnd', { run, won: !!won });
   }
 
@@ -298,7 +312,7 @@ export class Game {
   async showTitle() {
     this.ui.show('title');
     if (this.session) { $('loading').hidden = true; return; }
-    await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [] }, 'VORACITY');
+    await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [], hazards: false }, 'VORACITY');
     this.stageDiorama();
   }
 
@@ -454,6 +468,7 @@ export class Game {
     const vis = world.vis[this.local];
     for (const e of events) {
       guard('fx.handle', () => s.fx.handle(e, world));
+      guard('hazards.handle', () => s.hazards.handle(e, world));
       guard('unitsView.onEvent', () => s.units.onEvent?.(e, world));
       guard('buildingsView.onEvent', () => s.buildings.onEvent?.(e, world));
       if (backdrop) continue;
@@ -472,6 +487,7 @@ export class Game {
     guard('props', () => s.props.update(world, dt));
     guard('unitsView', () => s.units.update(world, s.alpha, dt));
     guard('buildingsView', () => s.buildings.update(world, s.alpha, dt));
+    guard('hazards', () => s.hazards.update(world, dt));
     guard('fx', () => s.fx.update(dt, world, s.alpha));
     guard('render', () => this.engine.render(real));
   }
@@ -539,6 +555,7 @@ export class Game {
       reveal: (on = true) => { game.revealed = on; },
       give: (n = 1000) => { const pool = game.world?.teams[game.local].pool; if (pool) for (let i = 0; i < pool.length; i++) pool[i] += n; },
       win: () => game.fell(1 - game.local),
+      hazard: (kind) => !!triggerHazard(game.world, kind),
       startQuick: (o) => game.startQuick(o),
       autoplay: (on) => game.autoplay(on),
       stats: () => game.stats(),

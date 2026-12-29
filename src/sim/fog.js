@@ -1,6 +1,7 @@
 // Per-team visibility: 0 unseen, 1 explored, 2 visible. Plain circles; rock blocks nothing.
 import { BUILDINGS } from '../config/buildings.js';
 import { UNITS } from '../config/units.js';
+import { hazardSight } from './hazards.js';
 
 const offsets = new Map(); // radius -> half-width per row
 
@@ -37,13 +38,13 @@ export function stepFog(world) {
   for (const b of world.buildings.values()) {
     if (b.team > 1) continue;
     const sight = BUILDINGS[b.kind].sight ?? (b.progress >= 1 ? b.size + 4 : b.size + 1);
-    reveal(world, b.team, b.cx, b.cy, sight);
+    reveal(world, b.team, b.cx, b.cy, sight * hazardSight(world, b.cx, b.cy));
   }
   // many units share tiles: stamp each (tile, sight) once
   const done = [new Set(), new Set()];
   for (const u of world.units.values()) {
     if (u.team > 1) continue;
-    const sight = UNITS[u.kind].sight;
+    const sight = Math.round(UNITS[u.kind].sight * hazardSight(world, u.x, u.y));
     const key = (((u.y | 0) * world.W + (u.x | 0)) << 6) | sight;
     if (done[u.team].has(key)) continue;
     done[u.team].add(key);
