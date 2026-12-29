@@ -1,0 +1,315 @@
+// The conquest map screen: a 3D planet (render/planet.js) with the atlas labels laid over it.
+// Where WebGL cannot be had, the old engraved SVG map stands in.
+import './planet.css';
+import * as THREE from 'three';
+import { AFFIX_BY_ID } from '../config/affixes.js';
+import { BIOME_HAZARD, HAZARDS } from '../config/hazards.js';
+import { el, btn, cap } from './dom.js';
+import { STRAINS, BIOMES, resName } from './cfg.js';
+import { glyph, resIcon } from './icons.js';
+import { available } from '../meta/run.js';
+import { memoryEffects } from '../config/memory.js';
+import { createPlanetView } from '../render/planet.js';
+
+const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation' };
+const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event' };
+const REWARD = {
+  battle: '2 essence', elite: '4 essence, and one rare or better evolution from its Heart', boss: '10 essence, and the planet',
+  feast: 'A lasting provision or an evolution · 1 essence', mutation: 'A bargain with something strange · 1 essence', event: 'A bargain · 1 essence',
+};
+const FIGHT = new Set(['battle', 'elite', 'boss']);
+
+let live = null; // the one mounted map
+/** regions each run had taken when last looked at, so a fresh victory is seen to grow */
+const seen = new Map();
+
+export function createPlanetScreen(game, ui, { page, chips, title }) {
+  let own = null; // a renderer of our own, only where the engine's is not there (dev bench)
+
+  function make3d(run, root, grow) {
+    let renderer = game.engine?.renderer, canvas = renderer?.domElement;
+    if (game.planetFallback) throw new Error('planet: fallback forced');
+    if (!renderer) {
+      if (!own) {
+        canvas = document.createElement('canvas');
+        canvas.className = 'planet-canvas';
+        own = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      }
+      renderer = own;
+      canvas = own.domElement;
+      root.prepend(canvas);
+    }
+    if (renderer.getContext().isContextLost()) throw new Error('planet: context lost');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return { view: createPlanetView({ renderer, run, reduced, grow }), renderer, canvas, reduced };
+  }
+
+  return function planet(data) {
+    const run = data?.nodes ? data : data?.run || game.run;
+    if (!run) return title();
+    live?.dispose();
+
+    const open = new Set(available(run).map((n) => n.id));
+    const taken = new Set(run.history.map((h) => h.id));
+    const before = seen.get(run.seed);
+    const grow = before !== undefined && run.history.length > before ? run.history[run.history.length - 1].id : null;
+    seen.set(run.seed, run.history.length);
+
+    const info = el('aside', { class: 'region panel', 'aria-live': 'polite' });
+    let shown = null;
+    const describe = (n) => {
+      if (shown === n.id) return;
+      shown = n.id;
+      const rival = STRAINS[n.rival];
+      const fight = FIGHT.has(n.type);
+      const hazard = fight && HAZARDS[BIOME_HAZARD[n.biome]];
+      const hidden = n.affixes?.length && n.layer > run.layer + memoryEffects(run.memory).sight && !taken.has(n.id);
+      info.replaceChildren(
+        el('div', 'lbl', TYPE[n.type] || cap(n.type)),
+        el('h3', null, n.name),
+        el('p', 'dim', `${BIOMES[n.biome]?.name || n.biome}. ${BIOMES[n.biome]?.desc || ''}`),
+        fight ? el('div', null,
+          el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
+          el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
+          hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
+            : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
+          n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
+          : el('p', null, n.event?.title || ''),
+        hazard ? el('div', 'row2', el('div', 'lbl', 'Hazard'), el('b', null, hazard.name), el('span', 'dim', hazard.line)) : '',
+        el('div', 'row2', el('div', 'lbl', 'Reward'), el('span', null, REWARD[n.type] || '')),
+        el('p', 'go', open.has(n.id) ? 'Click to descend' : taken.has(n.id) ? 'Already devoured' : 'Not yet within reach'));
+    };
+
+    const atlas = el('div', 'atlas');
+    const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
+    const root = page('planet',
+      el('div', 'page-head row',
+        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} · front ${Math.min(6, run.layer + 1)} of 6 · essence ${run.essence}`)),
+        el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? chips(run.boons) : el('span', 'dim', 'None yet'),
+          bonus.length ? el('div', 'bonus', el('span', 'lbl', 'Each battle '), bonus.map(([k, v]) => el('span', { class: 'c', title: resName(k), html: resIcon(k) }, el('span', 'num', (v > 0 ? '+' : '') + v)))) : ''),
+        el('div', 'head-btns', btn('act', () => ui.show('codex', { back: 'planet' }), 'Codex'), btn('act', () => ui.show('title'), 'Title'))),
+      el('div', 'atlas-wrap', atlas, info));
+
+    let three = null;
+    try {
+      three = make3d(run, root, grow);
+    } catch (e) {
+      console.warn('[planet] no 3D map, using the drawn one:', e.message);
+    }
+
+    let descend = (n) => game.enterRegion(n.id);
+    const buttons = new Map();
+    for (const n of run.nodes) {
+      const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
+      const b = btn(`node ${state} t-${n.type}`, () => { if (open.has(n.id)) descend(n); else { describe(n); three?.view.focus(n.id, true); } },
+        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, '')));
+      b.setAttribute('aria-label', `${n.name}, ${TYPE[n.type]}, ${state === 'open' ? 'can be entered' : state === 'done' ? 'conquered' : 'out of reach'}`);
+      b.addEventListener('mouseenter', () => { describe(n); three?.view.hover(n.id); });
+      b.addEventListener('mouseleave', () => three?.view.hover(null));
+      b.addEventListener('focus', () => {
+        describe(n);
+        three?.view.hover(b.matches(':focus-visible') ? n.id : null);
+        if (b.matches(':focus-visible')) three?.view.focus(n.id);
+      });
+      buttons.set(n.id, b);
+      atlas.append(b);
+    }
+    describe(run.nodes.find((n) => open.has(n.id)) || run.nodes[0]);
+
+    // arrows walk the graph: left and right between fronts, up and down within one
+    root.addEventListener('keydown', (e) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const id = [...buttons].find(([, b]) => b === document.activeElement)?.[0];
+      const from = run.nodes.find((n) => n.id === id);
+      let next = from ? null : run.nodes.find((n) => open.has(n.id));
+      if (from && d[0]) next = run.nodes.filter((n) => n.layer === from.layer + d[0]).sort((a, b) => Math.abs(a.y - from.y) - Math.abs(b.y - from.y))[0];
+      else if (from) next = run.nodes.filter((n) => n.layer === from.layer && (n.y - from.y) * d[1] > 0).sort((a, b) => Math.abs(a.y - from.y) - Math.abs(b.y - from.y))[0];
+      buttons.get(next?.id)?.focus({ preventScroll: true, focusVisible: true });
+    });
+
+    if (!three) {
+      drawnMap(run, atlas, buttons, taken);
+      return root;
+    }
+
+    const { view, renderer, canvas, reduced } = three;
+    root.classList.add('planet3d');
+    atlas.append(el('p', 'planet-hint', 'Drag to turn · wheel to draw near · arrows and Enter to choose'));
+
+    // ---------- pointer: drag with inertia, wheel, hover and click on the land itself ----------
+    let press = null, over = null;
+    const onNode = (e) => e.target.closest?.('.node');
+    atlas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || onNode(e) || view.diving) return;
+      press = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+      atlas.setPointerCapture(e.pointerId);
+      view.drag(true);
+    });
+    atlas.addEventListener('pointermove', (e) => {
+      if (press) {
+        const now = performance.now(), dx = e.clientX - press.x, dy = e.clientY - press.y;
+        press.moved += Math.abs(dx) + Math.abs(dy);
+        view.rotate(dx, dy, (now - press.t) / 1000);
+        press.x = e.clientX; press.y = e.clientY; press.t = now;
+        atlas.classList.add('dragging');
+        return;
+      }
+      if (onNode(e) || view.diving) return;
+      const c = canvas.getBoundingClientRect();
+      const id = view.pick(e.clientX - c.left, e.clientY - c.top);
+      if (id === over) return;
+      over = id;
+      view.hover(id);
+      atlas.classList.toggle('over', open.has(id));
+      if (id) describe(run.nodes.find((n) => n.id === id));
+    });
+    const lift = (e) => {
+      if (!press) return;
+      const click = press.moved < 6 && e.type === 'pointerup';
+      view.release(performance.now() - press.t > 80);
+      press = null;
+      atlas.classList.remove('dragging');
+      if (!click) return;
+      const c = canvas.getBoundingClientRect();
+      const id = view.pick(e.clientX - c.left, e.clientY - c.top);
+      if (open.has(id)) descend(run.nodes.find((n) => n.id === id));
+      else if (id) { describe(run.nodes.find((n) => n.id === id)); view.focus(id, true); }
+    };
+    atlas.addEventListener('pointerup', lift);
+    atlas.addEventListener('pointercancel', lift);
+    atlas.addEventListener('pointerleave', () => { if (!press) { over = null; view.hover(null); } });
+    atlas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoomBy(Math.exp(-Math.sign(e.deltaY) * 0.07)); }, { passive: false });
+
+    // ---------- descend ----------
+    let going = null;
+    const skip = (e) => { e.preventDefault(); e.stopPropagation(); land(); };
+    function unhook() {
+      removeEventListener('keydown', skip, true);
+      removeEventListener('pointerdown', skip, true);
+    }
+    function land() {
+      if (!going) return;
+      const n = going;
+      going = null;
+      unhook();
+      game.enterRegion(n.id);
+    }
+    descend = (n) => {
+      if (going || game.loading) return;
+      game.audio?.ui('click');
+      if (reduced) { game.enterRegion(n.id); return; }
+      going = n;
+      root.classList.add('diving');
+      view.dive(n.id, 1.2);
+      setTimeout(() => {
+        if (!going) return;
+        addEventListener('keydown', skip, true);
+        addEventListener('pointerdown', skip, true);
+      }, 0);
+    };
+
+    // ---------- loop ----------
+    let raf = 0, last = performance.now(), dead = false, mounted = false;
+    const size = new THREE.Vector2();
+    const cache = new Map();
+    const dispose = () => {
+      if (dead) return;
+      dead = true;
+      cancelAnimationFrame(raf);
+      going = null;
+      unhook();
+      view.dispose();
+      if (live === handle) live = null;
+      if (renderer === own) { own.dispose(); own.forceContextLoss(); own = null; canvas.remove(); }
+    };
+    const handle = { dispose, view };
+    live = handle;
+    const step = (now) => {
+      if (dead) return;
+      if ((mounted && !root.isConnected) || game.loading) return dispose();
+      raf = requestAnimationFrame(step);
+      if (!root.isConnected) return;
+      mounted = true;
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      last = now;
+      if (renderer === own) {
+        renderer.getSize(size);
+        if (size.x !== innerWidth || size.y !== innerHeight) {
+          renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+          renderer.setSize(innerWidth, innerHeight, false);
+        }
+      }
+      // the globe fills the space the labels live in, a touch larger than it
+      const a = atlas.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+      const f = view.frame;
+      f.cx = a.left - c.left + a.width / 2;
+      f.cy = a.top - c.top + a.height / 2 + 2;
+      f.r = Math.min(a.height * 0.515, a.width * 0.43);
+      view.render(dt);
+      if (going) { if (view.landed) land(); return; }
+      const k = a.width / (atlas.offsetWidth || a.width); // css zoom from the interface size
+      for (const [id, b] of buttons) {
+        const p = view.project(id);
+        const x = (p.x + c.left - a.left) / k, y = (p.y + c.top - a.top) / k;
+        // round the back of the world, or run off the foot of the page
+        const fade = Math.max(0, Math.min(1, (p.facing - 0.06) / 0.24, (a.height / k - y - 12) / 30));
+        const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-22px)`;
+        const was = cache.get(id) || {};
+        if (was.t !== t) b.style.transform = t;
+        const o = fade.toFixed(2);
+        if (was.o !== o) {
+          b.style.opacity = o;
+          b.style.pointerEvents = fade < 0.35 ? 'none' : '';
+          b.style.zIndex = open.has(id) ? 3 : 2;
+        }
+        cache.set(id, { t, o });
+        b.classList.toggle('hot', over === id);
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return root;
+  };
+}
+
+/** the engraved SVG map, for machines without WebGL */
+function drawnMap(run, atlas, buttons, taken) {
+  const W = 1000, H = 600;
+  const pos = (n) => [105 + n.x * 790, 60 + n.y * 480];
+  const byId = Object.fromEntries(run.nodes.map((n) => [n.id, n]));
+  let rnd = run.seed >>> 0 || 1;
+  const r = () => ((rnd = (Math.imul(rnd, 48271) >>> 0) || 1) / 4294967296);
+  const blob = (x, y, R, k = 11) => {
+    const pts = Array.from({ length: k }, (_, i) => { const a = (i / k) * 6.283, d = R * (0.7 + r() * 0.55); return [x + Math.cos(a) * d * 1.15, y + Math.sin(a) * d * 0.9]; });
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    let d = `M${mid(pts[k - 1], pts[0])}`;
+    pts.forEach((p, i) => (d += `Q${p} ${mid(p, pts[(i + 1) % k])}`));
+    return d + 'z';
+  };
+  let art = `<defs><radialGradient id="globe" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#8a5a37"/><stop offset=".6" stop-color="#4c2a1c"/><stop offset="1" stop-color="#190d09"/></radialGradient><clipPath id="disc"><ellipse cx="500" cy="300" rx="495" ry="296"/></clipPath></defs>
+    <ellipse cx="500" cy="300" rx="495" ry="296" fill="url(#globe)"/><g clip-path="url(#disc)">`;
+  for (let i = 0; i < 26; i++) art += `<path d="${blob(r() * W, r() * H, 26 + r() * 80)}" fill="${['#a5703f', '#2a1510', '#6d2b22', '#6b5a2c', '#b9a47e'][i % 5]}" opacity="${(0.07 + r() * 0.13).toFixed(2)}"/>`;
+  for (let i = 0; i < 34; i++) {
+    let x = r() * W, y = r() * H, d = `M${x | 0} ${y | 0}`;
+    for (let j = 0; j < 6; j++) { x += (r() - 0.35) * 46; y += (r() - 0.5) * 34; d += `L${x | 0} ${y | 0}`; }
+    art += `<path d="${d}" fill="none" stroke="#120906" stroke-width="${(0.6 + r() * 1.8).toFixed(1)}" opacity=".55"/>`;
+  }
+  for (let i = 1; i < 8; i++) art += `<ellipse cx="500" cy="300" rx="${i * 70}" ry="296" fill="none" stroke="#efe6d2" stroke-width=".6" opacity=".09"/><path d="M0 ${i * 75}Q500 ${i * 75 + (i - 4) * 14} 1000 ${i * 75}" fill="none" stroke="#efe6d2" stroke-width=".6" opacity=".09"/>`;
+  for (const n of run.nodes) {
+    const [x, y] = pos(n);
+    art += `<path d="${blob(x, y, n.type === 'boss' ? 78 : 50)}" fill="${BIOMES[n.biome]?.ground?.[1] || '#946a44'}" fill-opacity="${taken.has(n.id) ? .22 : .5}" stroke="#160b07" stroke-width="1.5"/>`;
+    if (taken.has(n.id)) art += `<path d="${blob(x, y, 34)}" fill="${STRAINS[run.strain].color}" opacity=".55"/>`;
+    const b = buttons.get(n.id);
+    b.style.left = (x / W) * 100 + '%';
+    b.style.top = (y / H) * 100 + '%';
+  }
+  art += '</g>';
+  for (const [a, b] of run.edges) {
+    const [x1, y1] = pos(byId[a]), [x2, y2] = pos(byId[b]);
+    const walked = taken.has(a) && taken.has(b);
+    const next = a === run.current;
+    art += `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 24} ${x2} ${y2}" fill="none" stroke="${walked ? STRAINS[run.strain].color : next ? '#f3e9d2' : '#d9c9a8'}" stroke-width="${walked ? 4 : next ? 2.5 : 1.5}" stroke-dasharray="${walked ? '' : '3 7'}" stroke-linecap="round" opacity="${walked || next ? 1 : .45}"/>`;
+  }
+  atlas.prepend(el('div', { class: 'globe', html: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${art}</svg>` }));
+}

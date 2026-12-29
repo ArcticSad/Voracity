@@ -241,7 +241,7 @@ export function createAI(world, teamId, opts = {}) {
     if (bio < 2) add(100, 'bio', extractorGoal('biomass'));
     if (bio >= 1 && pits < 1) add(96, 'pit', hatchGoal('broodpit', 'skitter'));
     if (cal < 1) add(94, 'cal', extractorGoal('calcite'));
-    if (bio >= 2 && cal >= 1 && giz < 1 && t > 30) add(90, 'gizzard', consumerGoal('gizzard', ['calcite', 'biomass']), true);
+    if (bio >= 2 && cal >= 1 && giz < 1 && t > (difficulty < 1 ? 390 : 30)) add(90, 'gizzard', consumerGoal('gizzard', ['calcite', 'biomass']), true);
     if (giz >= 1 && cal < 2) add(88, 'cal2', extractorGoal('calcite'));
     // weaker minds are slow to spread
     const lazy = difficulty < 1;
@@ -249,7 +249,7 @@ export function createAI(world, teamId, opts = {}) {
     if (giz >= 1 && dens < 1) add(86, 'warden', hatchGoal('warden', 'ravager'), true);
 
     const cap = team.psycheCap;
-    if (cap < 160 && (cap - team.psyche < 7 || (t > 540 && count('synapse') < 6 && pool('calcite') > 100) || (pool('biomass') > 300 && team.psyche > cap * 0.65)) && pits + dens > 0 && count('synapse') < 11
+    if (cap < (difficulty < 1 ? 90 : 160) && (cap - team.psyche < 7 || (t > 540 && count('synapse') < 6 && pool('calcite') > 100) || (pool('biomass') > 300 && team.psyche > cap * 0.65)) && pits + dens > 0 && count('synapse') < 11
       && projects.every((p) => p.kind !== 'synapse' || !organOf(p) || organOf(p).progress >= 1)) {
       add(84, 'synapse', nearGoal('synapse', () => ({ x: layout.heart.cx, y: layout.heart.cy })));
     }
@@ -269,10 +269,10 @@ export function createAI(world, teamId, opts = {}) {
       if (bri < 1) add(t > techT(380) ? 85 : 74, 'brim', extractorGoal('brimstone'), true);
       else if (bri < (helix ? 3 : 2) && vat) add(66, 'brim+', extractorGoal('brimstone'));
     }
-    const apex = done('cortex') && done('bilevat') && t > techT(420);
+    const apex = done('cortex') && done('bilevat') && t > (difficulty < 1 ? 840 : techT(420));
     if (bri >= 1 && ich >= 1 && vat < 1) add(83, 'bilevat', consumerGoal('bilevat', ['brimstone', 'ichor']), true);
     if (giz >= 1 && dens >= 1 && giz < 2 && t > 270) add(68, 'gizzard2', consumerGoal('gizzard', ['calcite', 'biomass']), true);
-    if (pits >= 1 && pits < 2 && t > 210 - params.aggression * 60) {
+    if (pits >= 1 && pits < 2 && t > (difficulty < 1 ? 270 : 210 - params.aggression * 60)) {
       add(66, 'pit2', hatchGoal('broodpit', 'quill'));
     }
     // banked meat means too few throats to feed
@@ -404,6 +404,11 @@ export function createAI(world, teamId, opts = {}) {
     debug,
     step(dt) {
       if (world.over) return;
+      // the hardest minds are also the best fed (the only cheat, and only above 1.5)
+      if (difficulty > 1.5) {
+        team.pool[RI.biomass] += (difficulty - 1.5) * 5 * dt;
+        team.pool[RI.calcite] += (difficulty - 1.5) * 2 * dt;
+      }
       armyT -= dt;
       thinkT -= dt;
       let spent = 0;

@@ -121,7 +121,7 @@ export class Army {
   turretStr(x, y, r) {
     let s = 0;
     for (const o of this.seenOrgans.values()) {
-      if (BUILDINGS[o.kind].turret && dist(o.x, o.y, x, y) < r) s += o.kind === 'heart' ? 60 : o.kind === 'mortar' ? 130 : 110;
+      if (BUILDINGS[o.kind].turret && dist(o.x, o.y, x, y) < r) s += o.kind === 'heart' ? 200 : o.kind === 'mortar' ? 140 : 130;
     }
     return s;
   }
@@ -321,8 +321,8 @@ export class Army {
     const hunting = this.wantNest?.alive && this.wantNest.level === 3 && t > 420 && t < 660 && this.waves >= 1;
     if (this.state !== 'attack' && !this.threat && !this.clearNest && !hunting) {
       const first = this.difficulty < 1 ? 300 + (1 - this.difficulty) * 200
-        : (300 - params.aggression * 90) / Math.min(1.5, this.difficulty);
-      const need = Math.min(800, 150 + this.waves * 160 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
+        : (340 - params.aggression * 60) / Math.min(1.15, this.difficulty);
+      const need = Math.min(900, 220 + this.waves * 180 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
       const ratio = (1.55 - params.aggression * 0.35) * (1 - 0.45 * esc);
       const eager = !this.rushAt && t >= first && ready.length >= 6
@@ -342,6 +342,9 @@ export class Army {
         this.waves++;
         this.lastWave = t;
         this.log.firstWave ??= t;
+        // early waves leave a few bodies at home against a rush
+        const keep = t < 480 && !this.final ? Math.floor(ready.length * 0.25) : 0;
+        if (keep) ready.splice(0, keep);
         for (const u of ready) this.wave.add(u.id);
         this.waveStart = readyStr;
         this.flank = this.chooseFlank();

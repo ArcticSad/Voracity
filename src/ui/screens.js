@@ -1,13 +1,11 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
-import { AFFIX_BY_ID } from '../config/affixes.js';
 import { el, btn, text, fmtTime, cap } from './dom.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
 import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.js';
 import { runSummary } from '../meta/chronicle.js';
-import { available } from '../meta/run.js';
-import { memoryEffects } from '../config/memory.js';
+import { createPlanetScreen } from './planet.js';
 import { memoryPage } from './memory.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
@@ -33,8 +31,6 @@ export function chart(samples, mine, theirs) {
     <path d="${line(1)}" fill="none" stroke="${theirs}" stroke-width="1.8" stroke-dasharray="5 3" stroke-linejoin="round"/>
     <path d="${line(0)}" fill="none" stroke="${mine}" stroke-width="2.4" stroke-linejoin="round"/>${lost(0)}${lost(1)}</svg>`;
 }
-const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation' };
-const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event' };
 
 const page = (cls, ...kids) => el('div', 'screen ' + cls, ...kids);
 const head = (title, sub) => el('div', 'page-head', el('h1', null, title), sub ? el('p', null, sub) : '');
@@ -95,86 +91,7 @@ export function createScreens(game, ui) {
       btn('link back', () => ui.show('title'), 'Back'));
   }
 
-  function planet(data) {
-    const run = data?.nodes ? data : data?.run || game.run;
-    if (!run) return title();
-    const W = 1000, H = 600;
-    const open = new Set(available(run).map((n) => n.id));
-    const taken = new Set(run.history.map((h) => h.id));
-    const pos = (n) => [105 + n.x * 790, 60 + n.y * 480];
-    const byId = Object.fromEntries(run.nodes.map((n) => [n.id, n]));
-    let rnd = run.seed >>> 0 || 1;
-    const r = () => ((rnd = (Math.imul(rnd, 48271) >>> 0) || 1) / 4294967296);
-    const blob = (x, y, R, k = 11) => {
-      const pts = Array.from({ length: k }, (_, i) => { const a = (i / k) * 6.283, d = R * (0.7 + r() * 0.55); return [x + Math.cos(a) * d * 1.15, y + Math.sin(a) * d * 0.9]; });
-      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      let d = `M${mid(pts[k - 1], pts[0])}`;
-      pts.forEach((p, i) => (d += `Q${p} ${mid(p, pts[(i + 1) % k])}`));
-      return d + 'z';
-    };
-    let art = `<defs><radialGradient id="globe" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#8a5a37"/><stop offset=".6" stop-color="#4c2a1c"/><stop offset="1" stop-color="#190d09"/></radialGradient><clipPath id="disc"><ellipse cx="500" cy="300" rx="495" ry="296"/></clipPath></defs>
-      <ellipse cx="500" cy="300" rx="495" ry="296" fill="url(#globe)"/><g clip-path="url(#disc)">`;
-    for (let i = 0; i < 26; i++) art += `<path d="${blob(r() * W, r() * H, 26 + r() * 80)}" fill="${['#a5703f', '#2a1510', '#6d2b22', '#6b5a2c', '#b9a47e'][i % 5]}" opacity="${(0.07 + r() * 0.13).toFixed(2)}"/>`;
-    for (let i = 0; i < 34; i++) {
-      let x = r() * W, y = r() * H, d = `M${x | 0} ${y | 0}`;
-      for (let j = 0; j < 6; j++) { x += (r() - 0.35) * 46; y += (r() - 0.5) * 34; d += `L${x | 0} ${y | 0}`; }
-      art += `<path d="${d}" fill="none" stroke="#120906" stroke-width="${(0.6 + r() * 1.8).toFixed(1)}" opacity=".55"/>`;
-    }
-    for (let i = 1; i < 8; i++) art += `<ellipse cx="500" cy="300" rx="${i * 70}" ry="296" fill="none" stroke="#efe6d2" stroke-width=".6" opacity=".09"/><path d="M0 ${i * 75}Q500 ${i * 75 + (i - 4) * 14} 1000 ${i * 75}" fill="none" stroke="#efe6d2" stroke-width=".6" opacity=".09"/>`;
-    for (const n of run.nodes) {
-      const [x, y] = pos(n);
-      art += `<path d="${blob(x, y, n.type === 'boss' ? 78 : 50)}" fill="${BIOMES[n.biome]?.ground?.[1] || '#946a44'}" fill-opacity="${taken.has(n.id) ? .22 : .5}" stroke="#160b07" stroke-width="1.5"/>`;
-      if (taken.has(n.id)) art += `<path d="${blob(x, y, 34)}" fill="${STRAINS[run.strain].color}" opacity=".55"/>`;
-    }
-    art += '</g>';
-    for (const [a, b] of run.edges) {
-      const [x1, y1] = pos(byId[a]), [x2, y2] = pos(byId[b]);
-      const walked = taken.has(a) && taken.has(b);
-      const next = a === run.current;
-      art += `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${(y1 + y2) / 2 - 24} ${x2} ${y2}" fill="none" stroke="${walked ? STRAINS[run.strain].color : next ? '#f3e9d2' : '#d9c9a8'}" stroke-width="${walked ? 4 : next ? 2.5 : 1.5}" stroke-dasharray="${walked ? '' : '3 7'}" stroke-linecap="round" opacity="${walked || next ? 1 : .45}"/>`;
-    }
-
-    const info = el('aside', 'region panel');
-    const describe = (n) => {
-      const rival = STRAINS[n.rival];
-      const fight = ['battle', 'elite', 'boss'].includes(n.type);
-      info.replaceChildren(
-        el('div', 'lbl', TYPE[n.type] || cap(n.type)),
-        el('h3', null, n.name),
-        el('p', 'dim', `${BIOMES[n.biome]?.name || n.biome}. ${BIOMES[n.biome]?.desc || ''}`),
-        fight ? el('div', null,
-          el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
-          el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
-          n.affixes?.length && n.layer > run.layer + memoryEffects(run.memory).sight && !taken.has(n.id)
-            ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
-            : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
-          n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
-          : el('p', null, n.event?.title || ''),
-        el('p', 'go', open.has(n.id) ? 'Click to descend' : taken.has(n.id) ? 'Already devoured' : 'Not yet within reach'));
-    };
-    const nodes = run.nodes.map((n) => {
-      const [x, y] = pos(n);
-      const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
-      const b = btn(`node ${state} t-${n.type}`, () => { if (open.has(n.id)) game.enterRegion(n.id); else describe(n); },
-        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, '')));
-      b.style.left = (x / W) * 100 + '%';
-      b.style.top = (y / H) * 100 + '%';
-      b.setAttribute('aria-label', `${n.name}, ${TYPE[n.type]}, ${state === 'open' ? 'can be entered' : state === 'done' ? 'conquered' : 'out of reach'}`);
-      b.addEventListener('mouseenter', () => describe(n));
-      b.addEventListener('focus', () => describe(n));
-      return b;
-    });
-    const first = run.nodes.find((n) => open.has(n.id)) || run.nodes[0];
-    describe(first);
-    const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
-    return page('planet',
-      el('div', 'page-head row',
-        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} · front ${run.layer + 1} of 6 · essence ${run.essence}`)),
-        el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? chips(run.boons) : el('span', 'dim', 'None yet'),
-          bonus.length ? el('div', 'bonus', el('span', 'lbl', 'Each battle '), bonus.map(([k, v]) => el('span', { class: 'c', title: resName(k), html: resIcon(k) }, el('span', 'num', (v > 0 ? '+' : '') + v)))) : ''),
-        el('div', 'head-btns', btn('act', () => ui.show('codex', { back: 'planet' }), 'Codex'), btn('act', () => ui.show('title'), 'Title'))),
-      el('div', 'atlas-wrap', el('div', 'atlas', el('div', { class: 'globe', html: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${art}</svg>` }), nodes), info));
-  }
+  const planet = createPlanetScreen(game, ui, { page, chips, title });
 
   function event(data) {
     const node = data?.choices ? data : data?.node || game.run?.nodes.find((n) => n.id === game.run.pending);

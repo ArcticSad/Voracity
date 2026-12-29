@@ -64,6 +64,7 @@ const onMap = (page, x, y) => page.evaluate(([x, y]) => {
 
 async function lookAt({ page, sleep }, x, y) {
   const p = await onMap(page, x, y);
+  if (!Number.isFinite(p.x + p.y)) return;
   await page.mouse.click(p.x, p.y);
   await sleep(350);
 }
@@ -276,7 +277,7 @@ async function act(ctx, st) {
   const gizzard = of('gizzard')[0], den = of('warden')[0];
   const eaters = [
     [pits[0], ['biomass'], 'pit 1'], [pits[1], ['biomass', 'calcite'], 'pit 2'],
-    [gizzard, ['calcite', 'biomass'], 'gizzard'], [den, ['biomass', 'chitin'], 'war den'],
+    ...of('gizzard').map((o) => [o, ['calcite', 'biomass'], 'gizzard']), ...of('warden').map((o) => [o, ['biomass', 'chitin'], 'war den']),
   ];
   const RESN = ['biomass', 'calcite', 'ichor', 'brimstone', 'chitin'];
   for (const [organ, need, name] of eaters) {
@@ -324,6 +325,13 @@ async function act(ctx, st) {
       }
     }
   }
+  mem.spat ??= {};
+  for (const g of of('gizzard').slice(1)) {
+    if (g.progress >= 1 && !mem.spat[g.id] && pool.biomass >= 20 && soon('chitin' + g.id, 8)) {
+      if (await vein(ctx, [g.cx, g.cy], [h.cx, h.cy], 'chitin: second gizzard to Heart')) mem.spat[g.id] = 1;
+      return true;
+    }
+  }
   // the gizzard's chitin goes back to the Heart
   if (gizzard && gizzard.progress >= 1 && pool.biomass >= 20 && (!mem.chitinVein || (st.pool[4] === 0 && !den && st.time > mem.chitinVein + 30)) && soon('chitin', 8)) {
     if (await vein(ctx, [gizzard.cx, gizzard.cy], [h.cx, h.cy], 'chitin: gizzard to Heart')) mem.chitinVein = st.time;
@@ -334,6 +342,15 @@ async function act(ctx, st) {
     if (await clickOrgan(ctx, pits[1])) {
       const b = page.locator('.sel .brood[data-k="quill"]');
       if (await b.count()) { await b.click(); log('second pit: Quillbacks'); }
+    }
+    return true;
+  }
+  // enough small ones: rest the first pit so the mind has room for Ravagers
+  const small = st.army.skitter || 0;
+  if (den?.progress >= 1 && pits[0] && ((pits[0].make && small >= 30) || (!pits[0].make && small < 14)) && soon('halt', 8)) {
+    if (await clickOrgan(ctx, pits[0])) {
+      const b = page.locator(pits[0].make ? '.sel .brood.stop' : '.sel .brood[data-k="skitter"]');
+      if (await b.count()) { await b.click(); log(pits[0].make ? 'first pit rests' : 'first pit wakes'); }
     }
     return true;
   }
@@ -392,7 +409,7 @@ async function act(ctx, st) {
     (mem.gaps ??= {})[`${at.x},${at.y}`] = at.gap;
     return true;
   };
-  const psycheTight = (st.cap < 66 ? st.psyche >= st.cap - 10 : st.psyche >= st.cap - 4 || st.pool[0] > 300) && st.cap < 112 && !of('synapse').some((b) => b.progress < 1);
+  const psycheTight = (st.cap < 66 ? st.psyche >= st.cap - 10 : st.psyche >= st.cap - 4 || st.pool[0] > 300) && st.cap < (of('warden').length ? 160 : 112) && !of('synapse').some((b) => b.progress < 1);
 
   if (gnaw('biomass') < 1) return extractor('biomass');
   if (gnaw('biomass') < 2 && await extractor('biomass')) return true;
@@ -401,6 +418,9 @@ async function act(ctx, st) {
   // the factory comes before a wider mind: nothing small gets through an armoured Heart
   if (pits.length >= 2 && !gizzard && st.time > 100 && pool.biomass >= 75 && pool.calcite >= 45 && await docked('gizzard')) return true;
   if (gizzard && !den && st.pool[4] >= 80 && pool.biomass >= 130 && await docked('warden')) return true;
+  // a surplus wants a second Gizzard and a second Den
+  if (den && of('gizzard').length < 2 && pool.biomass >= 250 && pool.calcite >= 150 && await docked('gizzard')) return true;
+  if (den && of('warden').length < 2 && st.pool[4] >= 80 && pool.biomass >= 400 && await docked('warden')) return true;
   if (psycheTight && pool.biomass >= 65 && pool.calcite >= 30 && await grow('synapse', toward(-7), { radius: 18 })) return true;
   if (gnaw('biomass') < 4 && await extractor('biomass')) return true;
   if (gnaw('calcite') < 3 && await extractor('calcite')) return true;
@@ -436,9 +456,10 @@ async function command(ctx, st) {
   const n = Object.values(st.army).reduce((a, b) => a + b, 0);
   const h = st.heart;
   const home = st.foes.filter(([x, y]) => Math.hypot(x - h.cx, y - h.cy) < 24);
-  if (home.length >= 3 && n >= 4 && st.time > (mem.defendAt || 0)) {
+  if (home.length >= (mem.attacking ? 14 : 3) && n >= 4 && st.time > (mem.defendAt || 0)) {
     mem.defendAt = st.time + 12;
     mem.attacking = false;
+    mem.holdUntil = st.time + 45;
     await order(ctx, home[0][0], home[0][1], `defend: ${home.length} rivals at home, ${n} of mine`);
     return true;
   }
@@ -456,7 +477,7 @@ async function command(ctx, st) {
   // mass first, then one blow: Ravagers lead as group 1, the small ones follow as groups 2 and 3
   const rav = st.army.ravager || 0;
   const full = st.psyche >= st.cap - 4;
-  if (!mem.attacking && (rav >= 14 || (full && rav >= 7) || (st.time > 780 && n >= 46))) {
+  if (!mem.attacking && st.time > (mem.holdUntil || 0) && (rav >= 16 || (full && rav >= 12) || (st.time > 960 && n >= 46))) {
     mem.attacking = true;
     mem.sent = st.time;
     ctx.log(`ATTACK with ${n} (${rav} Ravagers) at ${Math.round(st.time)}s`);
