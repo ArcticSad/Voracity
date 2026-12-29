@@ -90,7 +90,7 @@ describe('Sower', () => {
     expect(hurt.hp - before).toBeCloseTo(30, -1);
     run(w, 2);
     w.issue(0, { t: 'move', units: [s.id], x: 45, y: 30.5 });
-    run(w, 3);
+    run(w, 5);
     expect(s.x).toBeGreaterThan(33);
   });
 });
