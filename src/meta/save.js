@@ -33,9 +33,18 @@ function write(key, value) {
 }
 
 export const saveRun = (run) => write(RUN, run);
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const count = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+
+/** A run with no map is lost; smaller gaps (older or damaged saves) are filled. */
 export const loadRun = () => {
   const run = read(RUN);
-  return run?.nodes && run?.edges ? run : null;
+  if (!Array.isArray(run?.nodes) || !run.nodes.length || !run.nodes.every(isObject) || !Array.isArray(run.edges)) return null;
+  for (const k of ['boons', 'history', 'banished', 'memory']) if (!Array.isArray(run[k])) run[k] = [];
+  if (!isObject(run.startBonus)) run.startBonus = {};
+  for (const k of ['essence', 'layer', 'rivalExtra']) run[k] = count(run[k]);
+  if (!Number.isFinite(run.difficultyBonus)) run.difficultyBonus = 0;
+  return run;
 };
 export function clearRun() {
   try {
@@ -43,10 +52,24 @@ export function clearRun() {
   } catch { /* storage blocked */ }
 }
 
-export const loadSettings = () => ({ ...DEFAULT_SETTINGS, ...read(SETTINGS) });
+export function loadSettings() {
+  const out = { ...DEFAULT_SETTINGS, ...read(SETTINGS) };
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    // uiScale is 'auto' or a number; the rest keep the type of their default
+    const ok = k === 'uiScale' ? typeof out[k] === 'string' || Number.isFinite(out[k])
+      : typeof out[k] === typeof v && (typeof v !== 'number' || Number.isFinite(out[k]));
+    if (!ok) out[k] = v;
+  }
+  return out;
+}
 export const saveSettings = (settings) => write(SETTINGS, settings);
 
-export const loadMeta = () => ({ ...DEFAULT_META, ...read(META) });
+export function loadMeta() {
+  const meta = { ...DEFAULT_META, ...read(META) };
+  for (const k of ['runs', 'wins', 'regions', 'bestLayer', 'essence']) meta[k] = count(meta[k]);
+  meta.memory = Array.isArray(meta.memory) ? [...new Set(meta.memory.filter((id) => typeof id === 'string'))] : [];
+  return meta;
+}
 export const saveMeta = (meta) => write(META, meta);
 
 /** Call once per won region. */

@@ -501,6 +501,7 @@ function separate(world, list) {
       let su = mv / (mu + mv);
       const uh = u.order.t === 'hold', vh = v.order.t === 'hold';
       if (uh !== vh) su = uh ? 0 : 1;
+      if (!u.rooted !== !v.rooted) su = u.rooted ? 0 : 1; // a garden is planted, even against a holder
       const push = (over - 0.02) * 0.6;
       const nx = (dx / d) * push, ny = (dy / d) * push;
       u.x -= nx * su; u.y -= ny * su;

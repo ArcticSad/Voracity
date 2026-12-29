@@ -275,6 +275,9 @@ function stepSiphon(world, b, dt) {
   if (b.progress < 1 || b.res == null) return;
   const r = RI[b.res];
   if (r === undefined) return;
+  // a Ventricle may die, or still be growing, with the siphon beside it
+  const port = ({ t }) => t.kind === 'heart' || (t.kind === 'ventricle' && t.progress >= 1);
+  if (!neighbours(world, b).some(port)) return;
   const pool = world.teams[b.team].pool;
   b.craft = Math.min(2, b.craft + (BUILDINGS.siphon.rate ?? 6) * dt);
   const budget = Math.floor(Math.min(b.craft, pool[r]) + EPS);

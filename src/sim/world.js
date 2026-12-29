@@ -224,7 +224,7 @@ export class World {
     }
     const weak = a.hp / a.maxHp < b.hp / b.maxHp ? a : b;
     weak.hp -= weak.maxHp * QUICKENING.wither * dt;
-    if (weak.hp <= 0) { weak.hp = 0; this.endedBy = 'wither'; killBuilding(this, weak, 1 - weak.team); }
+    if (weak.hp <= 0) { weak.hp = 0; killBuilding(this, weak, 1 - weak.team); if (this.over) this.endedBy = 'wither'; }
   }
 
   checkWin() {

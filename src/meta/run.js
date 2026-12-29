@@ -161,7 +161,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
       const [id] = rollBoons(rng, { boons: [], unlocked }, 1);
       node.event = { id: 'feast', title: 'A Feast', text: 'No rival here, only meat. Choose what to carry forward.' };
       node.choices = [FEAST_BONUSES[a], FEAST_BONUSES[b],
-        { text: `Evolve: ${BOON_BY_ID[id].name}. ${BOON_BY_ID[id].desc}`, effect: { boon: id } }];
+        evolveChoice(id)];
     }
   }
 
@@ -173,9 +173,22 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
 }
 
 /** What the rolls need to know about this run. */
-const rollTeam = (run) => ({ boons: run.boons, unlocked: memoryEffects(run.memory).unlocked, banished: run.banished ?? [] });
+const rollTeam = (run) => ({ boons: run.boons, strain: run.strain, unlocked: memoryEffects(run.memory).unlocked, banished: run.banished ?? [] });
 
 const nodeById = (run, id) => run.nodes.find((n) => n.id === id);
+const evolveChoice = (id) => ({ text: `Evolve: ${BOON_BY_ID[id].name}. ${BOON_BY_ID[id].desc}`, effect: { boon: id } });
+
+/** Feasts are laid when the run begins: take anything banished since off the table. */
+function dropBanished(run) {
+  for (const node of run.nodes) {
+    if (node.type !== 'feast') continue;
+    node.choices?.forEach((c, i) => {
+      if (!run.banished?.includes(c.effect?.boon)) return;
+      const [id] = rollBoons(mulberry32((node.seed ^ 0x42414e) >>> 0), rollTeam(run), 1);
+      if (id) node.choices[i] = evolveChoice(id);
+    });
+  }
+}
 
 /** Nodes that can be entered next. */
 export function available(run) {
@@ -196,6 +209,7 @@ export function completeRegion(run, { boons, stats } = {}) {
   const node = nodeById(run, run.pending);
   if (!node) return run;
   if (boons) run.boons = [...boons];
+  dropBanished(run);
   run.current = node.id;
   run.pending = null;
   run.layer = node.layer + 1;
@@ -232,6 +246,7 @@ export function reprieve(run) {
   const rng = mulberry32((run.seed + run.history.length * 7919) >>> 0);
   const [lost = null] = run.boons.length ? run.boons.splice(Math.floor(rng() * run.boons.length), 1) : [];
   run.pending = null;
+  dropBanished(run);
   return { lost };
 }
 
