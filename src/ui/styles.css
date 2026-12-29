@@ -125,7 +125,7 @@
 .tip .stats { display: flex; gap: 10px; font-size: 11.5px; color: var(--bone-3); }
 
 /* ---- selection ---- */
-.sel { position: absolute; bottom: 10px; left: 236px; right: 350px; margin: 0 auto; max-width: 560px; height: 208px; display: flex; gap: 12px; padding: 10px 12px; overflow: hidden; }
+.sel { position: absolute; bottom: 10px; left: 236px; right: 350px; margin: 0 auto; max-width: 560px; min-height: 208px; max-height: 250px; display: flex; gap: 12px; padding: 10px 12px; overflow: hidden; }
 .sel-id { width: 96px; flex: none; }
 .sel-id .portrait { width: 96px; height: 96px; background: radial-gradient(circle at 50% 42%, #5a3b28, #1a0f0a 75%); border: 1px solid #5a3d2b; }
 .sel-hp { margin-top: 6px; text-align: center; font-size: 12px; }
@@ -190,7 +190,7 @@
 .worldfx .tag.bad text { fill: #ffab9c; }
 .worldfx .tag.good text { fill: #d3f0a0; }
 .worldfx .mark { fill: none; stroke-width: 3; filter: drop-shadow(0 0 2px #000); }
-.worldfx .route { fill: none; stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .55; }
+.worldfx .route { fill: none; stroke-width: 2; stroke-dasharray: 6 5; opacity: .75; filter: drop-shadow(0 0 1px #000); }
 .worldfx .dot { stroke: #140a07; stroke-width: 1.5; }
 .worldfx .flag { fill: #f0b552; stroke: #140a07; stroke-width: 2; stroke-linejoin: round; }
 .worldfx .badge circle { fill: rgba(28,18,13,.92); stroke: var(--ochre); stroke-width: 2; }

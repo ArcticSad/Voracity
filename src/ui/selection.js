@@ -88,7 +88,7 @@ export function createSelection(game) {
       el('div', 'sel-hp', el('div', 'bar hp', hpBar), hpTxt));
     const body = el('div', 'sel-body',
       el('h2', null, def.name, t.team === 2 ? el('em', 'foe', 'wild') : mine ? '' : el('em', 'foe', 'rival')),
-      el('p', 'desc', def.desc || ''),
+      mine && (def.cat === 'hatch' || def.cat === 'refine') ? '' : el('p', 'desc', def.desc || ''),
       isUnit ? statLine(def, [['Psyche', def.psyche || 0]]) : el('div', null, status, progWrap, supply, inv, makesOf(t.kind) ? '' : recipeNode(def) || ''),
       extra);
     if (mine && !isUnit) {

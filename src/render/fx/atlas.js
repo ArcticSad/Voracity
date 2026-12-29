@@ -66,7 +66,7 @@ function field(fn) {
 }
 
 function makeCell(i) {
-  if (i < 4) return puff(i + 1, { edge: 0.26, rough: 0.3 });
+  if (i < 4) return puff(i + 1, { edge: 0.4, rough: 0.42 });
   if (i < 6) return puff(i + 20, { n: 60, spread: 0.6, rmin: 0.08, rmax: 0.26, edge: 0.16, rough: 0.32 });
   if (i === F.SPARK) return field((x, y) => { const a = Math.exp(-(y * y) * 40) * Math.max(0, 1 - x * x); return [a, 1, 0]; });
   if (i === F.DROP) return field((x, y) => {

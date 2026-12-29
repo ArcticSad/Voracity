@@ -171,7 +171,7 @@ export function createOverlay(game) {
         let art;
         if (g.type === 'starved' && g.res) art = icon(resIcon(g.res), -9, -9, 18);
         else if (g.type === 'psyche') art = `<g style="color:#efe6d2">${icon(glyph('psyche'), -10, -10, 20)}</g>`;
-        else art = '<path d="M-6 -6v12M6 -6v12" stroke="#efe6d2" stroke-width="3.5"/>';
+        else art = '<path d="M-7 0h14" stroke="#e2a94a" stroke-width="4.5"/>'; // no way out
         return `<g class="badge ${g.type}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="13"/>${art}</g>`;
       }).join('');
   }

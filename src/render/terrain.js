@@ -197,7 +197,9 @@ function buildGround(map, W, H) {
 // ------------------------------------------------------------------ ground shader
 const GROUND_PARS = `
 uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals;
-uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uTeam0, uTeam1, uTeam2;
+uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uPal[15];
+uniform float uGloss[3];
+uniform vec4 uBlast;
 uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss, uIron;
 uniform vec3 uHaze;
 varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
@@ -392,70 +394,83 @@ const GROUND_MAIN = `
     col = mix(col, uC2 * 0.8, foam * smoothstep(0.45, 0.65, d2.r) * 0.7);
   }
 
-  // ---- creep: living flesh carpet
-  vec4 f1 = texture2D(uFlesh, P / 8.0 + (vec2(mac2.r, d1.r) - 0.5) * 0.22 + (d2.r - 0.5) * 0.04);
-  vec3 cw = texture2D(uCreep, (P + (vec2(d1.r, d2.r) - 0.5) * 1.6) / uSize).rgb;
+  // ---- creep: a living hide with large anatomy, one sick colour per mind
+  vec4 f1 = texture2D(uFlesh, P / 13.0 + (vec2(mac2.r, d1.r) - 0.5) * 0.3 + (vec2(d2.r, mac.r) - 0.5) * 0.04);
+  vec3 cw = texture2D(uCreep, (P + (vec2(d1.r, d2.r) - 0.5) * 1.5) / uSize).rgb;
   float amt = max(cw.r, max(cw.g, cw.b));
   if (amt > 0.01) {
-    float e = amt + (d2.r - 0.5) * 0.45 + (f1.r - 0.3) * 0.16;
-    float body = smoothstep(0.40, 0.50, e);
+    float e = amt + (d2.r - 0.5) * 0.3 + (f1.r - 0.3) * 0.22;
+    float body = smoothstep(0.40, 0.48, e);
     float fringe = smoothstep(0.08, 0.40, e) * (1.0 - body);
-    vec3 tint = cw.r >= cw.g ? (cw.r >= cw.b ? uTeam0 : uTeam2) : (cw.g >= cw.b ? uTeam1 : uTeam2);
-    vec4 f2 = texture2D(uFlesh, rot2(P) / 3.0);
+    int ti = cw.r >= cw.g ? (cw.r >= cw.b ? 0 : 2) : (cw.g >= cw.b ? 1 : 2);
+    vec3 hide = uPal[ti * 5], under = uPal[ti * 5 + 1], lig = uPal[ti * 5 + 2], pusC = uPal[ti * 5 + 3], rim = uPal[ti * 5 + 4];
     float pulse = 0.5 + 0.5 * sin(uTime * 1.5 - f1.g * 2.0 + mac2.r * 24.0);
-    float tl = dot(tint, vec3(0.2126, 0.7152, 0.0722));
-    vec3 tn = mix(vec3(tl), tint, 0.62);
-    vec4 f3 = texture2D(uFlesh, unrot2(P) / 5.3 + 0.41);
-    // desaturated oxblood body; team colour only in veins and rim
-    vec3 meat = mix(vec3(0.036, 0.006, 0.004), vec3(0.135, 0.028, 0.018), smoothstep(0.3, 0.7, mac2.r + f2.g * 0.45 - 0.2));
-    meat = mix(meat, vec3(0.062, 0.014, 0.018), smoothstep(0.45, 0.62, f3.g * 0.4 + d1.r * 0.6));
-    meat *= 0.6 + 0.55 * f2.g + 0.35 * d1.r;
-    // each hive's flesh takes its own hue, so borders between minds read at a glance
-    vec3 sat = max(mix(vec3(tl), tint, 1.35), vec3(0.002));
-    vec3 hue = sat / max(tl, 0.04) * (0.02 + 0.085 * tl);
-    meat = mix(meat, hue * (meat.r / 0.075), 0.75);
-    // pale stretched membranes and dark crevices between them
-    float memb = smoothstep(0.5, 0.66, texture2D(uDetail, P / 6.3 + 0.27).r + (f3.g - 0.5) * 0.25);
-    meat = mix(meat, mix(tn, vec3(0.45, 0.24, 0.17), 0.45) * 0.3, memb * 0.6);
-    float crev = smoothstep(0.55, 0.95, f3.r) * (1.0 - memb * 0.7);
-    meat *= 1.0 - crev * 0.7;
-    float vein = max(f1.r * smoothstep(0.3, 0.75, d1.r + f2.g * 0.4), f2.r * 0.55);
-    meat = mix(meat, tn * 0.24 + vec3(0.012, 0.004, 0.003), vein * (0.7 + 0.2 * pulse));
-    // ---- relief between the veins: folds, pustule beds, bone nubs
-    float open = body * (1.0 - smoothstep(0.1, 0.45, vein));
-    float zoneA = texture2D(uDetail, P / 9.0 + 0.63).r, zoneB = texture2D(uDetail, rot2(P) / 14.0 + 0.11).r;
-    vec2 fdir = normalize(vec2(mac2.r - 0.5, mac.r - 0.5) + vec2(0.02, 0.01));
-    float ph = dot(P, vec2(5.2, 3.1)) + zoneB * 34.0 + d1.r * 6.0;
-    float foldW = open * smoothstep(0.46, 0.6, zoneB) * clamp(1.5 - fwidth(ph), 0.0, 1.0);
-    meat *= 1.0 - (0.5 - 0.5 * sin(ph)) * foldW * 0.5;
-    vec2 foldN = normalize(vec2(5.2, 3.1)) * cos(ph) * foldW * 0.55;
-    vec2 pu = P / 4.1 + 0.37;
+    vec4 f3 = texture2D(uFlesh, unrot2(P) / 6.1 + 0.41);
+    // broad swellings of hide, bruised in places
+    vec3 meat = mix(hide, under, smoothstep(0.4, 0.62, texture2D(uDetail, P / 12.0 + 0.27).r + (f3.g - 0.5) * 0.12));
+    meat *= 0.82 + 0.36 * d1.r;
+    // raised ligaments: a coarse trunk network and finer branches, each with a dark trough beside it
+    // ligaments swell and die away instead of closing into tiles
+    float swell = smoothstep(0.36, 0.6, texture2D(uDetail, rot2(P) / 10.0 + 0.44).r);
+    float trunk = smoothstep(0.35, 0.85, f1.r) * (0.12 + 0.88 * swell);
+    float branch = smoothstep(0.55, 0.95, f3.r) * smoothstep(0.42, 0.58, mac2.r + d1.r - 0.5);
+    float trough = smoothstep(0.05, 0.3, f1.r) * (1.0 - trunk) * swell;
+    // slack folds across the open hide
+    float ph = dot(P, vec2(2.3, 1.5)) + texture2D(uDetail, P / 16.0).r * 30.0 + d1.r * 4.0;
+    float foldW = (1.0 - swell) * clamp(1.5 - fwidth(ph), 0.0, 1.0);
+    meat *= 1.0 - smoothstep(0.2, 1.0, -sin(ph)) * foldW * 0.45;
+    meat *= 1.0 - trough * 0.55;
+    float vein = max(trunk, branch * 0.7);
+    meat = mix(meat, lig * (0.75 + 0.35 * d2.r + 0.15 * pulse), vein * 0.85);
+    // clusters of large pustules
+    vec2 pu = P / 11.0 + 0.37 + (d1.rr - 0.5) * 0.02;
     float h0 = texture2D(uFlesh, pu).g;
-    float pusW = open * smoothstep(0.48, 0.62, zoneA);
-    float pus = smoothstep(0.6, 0.95, h0) * pusW;
-    vec2 pusN = vec2(h0 - texture2D(uFlesh, pu + vec2(0.006, 0.0)).g, h0 - texture2D(uFlesh, pu + vec2(0.0, 0.006)).g) * pusW * 2.6;
-    meat *= 1.0 - smoothstep(0.6, 0.25, h0) * pusW * 0.45;
-    meat = mix(meat, mix(tn, vec3(0.6, 0.36, 0.2), 0.55) * 0.34, pus * smoothstep(0.35, 0.65, d2.r + 0.1));
-    float nub = smoothstep(0.7, 0.9, texture2D(uDetail, P / 7.3 + 0.19).b) * smoothstep(0.66, 0.74, 1.0 - zoneA) * body;
-    meat = mix(meat, vec3(0.36, 0.28, 0.17) * (0.6 + 0.8 * d2.r), nub * 0.9);
-    float lip = body * (1.0 - smoothstep(0.52, 0.74, e));
-    meat = mix(meat, mix(tn, vec3(0.5, 0.26, 0.18), 0.15) * 0.55, lip * (0.6 + 0.4 * f2.g));
-    float tendril = fringe * smoothstep(0.25, 0.75, f2.r + f1.r * 0.5);
-    float film = fringe * smoothstep(0.2, 0.4, e);
-    col = mix(col, col * vec3(0.62, 0.38, 0.38), film * 0.8);
-    col = mix(col, tn * 0.1 + vec3(0.07, 0.025, 0.024), tendril * 0.9);
-    col *= 1.0 - 0.5 * smoothstep(0.08, 0.4, e) * (1.0 - body);
-    meat *= 0.62 + 0.38 * smoothstep(0.5, 0.78, e);
+    float pusW = body * (1.0 - vein) * smoothstep(0.54, 0.64, texture2D(uDetail, P / 15.0 + 0.63).r);
+    pusW *= smoothstep(0.47, 0.57, d1.r);
+    float pus = smoothstep(0.66, 0.92, h0) * pusW;
+    meat *= 1.0 - smoothstep(0.35, 0.6, h0) * (1.0 - smoothstep(0.66, 0.8, h0)) * pusW * 0.5;
+    meat = mix(meat, pusC * (0.6 + 0.6 * smoothstep(0.8, 1.0, h0)), pus);
+    vec2 pusN = vec2(h0 - texture2D(uFlesh, pu + vec2(0.01, 0.0)).g, h0 - texture2D(uFlesh, pu + vec2(0.0, 0.01)).g) * pusW * 2.4;
+    // torn membrane at the edge: a thin pale skirt full of holes
+    float lip = body * (1.0 - smoothstep(0.55, 0.8, e));
+    float torn = smoothstep(0.38, 0.55, texture2D(uDetail, P / 2.9 + 0.5).r);
+    meat = mix(meat, mix(under * 0.4, rim, torn), lip);
+    float tendril = fringe * smoothstep(0.45, 0.8, f3.r + f1.r * 0.5);
+    col *= 1.0 - 0.55 * smoothstep(0.08, 0.4, e) * (1.0 - body);
+    col = mix(col, lig * 0.5, tendril * 0.9);
+    meat *= 0.7 + 0.3 * smoothstep(0.48, 0.75, e);
+    // on rock the hide thins out into hanging tendons
+    float onRock = smoothstep(0.1, 0.5, rk);
+    if (onRock > 0.0) {
+      float rope = texture2D(uFlesh, vec2((P.x - P.y) / 4.5 + (d1.r - 0.5) * 0.12, vWPos.y / 17.0 + (P.x + P.y) / 90.0)).r;
+      float ten = smoothstep(0.5, 0.85, rope);
+      meat = mix(meat, mix(col * 0.75, lig * (0.7 + 0.5 * smoothstep(0.8, 1.0, rope)), ten), onRock);
+    }
     col = mix(col, meat, body);
-    float cov = clamp(body + tendril * 0.8 + film * 0.4, 0.0, 1.0);
-    float sheen = smoothstep(0.35, 0.8, f2.g * 0.6 + memb * 0.5);
+    float cov = clamp(body + tendril * 0.8, 0.0, 1.0) * (1.0 - onRock * 0.5);
+    float slime = smoothstep(0.42, 0.62, texture2D(uDetail, rot2(P) / 8.0 + 0.2).r);
     float far = smoothstep(24.0, 60.0, distance(cameraPosition, vWPos));
-    gRough = mix(gRough, mix(mix(0.62, 0.4, sheen) + crev * 0.25, 0.72, far), cov);
-    vec2 fb = (f1.ba * 2.0 - 1.0) * 0.8 + unrot2(f2.ba * 2.0 - 1.0) * 0.4 + (f3.ba * 2.0 - 1.0) * 0.3;
-    bump = mix(bump, (fb * (1.0 - memb * 0.5) * (1.0 - pus) + foldN + pusN) * (1.0 - far * 0.45), body);
-    bump += fb * tendril * 0.5;
-    gEmit += tn * (vein * pulse * 0.02 + lip * (0.035 + 0.02 * pulse)) * body;
-    rk *= 1.0 - body * 0.8;
+    gRough = mix(gRough, mix(mix(uGloss[ti] + 0.3, uGloss[ti], max(slime, pus)) + trough * 0.2, 0.74, far), cov);
+    vec2 fb = (f1.ba * 2.0 - 1.0) * 1.25 + (f3.ba * 2.0 - 1.0) * 0.35;
+    bump = mix(bump, (fb * (0.35 + 0.65 * swell) + pusN + vec2(0.83, 0.55) * cos(ph) * foldW * 0.4) * (1.0 - far * 0.4), body * (1.0 - onRock));
+    gEmit += lig * (vein * pulse * 0.035 + lip * torn * 0.06) * body;
+    // the hive whose Heart just burst: its hide greys and shrivels outward from the wound
+    if (uBlast.w == float(ti)) {
+      float w = (1.0 - smoothstep(-2.0, 1.0, distance(P, uBlast.xy) - max(0.0, uBlast.z - 1.2) * 3.2 - (d1.r - 0.5) * 3.0)) * cov;
+      col = mix(col, vec3(dot(col, vec3(0.3333))) * vec3(0.5, 0.4, 0.32) * (1.0 - trough * 0.5), w);
+      gRough = mix(gRough, 0.92, w);
+      gEmit *= 1.0 - w;
+    }
+    rk *= 1.0 - body * 0.5;
+  }
+  // ground ring racing out from a burst Heart
+  if (uBlast.z >= 0.0 && uBlast.z < 2.2) {
+    float x = distance(P, uBlast.xy) - (1.0 - pow(1.0 - uBlast.z / 2.2, 2.0)) * 26.0 + (d1.r - 0.5) * 2.5;
+    float fade = 1.0 - uBlast.z / 2.2;
+    float crest = exp(-x * x * 1.2) * fade;
+    col = mix(col, vec3(0.55, 0.4, 0.26), crest * 0.8);
+    col *= 1.0 - exp(-(x + 2.0) * (x + 2.0) * 0.5) * fade * 0.6;
+    gEmit += vec3(0.5, 0.2, 0.06) * crest * fade;
   }
 
   // ---- decals
@@ -642,7 +657,16 @@ function buildOreClusters(world, heightAt) {
 }
 
 // ------------------------------------------------------------------ public
-const DEFAULT_TEAM = ['#c23b2e', '#7c9a2e', '#8d7a52'];
+// linear colours: hide, bruised undertone, ligament, pustule, torn rim; then wet roughness
+const CREEP_PAL = {
+  choir: [[0.07, 0.012, 0.009], [0.035, 0.006, 0.014], [0.2, 0.055, 0.035], [0.34, 0.15, 0.08], [0.3, 0.12, 0.09], 0.34],
+  bloomkin: [[0.1, 0.038, 0.006], [0.05, 0.012, 0.008], [0.3, 0.13, 0.018], [0.5, 0.32, 0.04], [0.36, 0.2, 0.07], 0.36],
+  silence: [[0.038, 0.016, 0.07], [0.016, 0.006, 0.035], [0.14, 0.08, 0.24], [0.3, 0.2, 0.42], [0.26, 0.19, 0.3], 0.28],
+  rot: [[0.017, 0.019, 0.006], [0.045, 0.012, 0.024], [0.13, 0.105, 0.022], [0.36, 0.27, 0.035], [0.17, 0.07, 0.07], 0.22],
+  glass: [[0.045, 0.1, 0.14], [0.018, 0.035, 0.07], [0.13, 0.24, 0.3], [0.36, 0.55, 0.6], [0.34, 0.5, 0.55], 0.14],
+  pale: [[0.5, 0.42, 0.29], [0.3, 0.13, 0.09], [0.6, 0.5, 0.36], [0.62, 0.4, 0.13], [0.1, 0.035, 0.028], 0.36],
+  hunger: [[0.018, 0.0015, 0.005], [0.006, 0.001, 0.005], [0.1, 0.006, 0.028], [0.2, 0.015, 0.05], [0.14, 0.01, 0.04], 0.2],
+};
 
 export function createTerrain(ctx, world) {
   const { W, H, map } = world;
@@ -670,9 +694,9 @@ export function createTerrain(ctx, world) {
   if (ownDecals) ctx.decals = new Decals(ctx.renderer || ctx.engine.renderer, W, H);
 
   const color = (c) => new THREE.Color(c);
-  const teamCol = (i) => {
+  const creepPal = (i) => {
     const s = world.teams?.[i]?.strain;
-    return color(s?.color || STRAINS[s]?.color || DEFAULT_TEAM[i]);
+    return CREEP_PAL[s?.id || s] || CREEP_PAL[i === 1 ? 'rot' : 'choir'];
   };
   // very dark palettes are lifted so relief and units still read
   const lift = (c) => {
@@ -691,7 +715,9 @@ export function createTerrain(ctx, world) {
     uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
     uSky: { value: color(biome.sky) }, uC1: { value: mud(lift(color(g[0]))) }, uC2: { value: mud(lift(color(g[1]))) }, uC3: { value: mud(lift(color(g[2]))) }, uRockCol: { value: lift(color(biome.rock)) },
     uLiquid: { value: color({ redmarsh: '#35524f', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
-    uTeam0: { value: teamCol(0) }, uTeam1: { value: teamCol(1) }, uTeam2: { value: teamCol(2) },
+    uPal: { value: [0, 1, 2].flatMap((i) => creepPal(i).slice(0, 5).map((c) => new THREE.Color().setRGB(...c))) },
+    uGloss: { value: [0, 1, 2].map((i) => creepPal(i)[5]) },
+    uBlast: { value: new THREE.Vector4(0, 0, -1, -1) },
     uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },
     uRipple: { value: biome.ripples || biome.id === 'dunes' ? 1 : biome.id === 'caldera' ? 0.3 : 0 },
     uTrack: { value: biome.id === 'fungal' ? 0.5 : 1 },
@@ -756,6 +782,11 @@ export function createTerrain(ctx, world) {
   updateFog(1);
 
   return {
+    /** a Heart burst at x,z: ground ring, then the dead mind's creep withers outward */
+    blast(x, z) {
+      const c = world.creep?.[(z | 0) * W + (x | 0)];
+      uniforms.uBlast.value.set(x, z, 0, c ? c - 1 : -1);
+    },
     mesh: group,
     ground,
     heightAt,
@@ -764,6 +795,7 @@ export function createTerrain(ctx, world) {
     update(w, dt = 1 / 60) {
       if (w) world = w;
       uniforms.uTime.value += dt;
+      if (uniforms.uBlast.value.z >= 0) uniforms.uBlast.value.z += dt;
       creepClock += dt; fogClock += dt; oreClock += dt;
       if (creepClock >= 0.2) { updateCreep(1 - Math.exp(-creepClock * 3)); creepClock = 0; }
       if (fogClock >= 0.1) { updateFog(1 - Math.exp(-fogClock * 7)); fogClock = 0; }

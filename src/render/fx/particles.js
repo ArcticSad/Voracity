@@ -62,6 +62,12 @@ void main(){
   vec4 t = texture2D(uAtlas, vUv);
   float a = t.a * vCol.a;
   if (vSoft > 0.0) a *= smoothstep(-0.3 * vSoft, 0.45 * vSoft, vH);
+  if (vLit > 0.5 && vSoft > 0.25) {
+    // eat ragged holes into big billows so no edge stays hard
+    vec2 l = fract(vUv * 4.0);
+    float n2 = texture2D(uAtlas, (vec2(0.0, 2.0) + 0.04 + 0.92 * (1.0 - l.yx)) * 0.25).b;
+    a *= mix(1.0, smoothstep(0.25, 0.75, n2) * 1.35, 0.6 - 0.35 * smoothstep(0.5, 1.0, t.a));
+  }
   if (a < 0.004) discard;
   vec2 nxy = t.rg * 2.0 - 1.0;
   nxy = vec2(vRot.x * nxy.x - vRot.y * nxy.y, vRot.y * nxy.x + vRot.x * nxy.y);

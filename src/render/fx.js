@@ -116,7 +116,8 @@ export function createFx(ctx) {
     switch (e.type) {
       case 'hit': fx.hit(x, z, fleshOf(e.targetTeam ?? e.team), e); break;
       case 'death': fx.death(x, z, fleshOf(e.team), RADIUS[e.kind] ?? 0.4); break;
-      case 'destroyed': fx.organ(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team), e.kind === 'heart'); break;
+      case 'destroyed': if (e.kind === 'heart') ctx.terrain?.blast?.(x, z);
+        fx.organ(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team), e.kind === 'heart'); break;
       case 'demolished': fx.place(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team)); break;
       case 'explode':
         if (e.kind === 'bile') fx.bile(x, z, e.r || 1.6);

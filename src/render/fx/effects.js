@@ -88,8 +88,8 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       spawn({
         x: x + Math.cos(a) * r0, y: g + R(0.05, 0.25) * radius, z: z + Math.sin(a) * r0,
         vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(0.1, 0.5), drag: 3.6, curl: 0.3,
-        frame: frameOf(Math.random() < 0.5 ? F.DUST : F.SMOKE, 2), s0: radius * 0.2, s1: radius * R(0.55, 0.95),
-        life: R(1.6, 3.8), a: R(0.45, 0.8), rot: R(-0.5, 0.5), vrot: R(-0.2, 0.2), ground: g, hold: 0.25, ...rgb(col, R(0.85, 1.15)),
+        frame: frameOf(F.DUST, F.DUST_N), s0: radius * 0.2, s1: radius * R(0.55, 0.95),
+        life: R(1.6, 3.8), a: R(0.3, 0.55), rot: R(-0.5, 0.5), vrot: R(-0.2, 0.2), ground: g, hold: 0.25, ...rgb(col, R(0.85, 1.15)),
       });
     }
   }
@@ -97,7 +97,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
   // the core heavy blast: fireball, roiling smoke, dust skirt, dirt spouts, sparks
   function blast(x, z, radius, o = {}) {
     const {
-      smoke = [0.04, 0.03, 0.025], smoke1 = [0.14, 0.115, 0.095], dust = [0.5, 0.35, 0.2], fireAmt = 1, height = 0.35,
+      smoke = [0.04, 0.03, 0.025], smoke1 = [0.14, 0.115, 0.095], dust = [0.34, 0.25, 0.17], fireAmt = 1, height = 0.35,
       sparkCol = [5, 2.2, 0.5], flashCol = [2.6, 1.3, 0.45], dirt = 0x3a2a1c,
     } = o;
     const g = ground(x, z), y = g + radius * height;
@@ -179,7 +179,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       const a = i / n * TAU + R(-0.06, 0.06), v = radius * R(9, 11);
       spawn({
         x: x + Math.cos(a) * radius * 0.4, y: g + 0.25, z: z + Math.sin(a) * radius * 0.4, vx: Math.cos(a) * v, vz: Math.sin(a) * v, drag: 3.2,
-        frame: frameOf(F.DUST, F.DUST_N), s0: radius * 0.14, s1: radius * R(0.34, 0.5), life: R(0.8, 1.5), a: R(0.6, 0.85), rot: R(-0.5, 0.5),
+        frame: frameOf(F.DUST, F.DUST_N), s0: radius * 0.14, s1: radius * R(0.34, 0.5), life: R(0.8, 1.5), a: R(0.4, 0.65), rot: R(-0.5, 0.5),
         ground: g, hold: 0.2, ...rgb(col, R(0.85, 1.15)),
       });
     }
@@ -259,7 +259,15 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       gore(x, z, heart ? 0.8 : 0.3);
       shake(heart ? 2.6 : 0.16 * size, x, z);
     });
-    column(x, z, 0.8 + size * 0.45, heart ? 13 : 8 + Math.min(3, size));
+    column(x, z, 0.8 + size * 0.45, heart ? 10 : 8 + Math.min(3, size));
+    // the Heart goes up as a tower: fast, wide billows for the first three seconds
+    if (heart) emitters.add(x, z, 3, 26, k => {
+      const a = R(0, TAU), d = R(0, 1.3);
+      puffAt(x, g + 1, z, Math.cos(a) * d, R(0, 1), Math.sin(a) * d, 2, {
+        col: [0.026, 0.02, 0.018], col1: [0.085, 0.072, 0.066], vx: Math.cos(a) * R(0.2, 1), vy: R(6, 10) * (1 - k * 0.3), vz: Math.sin(a) * R(0.2, 1), drag: 0.55, curl: 0.7, wind: 0.9,
+        s0: 0.9, s1: R(2.4, 3.8), life: R(5, 7.5), a: R(0.7, 0.92), heat: k < 0.5 && Math.random() < 0.3 ? 0.8 : 0, cool: 1.8, fadeIn: 0.05, hold: 0.5,
+      });
+    });
     if (heart) {
       for (let i = 0; i < 4; i++) emitters.later(2.1 + i * R(0.4, 0.7), () => {
         const a = R(0, TAU), ox = x + Math.cos(a) * size * 0.6, oz = z + Math.sin(a) * size * 0.6;

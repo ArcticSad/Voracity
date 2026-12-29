@@ -9,6 +9,7 @@ const EXTRACT = new Set(['gnawer', 'proboscis']);
 const PRODUCER = new Set(['gnawer', 'proboscis', 'gizzard', 'cortex', 'bilevat', 'helix']);
 const NONE = 0, OUT = 1, IN = 2, CROSS = 3;
 const MAX_STATES = 30000;
+const SHORT_STATES = 5000; // supply lines start at the Heart: a long search means no way through
 
 export class Layout {
   constructor(world, teamId) {
@@ -251,7 +252,7 @@ export class Layout {
    * isGoal(x,y,dir) -> true if a vein facing `dir` into (x,y) completes the line.
    * ok(i, terminal) -> may a new vein occupy tile i. hx/hy: heuristic target.
    */
-  route(starts, isGoal, ok, hx, hy, taken, sink = null, toll = null) {
+  route(starts, isGoal, ok, hx, hy, taken, sink = null, toll = null, limit = SHORT_STATES) {
     const { W, world } = this;
     const gen = ++this.gen;
     const { best, from, stamp } = this;
@@ -298,7 +299,7 @@ export class Layout {
       if (relax(st.x, st.y, st.dir, st.cost + 1 + (this.onRim(st.x, st.y) ? 9 : 0), -1)) startInfo.set((i) * 4 + st.dir, st);
     }
     let count = 0;
-    while (heap.length && count++ < MAX_STATES) {
+    while (heap.length && count++ < limit) {
       const { s, g } = pop();
       if (g > best[s]) continue;
       const i = s >> 2, d = s & 3, x = i % W, y = (i / W) | 0;
@@ -519,6 +520,7 @@ export class Layout {
       h.x + 2, h.y + 2, taken, null,
       // extractor trunks keep out of the Heart's yard where organs will need siphon lines: they merge further out
       s === 2 ? (tx, ty) => (Math.max(Math.abs(tx - h.x - 2), Math.abs(ty - h.y - 2)) <= 7 ? 2.5 : 0) : null,
+      s === 2 ? MAX_STATES : SHORT_STATES,
     );
     if (!found) return null;
     for (const c of found.cells) taken.add(c.y * W + c.x);
@@ -562,7 +564,7 @@ export class Layout {
     cands.sort((a, b) => a.d - b.d);
     let best = null, good = 0, tries = 0;
     for (const c of cands) {
-      if (tries++ > (best ? 40 : 90) || good >= 5 || (best && c.d > best.score)) break;
+      if (tries++ > 36 || good >= 4 || (best && c.d > best.score)) break;
       const organ = { kind, x: c.x, y: c.y, size: s, rot: 0 };
       const taken = new Set();
       for (let y = c.y; y < c.y + s; y++) for (let x = c.x; x < c.x + s; x++) taken.add(y * this.W + x);

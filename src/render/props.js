@@ -162,8 +162,23 @@ export function createProps(ctx, world) {
 
   // ---- map props
   const byType = {};
+  const skulls = [];
   for (const p of map.props || []) {
-    (byType[p.type] ||= []).push({ x: p.x, y: p.y, s: p.s ?? 1, rot: p.rot ?? 0, h: heightAt(p.x, p.y) - 0.04, hidden: false });
+    let { x, y } = p, s = p.s ?? 1, sink = 0.04;
+    if (p.type === 'skull') {
+      // lone landmarks: never on top of cliffs or heaped together, and half buried
+      const open = (ax, ay) => map.tile[Math.floor(ay) * W + Math.floor(ax)] === 0;
+      if (!open(x, y)) {
+        const spot = [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].find(([dx, dy]) => open(x + dx, y + dy));
+        if (!spot) continue;
+        x += spot[0]; y += spot[1];
+      }
+      if (skulls.some((q) => Math.hypot(q.x - x, q.y - y) < 6)) continue;
+      skulls.push({ x, y });
+      s *= 1.45;
+      sink = 0.17 * s;
+    }
+    (byType[p.type] ||= []).push({ x, y, s, rot: p.rot ?? 0, h: heightAt(x, y) - sink, hidden: false });
   }
   const propSets = Object.entries(byType).map(([type, list]) => addSet(type, fallbackProp(type, biome), propMaterial(type, null, time), list));
 

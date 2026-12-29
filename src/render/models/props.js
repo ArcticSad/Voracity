@@ -1,5 +1,6 @@
 // Map props: bones, scrub, fungi, rocks. Static geometry, roughly one tile across.
-import { Sculpt, MAT } from '../sdf.js';
+import * as THREE from 'three';
+import { Sculpt, MAT, noise3 } from '../sdf.js';
 import { spike } from './common.js';
 
 const rnd = i => { const v = Math.sin(i * 57.3 + 4.7) * 24634.6345; return v - Math.floor(v); };
@@ -21,18 +22,32 @@ function rib() {
 }
 
 function skull() {
+  // weathered ivory skull: heavy brow, deep sockets and nostrils shaded in soft brown
   const s = new Sculpt();
-  s.ell([-0.1, 0.28, 0], [0.34, 0.3, 0.3], { mat: MAT.bone });
-  s.horn([[0.1, 0.24, 0], [0.4, 0.2, 0], [0.66, 0.1, 0]], [0.22, 0.14, 0.09], { mat: MAT.bone, k: 0.08 });
-  s.ball([0.12, 0.36, 0.22], 0.11, { mat: MAT.black, sub: true, k: 0.02 });
-  s.ball([0.12, 0.36, -0.22], 0.11, { mat: MAT.black, sub: true, k: 0.02 });
-  s.ball([0.56, 0.22, 0], 0.05, { mat: MAT.black, sub: true, k: 0.02 });
+  const ivory = { ...MAT.bone, c: new THREE.Color(0xc4b18a), grain: 0.05 };
+  s.ell([-0.14, 0.28, 0], [0.36, 0.3, 0.31], { mat: ivory });
+  s.horn([[0.08, 0.27, 0], [0.4, 0.23, 0], [0.72, 0.12, 0]], [0.23, 0.15, 0.1], { mat: ivory, k: 0.1 });
   for (const z of [1, -1]) {
-    spike(s, [[-0.2, 0.45, 0.2 * z], [-0.4, 0.68, 0.5 * z], [-0.1, 0.82, 0.6 * z]], 0.1, { ...bone, sides: 6, seg: 7 });
-    for (let i = 0; i < 3; i++) spike(s, [[0.3 + i * 0.14, 0.13, 0.12 * z], [0.33 + i * 0.14, -0.04, 0.13 * z]], 0.03, { mat: MAT.tooth, mat2: MAT.tooth });
+    s.horn([[0.02, 0.5, 0.06 * z], [0.19, 0.48, 0.2 * z], [0.16, 0.3, 0.32 * z]], [0.075, 0.07, 0.055], { mat: ivory, k: 0.05 });
+    s.ell([0.2, 0.34, 0.26 * z], [0.15, 0.115, 0.14], { mat: ivory, sub: true, k: 0.035 });
+    s.ell([0.7, 0.2, 0.055 * z], [0.07, 0.045, 0.035], { mat: ivory, sub: true, k: 0.02 });
+    spike(s, [[-0.24, 0.46, 0.2 * z], [-0.44, 0.66, 0.5 * z], [-0.12, 0.76, 0.62 * z]], 0.1, { mat: ivory, mat2: ivory, sides: 6, seg: 7 });
+    for (let i = 0; i < 3; i++) spike(s, [[0.34 + i * 0.13, 0.13, 0.11 * z], [0.36 + i * 0.13, -0.03, 0.12 * z]], 0.028, { mat: ivory, mat2: ivory });
   }
-  return s.build({ tris: 1800, rough: 0.6 });
+  const holes = [[0.19, 0.34, 0.23, 0.17], [0.7, 0.2, 0.055, 0.09]];
+  s.paint = (c, x, y, z) => {
+    c.set(0xc4b18a);
+    const n = noise3(x * 5, y * 5, z * 5);
+    c.multiplyScalar(0.86 + 0.22 * n);
+    for (const [hx, hy, hz, r] of holes) {
+      const d = Math.hypot(x - hx, y - hy, Math.abs(z) - hz) / r;
+      if (d < 1.15) c.lerp(SHADE, Math.min(1, (1.15 - d) / 0.55) * 0.92);
+    }
+    c.lerp(SOIL, Math.max(0, Math.min(1, (0.26 - y) / 0.2)) * 0.7);
+  };
+  return s.build({ tris: 2600, rough: 0.25 });
 }
+const SHADE = new THREE.Color(0x2a1a10), SOIL = new THREE.Color(0x6e553a);
 
 function thornbush() {
   const s = new Sculpt();
