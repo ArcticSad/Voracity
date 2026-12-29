@@ -22,6 +22,7 @@ export class Pool {
   }
   make(capacity) {
     const mesh = instanced(this.geometry, this.material, this.depth, capacity);
+    if (this.material.userData.ghost) mesh.castShadow = false;
     const ranges = this.ranges;
     if (ranges) {
       // shadows always use the light mesh; the colour pass follows the zoom level

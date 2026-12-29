@@ -71,6 +71,13 @@ export const BOONS = [
   b('overgrowth', 'Overgrowth', 'bloom', 'rare', 'Destroyed enemy organs seed your creep.', 'Their ruins are your soil.', { flags: ['overgrowth'] }),
   b('scavengers', 'Scavengers', 'bloom', 'rare', 'Destroyed enemy organs pay you 50% of their cost.', 'Unmake and remake.', { flags: ['scavenger'] }),
   b('deep_maws', 'Ravenous Maws', 'bloom', 'rare', 'Extraction +35%, organs -20% health.', 'The roots eat your walls too.', { mods: { 'extract.rate': 1.35, 'build.hp': 0.8 }, needs: ['fat_roots'] }),
+  // signature creatures: each rolls only for its own strain
+  b('long_refrain', 'Long Refrain', 'mind', 'rare', 'The Cantor\'s song reaches 7 tiles instead of 5.', 'The verse carries past the hill.', { flags: ['refrain'], strain: 'choir' }),
+  b('breaking_note', 'Breaking Note', 'venom', 'rare', 'Cantor shouts deal +60% damage.', 'A pitch that splits shell.', { mods: { 'cantor.dmg': 1.6 }, strain: 'choir' }),
+  b('perennial', 'Perennial Gardens', 'bloom', 'rare', 'A Sower\'s trail lasts 90s instead of 40s.', 'What is planted stays.', { flags: ['perennial'], strain: 'bloomkin' }),
+  b('deep_taproot', 'Deep Taproot', 'carapace', 'rare', 'Rooted Sowers heal twice as fast. Sowers +25% health.', 'It drinks from far below.', { flags: ['taproot'], mods: { 'sower.hp': 1.25 }, strain: 'bloomkin' }),
+  b('unheard', 'Unheard', 'mind', 'rare', 'Hollows are only noticed within 2 tiles.', 'Not a footfall. Not a thought.', { flags: ['unheard'], strain: 'silence' }),
+  b('clean_cut', 'Clean Cut', 'venom', 'rare', 'A Hollow\'s strike from hiding deals four times damage, not three.', 'Over before it began.', { flags: ['cleancut'], strain: 'silence' }),
   // ancestral shapes: only offered once Ancestral Memory holds them
   b('mother_of_teeth', 'Mother of Teeth', 'swarm', 'rare', 'Skitters +50% damage, +30% health and +15% speed. Quillbacks and Ravagers -30% damage.', 'Only the small ones are loved.', { mods: { 'skitter.dmg': 1.5, 'skitter.hp': 1.3, 'skitter.speed': 1.15, 'quill.dmg': 0.7, 'ravager.dmg': 0.7 }, locked: 'ancestors1' }),
   b('iron_court', 'The Iron Court', 'carapace', 'rare', 'Ravagers +45% health, +25% damage, +2 armour. Skitters -25% health.', 'The plated ones are fed first.', { mods: { 'ravager.hp': 1.45, 'ravager.dmg': 1.25, 'skitter.hp': 0.75 }, adds: { 'ravager.armor': 2 }, locked: 'ancestors1' }),
@@ -92,7 +99,7 @@ export function rollBoons(rng, team, n = 3, filter = null) {
     if (BOON_BY_ID[id]) families.add(BOON_BY_ID[id].family);
   }
   const pool = BOONS.filter((x) =>
-    (!x.locked || team?.unlocked?.includes(x.locked)) && !team?.banished?.includes(x.id) &&
+    (!x.locked || team?.unlocked?.includes(x.locked)) && !team?.banished?.includes(x.id) && (!x.strain || x.strain === team?.strain) &&
     (owned[x.id] ?? 0) < x.max && (!x.needs || x.needs.every((q) => owned[q])) && (!filter || filter(x)));
   const count = {};
   for (const x of pool) count[x.rarity] = (count[x.rarity] ?? 0) + 1;

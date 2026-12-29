@@ -1,4 +1,5 @@
 import { el, btn, text, toggle, keyed, cap } from './dom.js';
+import { strainAllows } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, costList, recipeOf, makesOf, resName, mul } from './cfg.js';
 import { resIcon, glyph, sigil } from './icons.js';
 
@@ -70,7 +71,7 @@ export function createBuildMenu(game) {
       el('h4', null, d.name, el('kbd', null, (d.hotkey || '').toUpperCase())),
       el('p', null, d.desc || ''),
       recipeNode(d) || '',
-      makes ? el('p', 'dim', 'Hatches: ' + makes.map((u) => UNITS[u]?.name || u).join(', ')) : '',
+      makes ? el('p', 'dim', 'Hatches: ' + makes.filter((u) => strainAllows(game.world?.teams[game.local || 0].strain, u)).map((u) => UNITS[u]?.name || u).join(', ')) : '',
       el('div', 'stats num', el('span', null, `${d.hp} hp`), el('span', null, `${d.size}×${d.size}`), d.time ? el('span', null, `grows ${d.time}s`) : '', d.needsCreep ? el('span', null, 'needs creep') : ''),
       freeLeft(kind) ? el('p', null, `Remembered: the next ${freeLeft(kind)} cost nothing.`) : costNode(Object.fromEntries(scaledCost(d, kind)), pool),
       lockedBy(d) ? el('p', 'warn', lockedBy(d)) : '',

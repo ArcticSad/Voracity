@@ -279,7 +279,7 @@ vGlow = 0.0;
 #endif
 `;
 
-export function createCreatureMaterial({ organ = false, vein = false, gait = [0.12, 0.09, 0.14, 0], neck = 9, time, fog } = {}) {
+export function createCreatureMaterial({ organ = false, vein = false, ghost = false, gait = [0.12, 0.09, 0.14, 0], neck = 9, time, fog } = {}) {
   const uTime = time || { value: 0 };
   const uGait = { value: new THREE.Vector4(...gait) };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.02, envMapIntensity: 0.6 });
@@ -334,10 +334,18 @@ export function createCreatureMaterial({ organ = false, vein = false, gait = [0.
         // light bleeding through thin skin at grazing angles
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, 0.75, 0.5) * wM * (0.07 + pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.0) * 0.9);
         totalEmissiveRadiance += (vTint * 0.16 + vec3(0.05, 0.04, 0.035)) * rim * (1.0 - vFx.x);`);
+    // a hidden Hollow as its owner sees it: a thin shimmer with a bright edge
+    if (ghost) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float ge = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 1.6);
+      float gs = 0.5 + 0.5 * sin(uTime * 3.2 + vObj.y * 17.0 + vObj.x * 11.0);
+      outgoingLight = outgoingLight * 0.55 + vec3(0.42, 0.34, 0.95) * (ge * (0.5 + 0.8 * gs) + 0.05 * gs);
+      diffuseColor.a = clamp(0.2 + ge * 0.65 + gs * 0.1, 0.0, 0.9);
+      #include <opaque_fragment>`);
     fog?.(sh);
   };
+  if (ghost) { material.transparent = true; material.userData.ghost = true; }
   depth.onBeforeCompile = vert;
-  material.customProgramCacheKey = () => (vein ? 'vein' : organ ? 'organ' : 'unit') + (fog ? 'f' : '');
+  material.customProgramCacheKey = () => (vein ? 'vein' : organ ? 'organ' : 'unit') + (fog ? 'f' : '') + (ghost ? 'g' : '');
   depth.customProgramCacheKey = () => (vein ? 'veinD' : organ ? 'organD' : 'unitD');
   return { material, depth, uTime };
 }

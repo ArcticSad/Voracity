@@ -7,6 +7,7 @@ import {
   prepareCombat, stats, findTarget, lookup, alive, isBuilding, isTurret, canSee, edgeDist, damageUnit, damageBuilding, splash,
 } from './combat.js';
 import { spawnProjectile } from './projectiles.js';
+import { SIG, toggleRoot, strikeDamage, shout } from './signatures.js';
 
 export { damageUnit, damageBuilding, killUnit, stepTurrets } from './combat.js';
 export { queryUnits, unitsInRadius, rebuildHash } from './pathing.js';
@@ -131,6 +132,18 @@ export function handleUnitCommand(world, teamId, cmd) {
     const u = world.units.get(id);
     if (u && !u.dead && u.team === teamId) units.push(u);
   }
+  if (cmd.t === 'root') {
+    for (const u of units) {
+      if (!toggleRoot(u)) continue;
+      setOrder(u, { t: 'idle' }, false);
+      u.home = { x: u.x, y: u.y };
+      u.vx = u.vy = 0;
+    }
+    return;
+  }
+  // a rooted garden ignores army attack orders, but a plain move order pulls it up
+  if (cmd.t === 'move') { for (const u of units) if (u.rooted) u.rooted = false; }
+  else if (cmd.t === 'amove' || cmd.t === 'attack') units.splice(0, units.length, ...units.filter((u) => !u.rooted));
   if (!units.length) return;
   const queued = !!cmd.queue;
   if (cmd.t === 'move' || cmd.t === 'amove') {
@@ -249,14 +262,17 @@ function attack(world, u, def, st, t) {
   const team = world.teams[u.team];
   let cd = st.cd;
   if (u.rageT > 0) cd /= 1.5;
+  if (u.songT > 0) cd /= SIG.song.atkSpeed;
   if (u.hp < u.maxHp * 0.4 && has(team, 'frenzy')) cd /= 1.4;
   u.cd = cd;
   u.atk = 1;
   let dmg = st.dmg;
   if (has(team, 'homecreep') && world.creep?.[Math.floor(u.y) * world.W + Math.floor(u.x)] === u.team + 1) dmg *= 1.15;
+  dmg = strikeDamage(world, u, def, t, dmg);
   const tx = isBuilding(t) ? t.cx : t.x, ty = isBuilding(t) ? t.cy : t.y;
   emit(world, 'attack', { id: u.id, kind: u.kind, x: u.x, y: u.y, tx, ty, team: u.team });
-  if (def.proj) {
+  if (def.shout) shout(world, u, def, t, dmg);
+  else if (def.proj) {
     spawnProjectile(world, def.proj, u, t, dmg, {
       aoe: def.aoe, vsBuilding: def.vsBuilding, chains: def.chains, falloff: def.chainFalloff,
     });
@@ -473,6 +489,8 @@ function separate(world, list) {
       if (d < 1e-4) { const a = u.id * 2.39996; dx = Math.cos(a); dy = Math.sin(a); d = 1; }
       let mu = def.radius ** 3, mv = dv.radius ** 3;
       if (u.firing != null) mu *= 3;
+      if (u.rooted) mu *= 1000;
+      if (v.rooted) mv *= 1000;
       if (v.firing != null) mv *= 3;
       if (u.team === v.team) {
         // movers shove idle kin out of the way
@@ -548,6 +566,7 @@ export function stepUnits(world, dt) {
     if (u.cd > 0) u.cd -= dt;
     if (u.atk > 0) u.atk = Math.max(0, u.atk - dt * 4);
     if (u.rageT > 0) u.rageT -= dt;
+    if (u.songT > 0) u.songT -= dt;
     if (u.slow > 0) u.slow = Math.max(0, u.slow - dt);
     if (u.dot > 0) {
       u.dot -= dt;
@@ -562,11 +581,13 @@ export function stepUnits(world, dt) {
     const st = stats(world, u.team, u.kind);
     let speed = st.speed;
     if (u.rageT > 0) speed *= 1.5;
+    if (u.songT > 0) speed *= SIG.song.speed;
     if (u.slow > 0) speed *= 0.6;
     if (!def.fly && world.creep) {
       const owner = world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] - 1;
       if (owner >= 0 && owner !== u.team && mire[owner]) speed *= 0.75;
     }
+    if (u.rooted || u.root > 0) { u.targetId = null; u.firing = null; continue; }
     if (def.heal) mend(world, nav, u, def, st, dt, speed);
     else fight(world, nav, u, def, st, dt, speed);
   }

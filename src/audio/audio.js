@@ -109,6 +109,8 @@ export function createAudio(opts = {}) {
       case 'hatch': return HUGE.has(e.kind) ? 'hatch_huge' : BIG.has(e.kind) ? 'hatch_big' : 'hatch';
       case 'explode': return e.kind === 'bile' ? 'bile' : e.kind === 'volatile' ? 'volatile' : 'boom';
       case 'power': return 'power_' + e.id;
+      case 'root': return 'grown';
+      case 'ambush': return 'shoot_sting';
       case 'hazard': return e.breach ? 'worm_breach' : e.phase === 'warn' ? `hazard_${e.kind}_warn` : e.phase === 'strike' ? `hazard_${e.kind}` : e.type;
       case 'boss': return e.phase === 'roar' ? 'boss_roar' : e.phase === 'tendril-warn' ? 'power_quake' : e.phase === 'quake' || e.phase === 'tendril' ? 'boom' : e.type;
       case 'gameover': return e.winner === 0 ? 'win' : 'lose';

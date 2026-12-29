@@ -81,6 +81,8 @@ export function edgeDist(x, y, t) {
 }
 
 export function canSee(world, team, t) {
+  // a hidden body shows only to teams with something close by
+  if (t.hidden && team !== t.team && !((t.spotted >> team) & 1)) return false;
   if (team > 1) return true;
   const vis = world.vis?.[team];
   if (!vis) return true;

@@ -85,6 +85,9 @@ if (set === 'anim') {
 } else if (set === 'units') {
   grid(['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'], 3, 2.1, 2.2, 'unit');
   dist = 13;
+} else if (set === 'signature') {
+  grid(['cantor', 'sower', 'hollow', 'ravager', 'sower_rooted', 'skitter'], 3, 2.4, 2.6, 'unit');
+  dist = 14;
 } else if (set === 'big') {
   grid(['behemoth', 'mindreaver', 'alpha', 'prowler', 'spitjaw', 'skitter'], 3, 4.2, 4, 'unit');
   dist = 24;
@@ -214,14 +217,14 @@ async function animSheet() {
   const { createUnitsView } = await import('../render/unitsView.js');
   const { UNITS } = await import('../config/units.js');
   const act = q.get('act') || 'walk';
-  const kinds = q.get('kinds')?.split(',') || UNIT_KINDS;
+  const kinds = q.get('kinds')?.split(',') || UNIT_KINDS.filter((k) => UNITS[k]);
   const times = q.get('times')?.split(',').map(Number) || Array.from({ length: +q.get('frames') || 8 }, (_, i) => i * (+q.get('gap') || 0.08));
   const W = +q.get('w') || 200, H = +q.get('h') || 150;
   const units = new Map();
   const world = { W: 256, H: 64, tick: 0, units, buildings: new Map(), vis: [new Uint8Array(256 * 64).fill(2)], teams: [{ strain: 'choir' }, { strain: 'rot' }, { strain: null }] };
   kinds.forEach((kind, i) => {
     const x = 10 + i * 20;
-    units.set(i + 1, { id: i + 1, kind, team: i % 4 === 3 ? 1 : 0, x, y: 32, px: x, py: 32, a: 0.6, hp: 100, maxHp: 100, atk: 0, cd: 0, targetId: null, moving: false });
+    units.set(i + 1, { id: i + 1, kind, team: i % 4 === 3 ? 1 : 0, x, y: 32, px: x, py: 32, a: 0.6, hp: 100, maxHp: 100, atk: 0, cd: 0, targetId: null, moving: false, root: +q.get('root') || 0, hidden: !!q.get('hidden') && i % 4 !== 3 });
   });
   const uv = createUnitsView({ scene, heightAt: () => 0, localTeam: 0 }, world);
   ground.scale.set(10, 10, 1);

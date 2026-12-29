@@ -15,6 +15,7 @@ import * as build from './build.js';
 import { initLogistics, stepLogistics } from './logistics.js';
 import { initProduction, stepProduction, stepPsyche } from './production.js';
 import { initCreep, stepCreep } from './creep.js';
+import { stepSignatures } from './signatures.js';
 import { initFog, stepFog } from './fog.js';
 import { initMilestones, stepMilestones, pickBoon, rerollOffer, banishOffer } from './milestones.js';
 
@@ -78,7 +79,7 @@ export class World {
       team.boons = [...(boons[team.id] ?? [])];
       team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
       const skill = opts.skill?.[team.id] ?? difficulty;
-      team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 1 - (1 - skill) * 1.1)) : 1;
+      team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 0.67 + (skill - 0.8) * 0.65)) : 1; // 0.8 at difficulty 1, whole from 1.3
       recompute(this, team.id);
       // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
       if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
@@ -153,7 +154,7 @@ export class World {
       case 'reroll': rerollOffer(this, teamId); break;
       case 'banish': banishOffer(this, teamId, cmd.boon); break;
       case 'power': usePower(this, teamId, cmd); break;
-      case 'move': case 'amove': case 'attack': case 'stop': case 'hold':
+      case 'move': case 'amove': case 'attack': case 'stop': case 'hold': case 'root':
         handleUnitCommand(this, teamId, cmd); break;
     }
   }
@@ -173,6 +174,7 @@ export class World {
     stepPsyche(this);
     stepProduction(this, DT);
     stepLogistics(this, DT);
+    stepSignatures(this, DT);
     stepUnits(this, DT);
     stepTurrets(this, DT);
     stepPowers(this, DT);

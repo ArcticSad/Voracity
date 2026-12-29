@@ -4,6 +4,7 @@ export const TRIM = {
   ui_hover: 0.85, ui_click: 1.11, ui_place: 1.71, ui_deny: 1.2, ui_card: 0.75, ui_pick: 0.55,
   ui_boon: 0.68, ui_offer: 0.78, ui_alert: 0.42, hit: 11.98, shoot_quill: 14.47, shoot_sting: 16.94,
   shoot_bile: 2.86, shoot_arc: 13.18, attack: 25.48, death: 24.13, boom: 1.26, bile: 1.54,
+  shout: 2.2, song: 1,
   volatile: 3.37, arc: 5.82, heal: 1.08, hatch: 6.78, hatch_big: 1.54, hatch_huge: 1.06,
   place: 2.48, grown: 4.23, demolished: 7.08, craft: 11.34, power_rage: 1.36, power_miasma: 2.56,
   power_quake: 1.01, power_spawnrain: 1.44, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
@@ -15,6 +16,12 @@ export const BIG = new Set(['ravager', 'bombard', 'behemoth', 'mindreaver', 'alp
 export const HUGE = new Set(['behemoth', 'mindreaver', 'alpha']);
 
 export const SOUNDS = {
+  shout: [3, 0.25, 0.7, (s, o, t) => {
+    s.tone(o, t, { type: 'sawtooth', f: s.R(196, 220), to: 147, dur: 0.55, gain: 0.14, attack: 0.04, lp: 1400 });
+    s.tone(o, t + 0.02, { f: s.R(392, 440), to: 294, dur: 0.5, gain: 0.1, attack: 0.05 });
+    s.noise(o, t, { dur: 0.4, gain: 0.12, type: 'bandpass', f: 800, to: 300, q: 1.2 });
+  }],
+  song: [1, 2.5, 1.6, (s, o, t) => [294, 370, 440].forEach((f, i) => s.tone(o, t + i * 0.12, { f: f * s.R(0.995, 1.005), dur: 1.2, gain: 0.025, attack: 0.4 }))],
   hit: [5, 0.045, 0.15, (s, o, t, e) => {
     s.noise(o, t, { dur: 0.07, gain: e.big ? 0.4 : 0.22, type: 'bandpass', f: s.R(900, 2200), q: 1.5 });
     s.tone(o, t, { f: s.R(130, 200), to: 60, dur: 0.09, gain: e.big ? 0.3 : 0.14 });

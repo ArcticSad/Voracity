@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { UNITS } from '../config/units.js';
 import { getUnitModel } from './models.js';
+import { perceives } from '../sim/signatures.js';
 import { createCreatureMaterial } from './models/material.js';
 import { Pool, createOverlay, teamColors, selectionOf, cull } from './models/pool.js';
 
@@ -56,12 +57,13 @@ export function createUnitsView(ctx, world) {
     if (k) dropMesh.instanceMatrix.needsUpdate = true;
   }
 
-  function poolFor(kind) {
-    let e = pools.get(kind);
+  function poolFor(kind, ghost = false) {
+    const key = ghost ? kind + '~' : kind;
+    let e = pools.get(key);
     if (!e) {
       const model = getUnitModel(kind);
-      const { material, depth } = createCreatureMaterial({ gait: model.gait, neck: model.neck, time });
-      pools.set(kind, e = { model, material, depth, pool: new Pool(scene, model.geometry, material, depth, 32) });
+      const { material, depth } = createCreatureMaterial({ gait: model.gait, neck: model.neck, ghost, time });
+      pools.set(key, e = { model, material, depth, pool: new Pool(scene, model.geometry, material, depth, 32) });
       e.pool.setLod(level);
       e.pool.begin();
     }
@@ -115,9 +117,12 @@ export function createUnitsView(ctx, world) {
     for (const u of world.units.values()) {
       if (u.dead) continue;
       let x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha;
-      const { model, pool } = poolFor(u.kind);
+      // a rooted Sower is its own shape; a hidden Hollow is a ghost to its owner
+      const draw = u.root > 0.5 ? 'sower_rooted' : u.kind;
+      const { model, pool } = poolFor(draw, !!u.hidden && u.team === local);
       const st = state.get(u.id) || newState(u, x, y);
       st.seen = frame;
+      st.draw = draw;
       const dist = Math.hypot(x - st.x, y - st.y);
       st.x = x; st.y = y;
       const radius = UNITS[u.kind]?.radius ?? 0.5;
@@ -142,7 +147,7 @@ export function createUnitsView(ctx, world) {
       }
       st.head += ((st.move > 0.3 || sig !== 0 && Math.abs(sig) > 0.1 ? 0 : st.headTo) - st.head) * Math.min(1, dt * 11);
       st.born += dt;
-      if (u.team !== local && vis && vis[(y | 0) * world.W + (x | 0)] !== 2) continue;
+      if (u.team !== local && (!perceives(local, u) || (vis && vis[(y | 0) * world.W + (x | 0)] !== 2))) continue;
 
       let ground = heightAt(x, y), lift = model.fly ? HOVER : 0, grow = 1, goo = 0;
       if (st.born < 2.4) goo = Math.min(1, (2.4 - st.born) / 1.6);
@@ -172,6 +177,7 @@ export function createUnitsView(ctx, world) {
       q.multiply(qRoll.setFromAxisAngle(X, lean));
       if (model.fly) q.multiply(qRoll.setFromAxisAngle(Z, -0.16 * st.move - sig * 0.2));
       s.setScalar(size * grow);
+      if (u.root > 0 && u.root < 1) s.y *= 1 - Math.sin(u.root * Math.PI) * 0.3;
       m.compose(p, q, s);
       st.base.copy(p); st.rot.copy(q); st.scale = size;
       pool.push(m, colors[u.team], st.phase, st.move, sig, st.flash, 0, st.head, 0, goo, st.seed);
@@ -194,7 +200,7 @@ export function createUnitsView(ctx, world) {
       const c = corpses[i];
       c.t += dt;
       if (c.t >= FALL + LIE + SINK) { corpses[i] = corpses[corpses.length - 1]; corpses.pop(); continue; }
-      const { model, pool } = poolFor(c.kind);
+      const { model, pool } = poolFor(c.draw);
       const k = Math.min(1, c.t / FALL), sunk = Math.max(0, c.t - FALL - LIE) / SINK;
       if (!cull.sees(c.base.x, c.base.y, c.base.z, 3)) continue;
       p.copy(c.base);
@@ -233,8 +239,8 @@ export function createUnitsView(ctx, world) {
     if (corpses.length >= 160) { let old = 0; for (let i = 1; i < corpses.length; i++) if (corpses[i].t > corpses[old].t) old = i; corpses.splice(old, 1); }
     const r = hash(e.id * 7 + 1);
     corpses.push({
-      kind: st.kind, color: st.color, phase: st.phase, seed: st.seed, base: st.base, rot: st.rot, scale: st.scale, t: 0,
-      fly: getUnitModel(st.kind).fly, radius: UNITS[st.kind].radius, variant: r < 0.55 && UNITS[st.kind].radius < 0.8 ? 0 : 1, dir: hash(e.id * 11) < 0.5 ? -1 : 1,
+      kind: st.kind, draw: st.draw, color: st.color, phase: st.phase, seed: st.seed, base: st.base, rot: st.rot, scale: st.scale, t: 0,
+      fly: getUnitModel(st.draw).fly, radius: UNITS[st.kind].radius, variant: r < 0.55 && UNITS[st.kind].radius < 0.8 ? 0 : 1, dir: hash(e.id * 11) < 0.5 ? -1 : 1,
       tumble: r < 0.2 ? 2.85 : 1.45, drift: hash(e.id * 13) * 6.283,
     });
     state.delete(e.id);

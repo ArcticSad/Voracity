@@ -1,6 +1,7 @@
 // Classic RTS input. Owns selection, placement mode, the vein tool and targeted orders.
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, POWERS } from '../ui/cfg.js';
+import { perceives } from '../sim/signatures.js';
 import { planVein } from './veinpath.js';
 import { suggestRes } from '../ui/flow.js';
 import { mul } from '../ui/cfg.js';
@@ -53,7 +54,7 @@ export function createControls(game) {
     const w = game.world;
     let best = null, bd = Infinity;
     for (const u of w.units.values()) {
-      if (u.team !== me() && tileVis(u.x, u.y) !== 2) continue;
+      if (u.team !== me() && (tileVis(u.x, u.y) !== 2 || !perceives(me(), u))) continue;
       const d = Math.hypot(u.x - g.x, u.y - g.y) - (UNITS[u.kind]?.radius || u.radius || 0.4);
       if (d < 0.35 && d < bd) { bd = d; best = u; }
     }
@@ -479,6 +480,11 @@ export function createControls(game) {
     if (k === 'b') { game.ui?.armBuild(true); return; }
     if (k === 'v') { veinTool(); return; }
     if (k === 'a') { attackMove(); return; }
+    if (k === 'g') {
+      const units = myUnits().filter((id) => UNITS[game.world.units.get(id).kind].roots);
+      if (units.length) { game.issue({ t: 'root', units }); sound('order'); }
+      return;
+    }
     if (k === 's' || k === 'h') {
       const units = myUnits();
       if (units.length) { game.issue({ t: k === 's' ? 'stop' : 'hold', units }); sound('order'); }

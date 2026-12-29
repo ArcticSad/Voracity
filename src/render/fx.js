@@ -6,7 +6,7 @@ import { createEffects, FLESH } from './fx/effects.js';
 import { createProjectileDrawer } from './fx/projectiles.js';
 import { F } from './fx/atlas.js';
 
-const RADIUS = { skitter: 0.28, quill: 0.33, ravager: 0.55, bombard: 0.55, stinger: 0.4, weaver: 0.4, behemoth: 1.1, mindreaver: 0.85, prowler: 0.45, spitjaw: 0.45, alpha: 0.95 };
+const RADIUS = { skitter: 0.28, quill: 0.33, ravager: 0.55, bombard: 0.55, stinger: 0.4, weaver: 0.4, behemoth: 1.1, mindreaver: 0.85, cantor: 0.5, sower: 0.65, hollow: 0.4, prowler: 0.45, spitjaw: 0.45, alpha: 0.95 };
 const SIZE = { heart: 5, vein: 1, crossvein: 1, ganglion: 1, valve: 1, tendon: 1, siphon: 1, gnawer: 2, proboscis: 2, gizzard: 3, cortex: 3, bilevat: 3, helix: 3, broodpit: 3, warden: 3, crucible: 4, spine: 2, mortar: 2, carapace: 1, polyp: 1, mender: 2, synapse: 2 };
 const R = (a, b) => a + Math.random() * (b - a);
 
@@ -149,6 +149,11 @@ export function createFx(ctx) {
         break;
       }
       case 'heal': fx.heal(e.tx ?? x, e.ty ?? z); break;
+      // the Cantor's voice shows only as dust it lifts
+      case 'shout': for (let k = 1; k <= 4; k++) ripple(x, z, e.a, e.half, e.r * k / 4, 9 + k * 4, 0.6, (k - 1) * 0.07); break;
+      case 'song': ripple(x, z, 0, Math.PI, e.r * 0.55, 18, 0.12, 0, 1.4); break;
+      case 'root': fx.dustSkirt(x, z, 1.4, [0.36, 0.22, 0.12], 16); fx.chunks(x, ground(x, z), z, 8, 2, 0x4a3522, 0.08, { life: 2 }); break;
+      case 'ambush': fx.dustSkirt(x, z, 0.5, [0.2, 0.17, 0.3], 7); break;
       case 'hatch': fx.hatch(x, z, fleshOf(e.team)); break;
       case 'place': fx.place(x, z, SIZE[e.kind] ?? 1, fleshOf(e.team)); break;
       case 'grown': fx.place(x, z, SIZE[e.kind] ?? 1, fleshOf(e.team), true); break;
@@ -168,6 +173,15 @@ export function createFx(ctx) {
         }
         break;
       }
+    }
+  }
+
+  /** a thin front of dust running outward over an arc */
+  function ripple(x, z, a, half, r, n, alpha, delay = 0, speed = 2.6) {
+    for (let i = 0; i < n; i++) {
+      const t = a - half + (2 * half * (i + R(0.2, 0.8))) / n, c = Math.cos(t), s = Math.sin(t);
+      const d = Math.max(0.5, r - 0.6), px = x + c * d, pz = z + s * d, g = ground(px, pz);
+      P.spawn({ x: px, y: g + 0.12, z: pz, vx: c * speed, vz: s * speed, drag: 3, frame: F.SMOKE + (i & 3), s0: 0.14, s1: 0.48, life: 0.55 + delay, fadeIn: delay * 2, a: alpha, ground: g, ...fx.rgb([0.98, 0.8, 0.58]) });
     }
   }
 
@@ -227,7 +241,7 @@ export function createFx(ctx) {
     if (trackClock < 0.3 || !ctx.decals || !world?.units) return;
     trackClock = 0;
     for (const u of world.units.values()) {
-      if (!u.moving || u.flying || !visible(u.x, u.y)) continue;
+      if (!u.moving || u.flying || u.hidden || !visible(u.x, u.y)) continue;
       const r = RADIUS[u.kind] ?? 0.4;
       if (u.kind === 'stinger' || (r < 0.4 && Math.random() > 0.3)) continue;
       ctx.decals.add('track', u.x, u.y, r * 0.75, Math.atan2(u.y - u.py, u.x - u.px));

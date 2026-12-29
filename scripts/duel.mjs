@@ -26,7 +26,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
   const skill = [diffA || diff, diffB || diff];
   const ais = [];
   const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
-  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill, aiFactory, boss,
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, boss,
     boons: [boons ? rollBoons(mulberry32(seed * 31 + 5), { boons: [] }, boons) : [], []], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim

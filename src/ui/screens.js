@@ -1,5 +1,6 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
 import { el, btn, text, fmtTime, cap } from './dom.js';
+import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
@@ -83,6 +84,7 @@ export function createScreens(game, ui) {
           el('span', 'bname', s.name),
           el('span', 'family', s.title),
           el('span', 'bdesc', s.desc),
+          el('span', 'sig', el('img', { class: 'portrait', src: game.portrait?.(SIGNATURE[id]) || '', alt: '' }), el('span', null, s.signature)),
           el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'} — or remember it` : 'Awaken'));
         c.style.setProperty('--strain', s.color);
         if (locked) c.setAttribute('aria-disabled', 'true');
@@ -224,11 +226,11 @@ export function createScreens(game, ui) {
     const entry = (art, name, sub, desc, ...extra) => el('article', 'entry', art, el('div', null, el('h3', null, name), sub ? el('div', 'lbl', sub) : '', el('p', null, desc), ...extra));
     const stat = (list) => el('div', 'stats num', list.filter((x) => x[1]).map(([k, v]) => el('span', null, `${k} ${v}`)));
     const pages = {
-      Creatures: () => Object.entries(UNITS).map(([k, u]) => entry(portraitNode(game, k, u.name), u.name, u.cost && Object.keys(u.cost).length ? (u.fly ? 'Flying brood' : 'Brood') : 'Wild fauna', u.desc || '',
+      Creatures: () => Object.entries(UNITS).map(([k, u]) => entry(portraitNode(game, k, u.name), u.name, u.strain ? `Signature of ${STRAINS[u.strain].name}` : u.cost && Object.keys(u.cost).length ? (u.fly ? 'Flying brood' : 'Brood') : 'Wild fauna', u.desc || '',
         stat([['hp', u.hp], ['damage', u.dmg], ['range', u.range], ['speed', u.speed], ['armour', u.armor], ['psyche', u.psyche]]), costNode(u.cost || {}))),
       Organs: () => Object.entries(BUILDINGS).map(([k, b]) => entry(portraitNode(game, k, b.name), b.name, b.cat, b.desc, recipeNode(b) || '', stat([['hp', b.hp]]), costNode(b.cost))),
       Matter: () => RES.map((id) => entry(el('span', { class: 'portrait big-ri', html: resIcon(id) }), resName(id), ['Raw', 'Raw', 'Refined', 'Apex'][RES_INFO[id].tier] || `Tier ${RES_INFO[id].tier}`, RES_INFO[id].desc || '')),
-      Strains: () => Object.values(STRAINS).map((s) => entry(el('span', { class: 'portrait', html: sigil(s.name.replace(/^The /, ''), s.color) }), s.name, s.title, s.desc)),
+      Strains: () => Object.values(STRAINS).map((s) => entry(el('span', { class: 'portrait', html: sigil(s.name.replace(/^The /, ''), s.color) }), s.name, s.title, s.desc, s.signature ? el('p', 'dim', s.signature) : '')),
     };
     const tabs = Object.keys(pages).map((name) => btn('tab', () => render(name), name));
     function render(name) {

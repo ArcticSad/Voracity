@@ -5,13 +5,13 @@ const s = (id, name, title, color, accent, flesh, desc, extra = {}) => ({
 
 export const STRAINS = {
   choir: s('choir', 'The Choir', 'Many Voices, One Hunger', '#c23b2e', '#ffb08a', '#7a2b26',
-    'Balanced and adaptable. Every body sings the same song.', { player: true }),
+    'Balanced and adaptable. Every body sings the same song.', { player: true, signature: 'Cantor: its song quickens the brood around it, and its shout breaks a line.' }),
   bloomkin: s('bloomkin', 'The Bloomkin', 'The Ground Remembers', '#d08a2a', '#ffe09a', '#7d4a1c',
     'Creep reaches 25% farther and organs cost 10% less, but bodies have 8% less health.',
-    { player: true, mods: { 'creep.radius': 1.25, 'build.cost': 0.9, 'unit.hp': 0.92 } }),
+    { player: true, signature: 'Sower: walks its own creep into the ground, and roots into a healing garden.', mods: { 'creep.radius': 1.25, 'build.cost': 0.9, 'unit.hp': 0.92 } }),
   silence: s('silence', 'The Silence', 'Thought Without Sound', '#5a4fb0', '#b7a8ff', '#35305f',
     '+12 psyche and stronger nerve-born predators, but extraction is 10% slower.',
-    { player: true, adds: { 'psyche.cap': 12 }, mods: { 'extract.rate': 0.9, 'stinger.dmg': 1.2, 'stinger.hp': 1.15, 'weaver.heal': 1.25, 'weaver.hp': 1.15, 'mindreaver.dmg': 1.2, 'mindreaver.hp': 1.15 } }),
+    { player: true, signature: 'Hollow: unseen until it strikes, and the first strike is threefold.', adds: { 'psyche.cap': 12 }, mods: { 'extract.rate': 0.9, 'stinger.dmg': 1.2, 'stinger.hp': 1.15, 'weaver.heal': 1.25, 'weaver.hp': 1.15, 'mindreaver.dmg': 1.2, 'mindreaver.hp': 1.15 } }),
   rot: s('rot', 'The Rot Concord', 'Everything Returns', '#7c9a2e', '#d4f26a', '#44521d',
     'Drowns its prey in bodies.',
     { mods: { 'hatch.time': 0.9, 'skitter.hp': 1.1 }, ai: { aggression: 0.8, expand: 0.6, tech: 0.3, air: 0.1, turtle: 0.1 } }),

@@ -40,7 +40,7 @@ function wantedMask(world) {
       sources.push({ team: b.team, x: b.cx, y: b.cy, r });
     }
   }
-  sources.push(...world.creepSeeds);
+  sources.push(...world.creepSeeds, ...(world.rootSources ?? []));
   const key = sources.map((q) => `${q.team},${q.x},${q.y},${q.r}`).join(';');
   if (key === s.key) return s.wanted;
   s.key = key;
@@ -65,22 +65,24 @@ export function stepCreep(world, dt) {
   const { creep, creepAmt: amt, W, H } = world;
   const tile = world.map.tile;
   const claims = [];
+  const trail = world.trail; // Sower trails: wanted until they expire
   for (let i = 0; i < creep.length; i++) {
     const owner = creep[i];
+    const want = trail && trail.until[i] > world.time ? wanted[i] | trail.mask[i] : wanted[i];
     if (owner) {
-      if (wanted[i] & (1 << (owner - 1))) {
+      if (want & (1 << (owner - 1))) {
         if (amt[i] < 1) amt[i] = Math.min(1, amt[i] + GROW * dt);
       } else {
         // uneven withering keeps the edge ragged
         amt[i] -= WITHER * dt * (0.6 + 0.8 * (((i * 2654435761) >>> 24) / 255));
         if (amt[i] <= 0) { amt[i] = 0; creep[i] = 0; }
       }
-    } else if (wanted[i] && tile[i] === 0) {
+    } else if (want && tile[i] === 0) {
       const x = i % W, y = (i / W) | 0;
       let team = 0;
       const look = (j) => {
         const o = creep[j];
-        if (!team && o && amt[j] >= SPREAD_AT && wanted[i] & (1 << (o - 1))) team = o;
+        if (!team && o && amt[j] >= SPREAD_AT && want & (1 << (o - 1))) team = o;
       };
       if (x > 0) look(i - 1);
       if (x < W - 1) look(i + 1);

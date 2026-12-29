@@ -1,4 +1,5 @@
 // Field-map: terrain, ore, creep, fog, bodies, camera frame. Turned to match the camera's heading.
+import { perceives } from '../sim/signatures.js';
 import { el } from './dom.js';
 import { STRAINS, BIOMES, RES, RES_INFO } from './cfg.js';
 
@@ -94,7 +95,7 @@ export function createMinimap(game) {
       if (b.kind === 'heart') { g.strokeStyle = '#f3e9d2'; g.lineWidth = 1 / scale * 1.5; g.strokeRect(b.cx - s / 2, b.cy - s / 2, s, s); }
     }
     for (const u of world.units.values()) {
-      if (u.team !== me && !seen(u.x, u.y, 2)) continue;
+      if (u.team !== me && (!seen(u.x, u.y, 2) || !perceives(me, u))) continue;
       const s = u.team === me ? 1.7 : 1.9;
       g.fillStyle = game.selection.has(u.id) ? '#fff' : u.team === me ? '#f3e9d2' : teamColor(world, u.team);
       g.fillRect(u.x - s / 2, u.y - s / 2, s, s);

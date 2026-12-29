@@ -1,6 +1,7 @@
 // Creature anatomy. All face +X, stand on y=0, sized in tiles.
 import { Sculpt, MAT } from '../sdf.js';
 import { limb, spike, plates, eyes, hide } from './common.js';
+import { SIGNATURE_BUILDERS } from './signatures.js';
 
 const B = [0, 0, 1]; // body anim: bobs
 
@@ -251,6 +252,7 @@ function fauna(spec) {
 
 export const UNIT_BUILDERS = {
   skitter, quill, ravager, bombard, stinger, weaver, behemoth, mindreaver,
+  ...SIGNATURE_BUILDERS,
   prowler: () => fauna({ k: 0.95, neck: 0.04, frill: 0, sail: 7, sailH: 1, jaw: 3, tris: 4200 }),
   spitjaw: () => fauna({ k: 0.95, neck: 0.34, frill: 7, sail: 4, sailH: 0.5, jaw: 2, tris: 4200 }),
   alpha: () => fauna({ k: 2.0, neck: 0.1, frill: 5, sail: 8, sailH: 1.5, jaw: 4, tusks: true, tris: 9000 }),

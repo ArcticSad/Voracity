@@ -1,4 +1,5 @@
 import { el, btn, text, toggle, width, keyed, show, cap } from './dom.js';
+import { strainAllows } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, resName, recipeOf, makesOf, costList } from './cfg.js';
 import { resIcon } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
@@ -76,6 +77,8 @@ export function createSelection(game) {
     return el('dl', 'stats num', s.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v))));
   }
 
+  const rootButton = (units) => btn('act', () => issue({ t: 'root', units }), 'Root / uproot', el('kbd', null, 'G'));
+
   // one row: who it is, what it is doing, what you can tell it
   function single(t) {
     const isUnit = !!UNITS[t.kind] || t.size === undefined;
@@ -93,7 +96,7 @@ export function createSelection(game) {
       isUnit ? [desc, statLine(def, [['Psyche', def.psyche || 0]])] : [status, progWrap, supply, desc, inv, mine && cat === 'refine' ? recipeNode(def) || '' : '']);
     if (mine && !isUnit) {
       if (cat === 'hatch') {
-        const picks = (makesOf(t.kind) || []).map((k) => {
+        const picks = (makesOf(t.kind) || []).filter((k) => strainAllows(world().teams[local()].strain, k)).map((k) => {
           const u = UNITS[k];
           const b = btn('brood', () => issue({ t: 'make', id: t.id, unit: k }), portraitNode(game, k), el('span', null, u.name), costNode(u.cost));
           b.title = `${u.desc}  (${u.psyche} psyche, ${u.time}s)`;
@@ -117,6 +120,7 @@ export function createSelection(game) {
         t.kind !== 'heart' ? btn('act danger', () => issue({ t: 'demolish', ids: [t.id] }), 'Demolish', el('kbd', null, 'Del')) : '');
       if (row.childElementCount) acts.append(row);
     }
+    if (mine && isUnit && def.roots) acts.append(el('div', 'extra', rootButton([t.id])));
     node.replaceChildren(head, body, ...(acts.childElementCount ? [acts] : []));
     node.dataset.mode = 'single';
     live = () => {
@@ -170,7 +174,8 @@ export function createSelection(game) {
         allUnits ? el('div', 'orders',
           btn('act', () => game.controls?.attackMove(), 'Attack-move', el('kbd', null, 'A')),
           btn('act', () => issue({ t: 'stop', units: [...game.selection] }), 'Stop', el('kbd', null, 'S')),
-          btn('act', () => issue({ t: 'hold', units: [...game.selection] }), 'Hold', el('kbd', null, 'H'))) : ''),
+          btn('act', () => issue({ t: 'hold', units: [...game.selection] }), 'Hold', el('kbd', null, 'H')),
+          list.some((t) => UNITS[t.kind].roots && t.team === local()) ? rootButton(list.filter((t) => UNITS[t.kind].roots).map((t) => t.id)) : '') : ''),
       el('div', 'groups', cells.map((c) => c.b)));
     node.dataset.mode = 'multi';
     live = () => {

@@ -60,7 +60,7 @@ export class Army {
     this.allIn = false;
     this.packAt = 0;
     // 1 for a rival at 0.8 or below, fading out by 1.0
-    this.gentle = Math.max(0, Math.min(1, (1 - difficulty) / 0.2));
+    this.gentle = Math.max(0, Math.min(1, (0.95 - difficulty) / 0.15));
     this.proxy = false; // stand-in for a mid-skill human: no scout, no flank, slow to react
     this.threatSince = null;
     this.rushAt = 0; // scripted opponent: nothing moves before this, then everything, for ever
@@ -97,7 +97,7 @@ export class Army {
     this.neutrals = [];
     for (const u of world.units.values()) {
       if (u.team === team) this.mine.push(u);
-      else if (this.visibleAt(u.x, u.y)) {
+      else if (this.visibleAt(u.x, u.y) && (!u.hidden || (u.spotted >> team) & 1)) {
         if (u.team === 2) this.neutrals.push(u);
         else {
           this.foesVisible.push(u);

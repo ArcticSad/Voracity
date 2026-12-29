@@ -249,6 +249,36 @@ const FLAGS = {
     run(w, 3);
     return back.maxHp - back.hp;
   },
+  refrain: (make, T) => {
+    const w = make();
+    solo(w, T, 'cantor', 30, 30);
+    const far = solo(w, T, 'skitter', 36, 30);
+    order(w, T, 'hold', [far]);
+    w.step();
+    return far.songT > 0 ? 1 : 0;
+  },
+  perennial: (make, T) => {
+    const w = make(), s = solo(w, T, 'sower', 30.5, 30.5);
+    w.step();
+    w.units.delete(s.id);
+    run(w, 60);
+    return w.creep[30 * 64 + 30];
+  },
+  taproot: (make, T) => {
+    const w = make(), s = solo(w, T, 'sower', 30, 30), ally = solo(w, T, 'behemoth', 33, 30);
+    ally.hp = 1;
+    w.issue(T, { t: 'root', units: [s.id] });
+    run(w, 5);
+    return ally.hp;
+  },
+  unheard: (make, T) => {
+    const w = make(), h = solo(w, T, 'hollow', 30, 30), foe = solo(w, 1 - T, 'weaver', 33, 30);
+    order(w, T, 'hold', [h]);
+    order(w, 1 - T, 'hold', [foe]);
+    w.step();
+    return h.spotted ? 0 : 1;
+  },
+  cleancut: (make, T) => firstHit(make, T, 'hollow'),
   venomground: (make, T) => {
     const w = make();
     paint(w, 26, 26, 38, 38, T);

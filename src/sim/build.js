@@ -1,7 +1,7 @@
 // Organs: placement rules, growth, demolition and death.
 import { BUILDINGS } from '../config/buildings.js';
 import { RES, RI } from '../config/resources.js';
-import { UNITS } from '../config/units.js';
+import { UNITS, strainAllows } from '../config/units.js';
 import { DX, DY, emit, buildingAt } from './util.js';
 import { mul, has } from './mods.js';
 
@@ -287,7 +287,7 @@ export function setRally(world, teamId, ids, x, y) {
 export function setMake(world, teamId, id, unit) {
   const b = owned(world, teamId, id);
   if (!b || !BUILDINGS[b.kind].makes) return;
-  if (unit != null && !BUILDINGS[b.kind].makes.includes(unit)) return;
+  if (unit != null && !(BUILDINGS[b.kind].makes.includes(unit) && strainAllows(world.teams[teamId].strain, unit))) return;
   if (b.make === unit) return;
   // matter already taken for a half-grown body goes back to the store
   if (b.crafting && b.make) {
