@@ -219,7 +219,7 @@
 .page-head p { color: var(--bone-2); }
 
 .screens > .screen.title { display: block; padding: 0; overflow: hidden; }
-.title-art { position: absolute; inset: 0 0 0 26%; zoom: 1; }
+.title-art { position: absolute; inset: 0 0 0 34%; zoom: 1; }
 .title-art svg { width: 100%; height: 100%; }
 .title-col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 7vw; width: max-content; }
 #vui .wordmark { font-size: clamp(56px, 8.4vw, 132px); letter-spacing: .09em; line-height: 1; text-shadow: 0 3px 0 #3f1612, 0 10px 34px rgba(0,0,0,.8); }

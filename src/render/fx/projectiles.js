@@ -50,8 +50,8 @@ export function createProjectileDrawer({ P, ground, lights }) {
         for (let i = 0; i < 3; i++) seg(head, [x + R(-0.4, 0.4), y + R(-0.4, 0.4), z + R(-0.4, 0.4)], 0.035, c3(1.5, 2.6, 4), 1);
       } else {
         // quill and turret spines: pale bone shaft, dark butt, faint streak
-        seg(back(0.6), head, 0.1, c3(0.85, 0.7, 0.45), 0);
-        seg(back(0.7), back(0.42), 0.11, c3(0.06, 0.03, 0.02), 0);
+        seg(back(0.6), head, 0.2, c3(0.85, 0.7, 0.45), 0);
+        seg(back(0.7), back(0.4), 0.22, c3(0.06, 0.03, 0.02), 0);
         seg(back(1.9), back(0.5), 0.085, c3(0.85, 0.75, 0.6), 0.35, 0.42);
       }
       trail.set(p, acc);

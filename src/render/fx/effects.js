@@ -122,6 +122,13 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
         life: R(2.6, 5.5), a: R(0.8, 1), heat: Math.random() < 0.3 * fireAmt ? 0.8 : 0, cool: 3.5, fadeIn: 0.015, hold: 0.35,
       });
     }
+    // haze that hangs and drifts after the fire is gone
+    for (let i = 0, n = Math.round(9 * q); i < n; i++) {
+      puffAt(x, g + radius * 0.5, z, R(-0.6, 0.6) * radius, R(0, 0.7) * radius, R(-0.6, 0.6) * radius, radius, {
+        col: [0.13, 0.1, 0.075], vx: R(0.15, 0.6), vy: R(0.05, 0.35), vz: R(-0.2, 0.05), drag: 0.25, curl: 0.25,
+        frame: frameOf(F.DUST, F.DUST_N), age: -R(0.8, 1.8), s0: radius * 0.6, s1: radius * R(1, 1.5), life: R(5, 8), a: R(0.22, 0.38), fadeIn: 0.2, hold: 0.3,
+      });
+    }
     dustSkirt(x, z, radius, dust, Math.round(26 * q));
     // dirt spouts
     for (let k = 0, n = Math.round(4 * q) + 1; k < n; k++) {
@@ -303,7 +310,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     for (let i = 0; i < 5; i++) {
       spawn({
         x: x + R(-r, r), y: g + R(0.1, 0.6), z: z + R(-r, r), vy: R(0.5, 1.1), drag: 0.6, curl: 1, frame: F.GLOW,
-        s0: 0.1, s1: 0.06, life: R(0.7, 1.3), add: 1, lit: 0, a: 0.85, fadeIn: 0.2, ground: g, ...rgb([0.5, 1.8, 0.9]),
+        s0: 0.17, s1: 0.08, life: R(0.7, 1.3), add: 1, lit: 0, a: 0.85, fadeIn: 0.2, ground: g, ...rgb([0.5, 1.8, 0.9]),
       });
     }
   }

@@ -131,7 +131,8 @@ export function createUI(game) {
         game.controls?.cancel?.();
         const make = screens[name] || screens.title;
         screenRoot.append(make(data));
-        screenRoot.querySelector('button.primary, button.node.open, button:not([aria-disabled])')?.focus({ preventScroll: true });
+        const first = ['button.primary', 'button.node.open', 'button:not([aria-disabled])'].map((s) => screenRoot.querySelector(s)).find(Boolean);
+        first?.focus({ preventScroll: true });
       } else {
         document.activeElement?.blur?.();
         if (game.world) { if (game.world !== battleWorld) newBattle(game.world); last = 0; ui.update(); }

@@ -98,9 +98,11 @@ const ORN = {
   },
 };
 let ornN = 0;
-export function ornament(family) {
+export function ornament(family, id = '') {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const n = ++ornN;
-  return svg(`<defs>${hatch('h' + n, family === 'venom' ? -40 : 45)}</defs>${frame((ORN[family] || ORN.bloom)(n), '')}`, '0 0 140 122', 'orn');
+  return svg(`<defs>${hatch('h' + n, family === 'venom' ? -40 : 45)}</defs>${frame(`<g transform="rotate(${(h % 7) * 9 - 27} 70 60) translate(70 60) scale(${h & 8 ? -1 : 1} 1) translate(-70 -60)">${(ORN[family] || ORN.bloom)(n)}</g>`, `<path d="${Array.from({ length: 3 + (h % 5) }, (_, i) => { const a = (h % 63) / 10 + (i * 6.283) / (3 + (h % 5)); return `M${(70 + Math.cos(a) * 61).toFixed(1)} ${(60 + Math.sin(a) * 61).toFixed(1)}l.1.1`; }).join('')}" stroke="#7a1d15" stroke-width="4" stroke-linecap="round"/>`)}`, '0 0 140 122', 'orn');
 }
 /** fallback portrait when game.portrait(kind) is null */
 export function sigil(name, color = '#b5443a') {

@@ -276,7 +276,7 @@ export function createEngine(canvas, opts = {}) {
     // dark ground gets a longer exposure so ash fields stay readable
     const gc = new THREE.Color(bi.ground?.[0] ?? '#a07848');
     const lum = gc.r * 0.2126 + gc.g * 0.7152 + gc.b * 0.0722;
-    gradeMat.uniforms.uExposure.value = 1.12 * THREE.MathUtils.clamp(Math.pow(0.2 / lum, 0.25), 0.9, 1.4);
+    gradeMat.uniforms.uExposure.value = 1.12 * THREE.MathUtils.clamp(Math.pow(0.2 / lum, 0.3), 0.9, 1.5);
     scene.background.copy(new THREE.Color(bi.fog ?? '#3a2a1c')).multiplyScalar(0.03);
     return bi;
   }

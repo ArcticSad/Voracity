@@ -65,7 +65,7 @@ export function createScreens(game, ui) {
     const W = 1000, H = 600;
     const open = new Set(available(run).map((n) => n.id));
     const taken = new Set(run.history.map((h) => h.id));
-    const pos = (n) => [60 + n.x * 880, 40 + n.y * 520];
+    const pos = (n) => [105 + n.x * 790, 60 + n.y * 480];
     const byId = Object.fromEntries(run.nodes.map((n) => [n.id, n]));
     let rnd = run.seed >>> 0 || 1;
     const r = () => ((rnd = (Math.imul(rnd, 48271) >>> 0) || 1) / 4294967296);
@@ -277,18 +277,28 @@ function strainArt(s, id) {
   return `<svg viewBox="0 0 120 120" aria-hidden="true">${body}<circle cx="60" cy="60" r="20" fill="${s.flesh}" stroke="${s.accent}" stroke-width="1.5"/><path d="M49 60c4-7 18-7 22 0-4 7-18 7-22 0z" fill="#140a08" stroke="${s.accent}"/><ellipse cx="60" cy="60" rx="2" ry="5" fill="${s.accent}"/></svg>`;
 }
 
-// Great engraved ribcage and reaching veins behind the title.
+// Great engraved ribcage, knotted heart and reaching veins behind the title.
 function titleArt() {
   let a = '';
-  for (let i = 0; i < 11; i++) {
-    const y = 90 + i * 66, w = 330 - Math.abs(i - 4) * 28;
-    a += `<path d="M560 ${y}C${560 + w * .5} ${y - 70} ${560 + w} ${y - 20} ${560 + w * .92} ${y + 92}M560 ${y}C${560 - w * .5} ${y - 70} ${560 - w} ${y - 20} ${560 - w * .92} ${y + 92}" stroke="#d9c9a8" stroke-width="${11 - i * .7}" fill="none" stroke-linecap="round" opacity=".13"/>`;
+  const bone = (d, w, o) => `<path d="${d}" stroke="#d9c9a8" stroke-width="${w}" fill="none" stroke-linecap="round" opacity="${o}"/>`;
+  for (let i = 0; i < 9; i++) {
+    const y = 80 + i * 80, w = 390 - Math.abs(i - 3) * 30;
+    for (const k of [1, -1]) {
+      const d = `M${600 + k * 18} ${y}C${600 + k * w * .55} ${y - 50} ${600 + k * w} ${y + 10} ${600 + k * w * .86} ${y + 112}`;
+      a += bone(d, 17 - i, .1) + bone(d, 2, .16);
+    }
+    a += `<path d="M578 ${y - 14}q22 -10 44 0l-6 30q-16 8 -32 0z" fill="#d9c9a8" opacity=".12"/>`;
   }
-  for (let i = 0; i < 34; i++) {
-    const a0 = i * 2.39996, len = 180 + ((i * 97) % 260);
-    const x = 560 + Math.cos(a0) * len, y = 420 + Math.sin(a0) * len * .8;
-    a += `<path d="M560 420Q${560 + Math.cos(a0 + .7) * len * .6} ${420 + Math.sin(a0 + .7) * len * .5} ${x} ${y}" stroke="#8a2a20" stroke-width="${1 + (i % 4)}" fill="none" stroke-linecap="round" opacity=".55"/><circle cx="${x}" cy="${y}" r="${2 + (i % 3)}" fill="#b5443a" opacity=".65"/>`;
+  for (let i = 0; i < 38; i++) {
+    const t = i * 2.39996, len = 170 + ((i * 97) % 280);
+    const x = 600 + Math.cos(t) * len, y = 420 + Math.sin(t) * len * .8;
+    const d = `M600 420C${600 + Math.cos(t + .9) * len * .4} ${420 + Math.sin(t + .9) * len * .35} ${600 + Math.cos(t - .5) * len * .7} ${420 + Math.sin(t - .5) * len * .6} ${x} ${y}`;
+    a += `<path d="${d}" stroke="#8a2a20" stroke-width="${1 + (i % 4)}" fill="none" stroke-linecap="round" opacity=".5"/><circle cx="${x}" cy="${y}" r="${2 + (i % 3)}" fill="#b5443a" opacity=".6"/>`;
   }
-  a += '<path d="M560 330c60-20 118 30 108 96-8 62-66 104-112 118-52-20-108-58-112-122-4-62 56-112 116-92z" fill="#4a1712" stroke="#b5443a" stroke-width="3"/><path d="M560 340c-22 52 20 80-8 130s14 60 2 72M520 372c34 10 24 44 44 58M620 380c-30 14-18 50-56 70" stroke="#e08a6a" stroke-width="2" fill="none" opacity=".7"/>';
-  return `<svg viewBox="0 0 1120 840" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${a}</svg>`;
+  const tube = (d, w) => `<path d="${d}" stroke="#2a0c09" stroke-width="${w + 6}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#6b231b" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  a += tube('M588 350C570 290 540 280 520 250', 24) + tube('M614 350C618 280 668 290 690 252', 30) + tube('M648 372C704 350 712 392 742 396', 18);
+  a += '<path d="M590 334C640 312 704 352 700 420C696 470 668 480 660 510C640 556 594 566 566 536C520 528 486 478 498 420C500 368 546 330 590 334Z" fill="#511a14" stroke="#2a0c09" stroke-width="7"/><path d="M590 334C640 312 704 352 700 420C696 470 668 480 660 510C640 556 594 566 566 536C520 528 486 478 498 420C500 368 546 330 590 334Z" fill="none" stroke="#b5443a" stroke-width="2"/>';
+  a += '<path d="M596 340C574 392 626 420 592 470C576 494 592 520 584 540M590 400C556 408 548 440 514 444M598 452C632 456 640 488 668 488M604 372C644 382 650 414 690 418M546 370C556 398 530 412 532 434" stroke="#d97d5e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>';
+  for (let i = 0; i < 40; i++) a += `<path d="M${520 + ((i * 37) % 70)} ${470 + ((i * 23) % 60) - 20}q14 8 26 2" stroke="#1c0806" stroke-width="1.5" fill="none" opacity=".6"/>`;
+  return `<svg viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${a}</svg>`;
 }

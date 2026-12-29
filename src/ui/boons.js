@@ -9,7 +9,7 @@ const ROMAN = ['I', 'II', 'III', 'IV'];
 const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map((p, i) => (i % 2 ? el('b', 'num', p) : p));
 
 export function createBoonScreen(game) {
-  const node = el('div', { class: 'overlay boons', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Choose an evolution' });
+  const node = el('div', { class: 'overlay boons', hidden: true, role: 'dialog', tabindex: '-1', 'aria-modal': 'true', 'aria-label': 'Choose an evolution' });
   let options = null, wasPaused = false, openedAt = 0;
 
   function pick(i) {
@@ -36,7 +36,7 @@ export function createBoonScreen(game) {
       const c = btn(`specimen rar-${b.rarity} fam-${b.family}`, () => pick(i),
         el('span', 'plate-no', `Pl. ${ROMAN[i]}`),
         el('span', 'rarity', RARITY[b.rarity] || cap(b.rarity)),
-        el('span', { class: 'art', html: ornament(b.family) }),
+        el('span', { class: 'art', html: ornament(b.family, id) }),
         el('span', 'family', `${FAMILY[b.family] || b.family} lineage`),
         el('span', 'bname', b.name),
         el('span', 'bdesc', numbers(b.desc)),
@@ -50,7 +50,8 @@ export function createBoonScreen(game) {
       el('div', 'boon-head', el('h2', null, 'The flesh demands a shape'), el('p', null, `Choose one evolution. It stays with you for the rest of the run.${team.picks.length > 1 ? `  ${team.picks.length - 1} more waiting.` : ''}`)),
       el('div', 'cards', cards));
     node.hidden = false;
-    cards[0]?.focus({ preventScroll: true });
+    document.activeElement?.blur?.();
+    node.focus({ preventScroll: true });
   }
 
   function update() {
