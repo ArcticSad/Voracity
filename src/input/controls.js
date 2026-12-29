@@ -206,9 +206,10 @@ export function createControls(game) {
       if (!quiet) { sound('deny'); game.ui?.toast?.(check.reason || 'Cannot grow there'); }
       return false;
     }
-    if (kind === 'siphon') res = suggestRes(game.world, me(), x + 0.5, y + 0.5);
+    const filtered = kind === 'siphon' || kind === 'valve';
+    if (filtered) res = suggestRes(game.world, me(), x + 0.5, y + 0.5);
     game.issue({ t: 'build', kind, x, y, rot, res });
-    if (kind === 'siphon') game.ui?.askSiphon?.(x, y, res);
+    if (filtered) game.ui?.askSiphon?.(x, y, res, kind);
     sound('place');
     return true;
   }

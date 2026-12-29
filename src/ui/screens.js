@@ -184,7 +184,7 @@ export function createScreens(game, ui) {
       el('article', 'plate',
         el('h1', null, won ? 'Voracity is one mind' : 'The hunt goes on without you'),
         el('p', 'story', won ? 'The First Hunger is digested. Every root, rib and predator on the planet now breathes when you do.' : 'Another mind will climb over your bones. Grow again, differently.'),
-        el('p', 'num', `${run?.history.length || 0} regions taken · essence ${run?.essence || 0}`),
+        el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0}`),
         run?.boons.length ? chips(run.boons) : '',
         btn('big primary', () => ui.show('title'), 'Return to the surface')));
   }

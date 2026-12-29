@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld, grow, run, ore, RI } from './helpers.js';
+import { BUILDINGS } from '../src/config/buildings.js';
 
 // Heart covers 10..14 on both axes; veins run west into x = 14.
 const veinRow = (w, x0, x1, y, rot) => { for (let x = x0; x <= x1; x++) grow(w, 'vein', x, y, { rot }); };
@@ -8,14 +9,15 @@ const items = (w) => [...w.buildings.values()].reduce((s, b) => s + b.items.leng
 describe('veins', () => {
   it('delivers an extractor at its mining rate', () => {
     const w = flatWorld();
-    ore(w, 22, 11, 2, 2); // calcite, 4 tiles -> 0.8/s
+    ore(w, 22, 11, 2, 2); // calcite, 4 tiles
+    const mined = BUILDINGS.gnawer.rate * 4 * 50;
     grow(w, 'gnawer', 22, 11);
     veinRow(w, 15, 21, 11, 2);
     run(w, 10);
     const d0 = w.teams[0].stats.delivered[RI.calcite];
     run(w, 50);
-    expect(w.teams[0].stats.delivered[RI.calcite] - d0).toBeGreaterThanOrEqual(39);
-    expect(w.teams[0].stats.delivered[RI.calcite] - d0).toBeLessThanOrEqual(41);
+    expect(w.teams[0].stats.delivered[RI.calcite] - d0).toBeGreaterThanOrEqual(Math.floor(mined) - 1);
+    expect(w.teams[0].stats.delivered[RI.calcite] - d0).toBeLessThanOrEqual(Math.ceil(mined) + 1);
   });
 
   const feed = (w, b, n = 1) => {

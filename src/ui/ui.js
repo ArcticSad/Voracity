@@ -170,7 +170,7 @@ export function createUI(game) {
     },
     toast,
     mark: (x, y, type) => overlay_.mark(x, y, type),
-    askSiphon: (x, y, res) => overlay_.askSiphon(x, y, res),
+    askSiphon: (x, y, res, kind) => overlay_.askSiphon(x, y, res, kind),
     /** optional: feed drained world events for richer alerts */
     event(e) {
       const me = game.local || 0;

@@ -13,12 +13,12 @@ function facts(world, me) {
 }
 const STEPS = [
   { id: 'gnaw', title: 'Feed', body: 'Press B then Q to place a Gnawer on the red biomass near your Heart. It must touch your creep.', done: (f) => f.count('gnawer') > 0 },
-  { id: 'vein', title: 'Carry it home', body: 'Press V and drag from the Gnawer’s side to the Heart. Matter only moves along veins.', done: (f) => f.count('vein') >= 2 && (f.stats.delivered?.[0] || 0) > 0 },
+  { id: 'vein', title: 'Carry it home', body: 'Drag from the Gnawer to the Heart to lay a vein. Matter only moves along veins.', done: (f) => f.count('vein') >= 2 && (f.stats.delivered?.[0] || 0) > 0 },
   { id: 'pit', title: 'A womb for war', body: 'Open the Hatch tab and grow a Brood Pit on your creep.', done: (f) => f.count('broodpit') > 0 },
-  { id: 'feed', title: 'Draw from the stores', body: 'Place a Siphon (B, H) against the Heart, set it to biomass, and vein it into the Brood Pit.', done: (f) => (f.stats.hatched || 0) > 0 },
+  { id: 'feed', title: 'Draw from the stores', body: 'Place a Siphon (B, H) against the Heart, then drag from it into the Brood Pit.', done: (f) => (f.stats.hatched || 0) > 0 },
   { id: 'rally', title: 'Gather the brood', body: 'Select the Brood Pit and right-click the ground to set where newborns go.', done: (f) => f.of('broodpit').some((b) => b.rally) },
   { id: 'polyp', title: 'Spread', body: 'Organs grow only on creep. Plant a Polyp toward the next deposits.', done: (f) => f.count('polyp') > 0 },
-  { id: 'chitin', title: 'Refine chitin', body: 'Gnaw the pale calcite, then vein calcite and biomass into a Gizzard. Chitin opens heavier forms.', done: (f) => (f.stats.produced?.[4] || 0) > 0 },
+  { id: 'chitin', title: 'Refine chitin', body: 'Feed a Gizzard calcite and biomass (Gnawer or Siphon), then drag from the Gizzard back to the Heart.', done: (f) => (f.stats.produced?.[4] || 0) > 0 },
   { id: 'war', title: 'Exterminate', body: 'F2 selects your whole army. Press A and click toward the rival: they will fight everything on the way.', done: (f) => (f.stats.kills || 0) >= 5 },
 ];
 

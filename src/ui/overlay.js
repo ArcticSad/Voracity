@@ -83,7 +83,9 @@ export function createOverlay(game) {
     if (p.type === 'place') {
       s += `<path d="${square(p.x, p.y, p.size, 0.02)}" class="foot ${p.ok ? 'good' : 'bad'}"/>`;
       const t = placeText(world, p);
+      if (p.kind === 'valve' || p.kind === 'tendon') s += chevron(p.x, p.y, game.placement?.rot || 0, '#f4ffd8');
       if (t) s += label(mx, my, t[0], t[1]);
+      else if (p.kind === 'valve' || p.kind === 'tendon') s += label(mx, my, 'R turns it');
     } else if (p.type === 'vein') {
       for (const c of p.cells) {
         s += `<path d="${square(c.x, c.y)}" class="foot ${c.bad ? 'bad' : 'good'}"/>`;
@@ -180,26 +182,26 @@ export function createOverlay(game) {
   }
 
   function closeChooser() { ask = null; chooser.hidden = true; }
-  function askSiphon(x, y, res) {
-    ask = { x, y, until: performance.now() + 6000, placed: false };
+  function askSiphon(x, y, res, kind = 'siphon') {
+    ask = { x, y, kind, until: performance.now() + 6000, placed: false };
     cur = res;
     const picks = RES.map((id) => {
       const b = btn('rpick' + (id === res ? ' on' : ''), () => {
         const w = game.world, at = w?.buildings.get(w.occ[y * w.W + x]);
-        if (at?.kind === 'siphon') game.issue({ t: 'config', id: at.id, res: id });
+        if (at?.kind === kind) game.issue({ t: 'config', id: at.id, res: id });
         game.audio?.ui('click');
         closeChooser();
       }, el('span', { html: resIcon(id) }));
       b.title = resName(id); b.setAttribute('aria-label', resName(id));
       return b;
     });
-    chooser.replaceChildren(el('div', 'lbl', `Siphon draws ${resName(res)}. Change?`), el('div', 'rpicks', picks));
+    chooser.replaceChildren(el('div', 'lbl', kind === 'valve' ? `Valve lets ${resName(res)} straight through. Change?` : `Siphon draws ${resName(res)}. Change?`), el('div', 'rpicks', picks));
     chooser.hidden = false;
   }
   function placeChooser(world) {
     if (!ask) return;
     const at = world.buildings.get(world.occ[ask.y * world.W + ask.x]);
-    if (at?.kind === 'siphon') ask.placed = true;
+    if (at?.kind === ask.kind) ask.placed = true;
     else if (ask.placed) return closeChooser();
     if (performance.now() > ask.until) return closeChooser();
     const p = project(ask.x + 0.5, ask.y + 0.5, 0);
