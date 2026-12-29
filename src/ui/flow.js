@@ -35,6 +35,43 @@ export function createMeter(window = 8) {
   };
 }
 
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const rim = (b) => {
+  const out = [];
+  for (let k = 0; k < b.size; k++) out.push([b.x + b.size, b.y + k, 2], [b.x + k, b.y + b.size, 3], [b.x - 1, b.y + k, 0], [b.x + k, b.y - 1, 1]);
+  return out; // [x, y, direction from that tile back into b]
+};
+
+/** Resource ids that some source can actually send to b along the veins laid now. */
+export function suppliedTo(world, b) {
+  const got = new Set(), seen = new Set([b.id]), stack = [b];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const [x, y, into] of rim(cur)) {
+      if (x < 0 || y < 0 || x >= world.W || y >= world.H) continue;
+      const t = world.buildings.get(world.occ[y * world.W + x]);
+      if (!t || t.team !== b.team || seen.has(t.id)) continue;
+      const def = BUILDINGS[t.kind];
+      if (def.ores) {
+        for (let j = 0; j < t.size; j++) for (let i = 0; i < t.size; i++) {
+          const o = world.map.ore[(t.y + j) * world.W + t.x + i];
+          if (def.ores.includes(o)) got.add(RES[o - 1]);
+        }
+      } else if (t.kind === 'siphon') {
+        if (t.res != null) got.add(typeof t.res === 'number' ? RES[t.res] : t.res);
+      } else if (def.recipe) {
+        for (const r in def.recipe.out) got.add(r);
+      } else if (((t.kind === 'vein' || t.kind === 'tendon') && t.rot === into) || t.kind === 'crossvein' || t.kind === 'ganglion' || t.kind === 'valve') {
+        seen.add(t.id);
+        stack.push(t);
+        const from = t.kind === 'tendon' && t.linkFrom && world.buildings.get(t.linkFrom);
+        if (from) { seen.add(from.id); stack.push(from); }
+      }
+    }
+  }
+  return got;
+}
+
 /** The resource most needed by the nearest consumer that is going without. */
 export function suggestRes(world, team, x, y) {
   const pool = world.teams[team].pool;
@@ -45,11 +82,12 @@ export function suggestRes(world, team, x, y) {
     if (!needs.length) continue;
     // most lacking input, in cycles held; stored matter wins ties
     let res = null, score = Infinity;
+    const lines = suppliedTo(world, b);
     for (const [r, n] of needs) {
-      const s = b.inv[RI[r]] / n + (pool[RI[r]] >= 1 ? 0 : 0.5);
+      const s = (lines.has(r) ? 10 : 0) + b.inv[RI[r]] / n + (pool[RI[r]] >= 1 ? 0 : 0.5);
       if (s < score) { score = s; res = r; }
     }
-    const fed = score >= 2;
+    const fed = score >= 2; // everything it needs is held or on its way
     const d = Math.hypot(b.cx - x, b.cy - y) + (fed ? 1000 : 0);
     if (d < bd) { bd = d; best = res; }
   }

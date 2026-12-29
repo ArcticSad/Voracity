@@ -51,6 +51,28 @@ function heart() {
   return s.build({ tris: 12000, rough: 0.35 });
 }
 
+function ventricle() {
+  const s = new Sculpt();
+  roots(s, 0.98, 7);
+  // one muscular chamber, wrung by bands
+  s.ell([0, 0.5, 0], [0.62, 0.54, 0.58], { mat: MAT.raw, anim: B });
+  s.ell([0.18, 0.78, -0.14], [0.36, 0.34, 0.34], { mat: MAT.flesh, k: 0.1, anim: [2.1, 0, 1] });
+  ring(3, (a, i) => s.tube([polar(a, 0.64, 0.14), polar(a + 0.5, 0.66, 0.6), polar(a + 1.1, 0.4, 0.98), polar(a + 1.7, 0.12, 1.06)],
+    [0.08, 0.07, 0.045, 0.015], { mat: MAT.chitin, mat2: MAT.flesh, sides: 5, seg: 10, anim: B }));
+  // thick arteries looping out into the ground
+  ring(3, (a, i) => s.tube([polar(a, 0.2, 0.9), polar(a + 0.1, 0.55, 1.22 - i * 0.08), polar(a + 0.2, 0.86, 0.8), polar(a + 0.25, 0.94, -0.02)],
+    [0.15, 0.13, 0.11, 0.13], { mat: MAT.raw, mat2: MAT.membrane, sides: 9, seg: 16, rib: 0.1, anim: [i * 2, 0, 0.8], animTip: [i * 2, 0, 0] }), 0.2);
+  // bone clasps holding the chamber down
+  ring(4, (a, i) => {
+    s.tube([polar(a, 0.96, -0.04), polar(a, 0.94, 0.55), polar(a + 0.08, 0.66, 0.96), polar(a + 0.12, 0.36, 0.98)], [0.12, 0.09, 0.055, 0.006],
+      { mat: MAT.boneD, mat2: MAT.bone, from: 0.4, sides: 7, seg: 10, knuckle: 3, anim: [i, 0.04, 0] });
+    s.ell(polar(a, 0.92, 0.1), [0.16, 0.15, 0.16], { mat: MAT.chitinT, k: 0.04 });
+  }, 0.5);
+  s.ball([0.1, 1.04, 0.08], 0.13, { mat: MAT.gland, k: 0.03, anim: [1, 0, 1.4] });
+  s.paint = hide(1.2, 0.18, 1);
+  return s.build({ tris: 6000, rough: 0.35 });
+}
+
 function gnawer() {
   const s = new Sculpt();
   roots(s, 0.98, 6, { mat: MAT.fleshT });
@@ -396,6 +418,6 @@ export const ORGAN_BUILDERS = {
   heart: single(heart), gnawer: single(gnawer), proboscis: single(proboscis), gizzard: single(gizzard), cortex: single(cortex),
   bilevat: single(bilevat), helix: single(helix), broodpit: single(broodpit), warden: single(warden), crucible: single(crucible),
   spine, mortar, carapace: single(carapace), polyp: single(polyp), mender: single(mender), synapse: single(synapse),
-  siphon: single(siphon), ganglion: single(ganglion), valve: single(valve), tendon: single(tendon), crossvein: single(crossvein),
+  ventricle: single(ventricle), siphon: single(siphon), ganglion: single(ganglion), valve: single(valve), tendon: single(tendon), crossvein: single(crossvein),
   vein: () => ({ geometry: veinGeometries().straight }),
 };

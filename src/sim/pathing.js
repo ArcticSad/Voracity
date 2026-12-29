@@ -3,7 +3,7 @@ import { BUILDINGS } from '../config/buildings.js';
 
 const states = new WeakMap();
 const MAX_FIELDS = 24;
-const FIELDS_PER_TICK = 6;
+const FIELDS_PER_TICK = 1; // one whole-map Dijkstra is a few ms
 const ORGAN_COST = 60; // extra cost for chewing through an enemy organ tile
 const CELL = 2;
 
@@ -38,11 +38,12 @@ export function syncGrid(world) {
     let v = tile[i] !== 0 ? 1 : 0;
     if (!v && id) {
       const b = world.buildings.get(id);
-      if (b && BUILDINGS[b.kind]?.cat !== 'logistics') v = 2 + b.team;
+      if (b && (BUILDINGS[b.kind]?.cat !== 'logistics' || b.kind === 'ventricle')) v = 2 + b.team;
     }
     if (v !== s.solid[i]) { s.solid[i] = v; changed = true; }
   }
-  if (changed) { s.version++; s.fields.clear(); }
+  // old fields stay usable until there is budget to replace them
+  if (changed) s.version++;
   return s;
 }
 
@@ -145,10 +146,12 @@ export function getField(world, x, y, team) {
   const goal = ty * s.W + tx;
   const key = goal * 4 + team;
   let f = s.fields.get(key);
-  if (f) { s.fields.delete(key); s.fields.set(key, f); return f; }
+  if (f && (f.version === s.version || s.budget <= 0)) { s.fields.delete(key); s.fields.set(key, f); return f; }
   if (s.budget <= 0) return null;
+  s.fields.delete(key);
   s.budget--;
   f = compute(s, goal, team);
+  f.version = s.version;
   s.fields.set(key, f);
   if (s.fields.size > MAX_FIELDS) s.fields.delete(s.fields.keys().next().value);
   return f;

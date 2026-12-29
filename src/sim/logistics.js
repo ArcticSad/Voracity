@@ -48,9 +48,9 @@ export function offer(world, t, r, dir, over, team) {
   if (!t || t.team !== team) return false;
   const kind = t.kind;
   const cat = BUILDINGS[kind].cat;
-  if (cat === 'core') {
+  if (cat === 'core' || (kind === 'ventricle' && t.progress >= 1)) {
     const owner = world.teams[team];
-    if (owner.pool[r] + 1 > (BUILDINGS[kind].storage ?? 3000)) return false;
+    if (owner.pool[r] + 1 > (BUILDINGS.heart.storage ?? 3000)) return false;
     owner.pool[r] += 1;
     owner.stats.delivered[r] += 1;
     return true;
@@ -62,7 +62,7 @@ export function offer(world, t, r, dir, over, team) {
     if (t.recv) t.recv[r] += 1;
     return true;
   }
-  if (cat !== 'logistics' || kind === 'siphon') return false;
+  if (cat !== 'logistics' || kind === 'siphon' || kind === 'ventricle') return false;
   if ((kind === 'vein' || kind === 'valve' || kind === 'tendon') && dir === (t.rot + 2) % 4) return false;
 
   // Merging veins take turns: a refused side gets priority over the last winner.
@@ -186,7 +186,7 @@ function downstream(world, b) {
   const push = (t) => { if (t && t.team === b.team && BUILDINGS[t.kind].cat === 'logistics') out.push(t); };
   if (b.kind === 'vein') push(ahead(world, b, b.rot));
   else if (b.kind === 'tendon') push(b.link ? world.buildings.get(b.link) : ahead(world, b, b.rot));
-  else if (b.kind !== 'siphon') {
+  else if (b.kind !== 'siphon' && b.kind !== 'ventricle') {
     for (const d of DIRS) {
       const t = ahead(world, b, d);
       if (t && !(t.kind === 'vein' && t.rot === (d + 2) % 4)) push(t);
@@ -279,7 +279,7 @@ function stepSiphon(world, b, dt) {
   b.craft = Math.min(2, b.craft + (BUILDINGS.siphon.rate ?? 6) * dt);
   const budget = Math.floor(Math.min(b.craft, pool[r]) + EPS);
   if (budget < 1) return;
-  const sent = offload(world, b, r, budget, dt, (t) => t.kind === 'heart' || t.kind === 'siphon');
+  const sent = offload(world, b, r, budget, dt, (t) => t.kind === 'heart' || t.kind === 'siphon' || t.kind === 'ventricle');
   pool[r] -= sent;
   b.craft -= sent;
   b.working = sent > 0;

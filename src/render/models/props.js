@@ -28,26 +28,26 @@ function skull() {
   s.ell([-0.14, 0.28, 0], [0.36, 0.3, 0.31], { mat: ivory });
   s.horn([[0.08, 0.27, 0], [0.4, 0.23, 0], [0.72, 0.12, 0]], [0.23, 0.15, 0.1], { mat: ivory, k: 0.1 });
   for (const z of [1, -1]) {
-    s.horn([[0.02, 0.5, 0.06 * z], [0.19, 0.48, 0.2 * z], [0.16, 0.3, 0.32 * z]], [0.075, 0.07, 0.055], { mat: ivory, k: 0.05 });
-    s.ell([0.2, 0.34, 0.26 * z], [0.15, 0.115, 0.14], { mat: ivory, sub: true, k: 0.035 });
-    s.ell([0.7, 0.2, 0.055 * z], [0.07, 0.045, 0.035], { mat: ivory, sub: true, k: 0.02 });
+    s.horn([[0.02, 0.5, 0.06 * z], [0.17, 0.52, 0.2 * z], [0.12, 0.38, 0.33 * z]], [0.055, 0.05, 0.04], { mat: ivory, k: 0.05 });
+    s.ell([0.25, 0.46, 0.21 * z], [0.17, 0.17, 0.15], { mat: ivory, sub: true, k: 0.035 });
+    s.ell([0.68, 0.24, 0.06 * z], [0.09, 0.07, 0.045], { mat: ivory, sub: true, k: 0.02 });
     spike(s, [[-0.24, 0.46, 0.2 * z], [-0.44, 0.66, 0.5 * z], [-0.12, 0.76, 0.62 * z]], 0.1, { mat: ivory, mat2: ivory, sides: 6, seg: 7 });
     for (let i = 0; i < 3; i++) spike(s, [[0.34 + i * 0.13, 0.13, 0.11 * z], [0.36 + i * 0.13, -0.03, 0.12 * z]], 0.028, { mat: ivory, mat2: ivory });
   }
-  const holes = [[0.19, 0.34, 0.23, 0.17], [0.7, 0.2, 0.055, 0.09]];
+  const holes = [[0.24, 0.43, 0.21, 0.2], [0.68, 0.23, 0.06, 0.11]];
   s.paint = (c, x, y, z) => {
     c.set(0xc4b18a);
     const n = noise3(x * 5, y * 5, z * 5);
     c.multiplyScalar(0.86 + 0.22 * n);
     for (const [hx, hy, hz, r] of holes) {
       const d = Math.hypot(x - hx, y - hy, Math.abs(z) - hz) / r;
-      if (d < 1.15) c.lerp(SHADE, Math.min(1, (1.15 - d) / 0.55) * 0.92);
+      if (d < 1.15) c.lerp(SHADE, Math.min(1, (1.15 - d) / 0.55) );
     }
     c.lerp(SOIL, Math.max(0, Math.min(1, (0.26 - y) / 0.2)) * 0.7);
   };
   return s.build({ tris: 2600, rough: 0.25 });
 }
-const SHADE = new THREE.Color(0x2a1a10), SOIL = new THREE.Color(0x6e553a);
+const SHADE = new THREE.Color(0x1c0f08), SOIL = new THREE.Color(0x6e553a);
 
 function thornbush() {
   const s = new Sculpt();

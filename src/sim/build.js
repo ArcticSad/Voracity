@@ -31,9 +31,9 @@ function refund(team, paid, frac) {
 
 /** The friendly organ this placement would replace (or cross), if any. */
 function replaceTarget(world, teamId, kind, x, y, rot) {
-  if (!isLogistics(kind)) return null;
+  if (!isLogistics(kind) || kind === 'ventricle') return null;
   const b = buildingAt(world, x, y);
-  if (!b || b.team !== teamId || !isLogistics(b.kind)) return null;
+  if (!b || b.team !== teamId || !isLogistics(b.kind) || b.kind === 'ventricle') return null;
   if (kind === 'vein' && b.kind === 'vein') {
     return { b, kind: b.rot % 2 !== rot % 2 ? 'crossvein' : 'reaim' };
   }
@@ -64,7 +64,13 @@ export function canPlace(world, teamId, kind, x, y, rot = 0, opts = {}) {
   if (def.ores && !ore) return no('Needs an ore deposit');
   if (kind === 'siphon') {
     const heart = world.buildings.get(world.teams[teamId].heartId);
-    if (!heart || !touches(heart, x, y)) return no('Must touch your Heart');
+    const port = heart && (touches(heart, x, y) || world.lists.ventricle.some((v) => v.team === teamId && touches(v, x, y)));
+    if (!port) return no('Must touch your Heart or a Ventricle');
+  }
+  if (kind === 'ventricle') {
+    const heart = world.buildings.get(world.teams[teamId].heartId);
+    if (!heart || Math.hypot(x + s / 2 - heart.cx, y + s / 2 - heart.cy) > def.heartRange) return no('Too far from your Heart');
+    if (world.lists.ventricle.filter((v) => v.team === teamId).length >= def.max) return no('No more Ventricles can grow');
   }
   const real = rep ? rep.kind : kind;
   if (!opts.free && real !== 'reaim' && !canAfford(world.teams[teamId], costOf(world, teamId, real))) return no('Not enough matter');

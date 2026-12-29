@@ -32,6 +32,10 @@ export const BUILDINGS = {
     name: 'Siphon', desc: 'Beside the Heart, draws one chosen resource out of storage, 6 a second.',
     cat: 'logistics', size: 1, hp: 90, cost: c(20, { calcite: 15 }), time: 2, hotkey: 'h', needsCreep: true, rate: 6,
   },
+  ventricle: {
+    name: 'Ventricle', desc: 'A satellite port of the Heart: takes any matter into storage, and siphons may draw beside it. Grows within 16 tiles of your Heart, four at most.',
+    cat: 'logistics', size: 2, hp: 400, cost: c(50, { calcite: 30 }), time: 8, hotkey: 'k', needsCreep: true, heartRange: 16, max: 4,
+  },
   gnawer: {
     name: 'Gnawer', desc: 'Chews biomass or calcite out of the ground, 0.2 a second per ore tile.',
     cat: 'extract', size: 2, hp: 160, cost: c(30), time: 4, hotkey: 'q', needsCreep: true, ores: [1, 2], rate: 0.2,
@@ -57,7 +61,7 @@ export const BUILDINGS = {
   },
   helix: {
     name: 'Helix Womb', desc: '2 chitin + 1 neurogel + 1 bile become 1 Apex Strand.',
-    cat: 'refine', size: 3, hp: 420, cost: { chitin: 150, neurogel: 80, acid: 80 }, time: 18, hotkey: 'n', needsCreep: true,
+    cat: 'refine', size: 3, hp: 420, cost: { chitin: 80, neurogel: 40, acid: 40 }, time: 18, hotkey: 'n', needsCreep: true,
     recipe: { in: { chitin: 2, neurogel: 1, acid: 1 }, out: { strand: 1 }, time: 3 },
   },
   broodpit: {
@@ -72,7 +76,7 @@ export const BUILDINGS = {
   },
   crucible: {
     name: 'Apex Crucible', desc: 'Grows the great predators: Behemoth and Mindreaver.',
-    cat: 'hatch', size: 4, hp: 1200, cost: { chitin: 200, neurogel: 100, acid: 100 }, time: 30, hotkey: '3', needsCreep: true,
+    cat: 'hatch', size: 4, hp: 1200, cost: { chitin: 100, neurogel: 50, acid: 50 }, time: 30, hotkey: '3', needsCreep: true,
     makes: ['behemoth', 'mindreaver'],
   },
   spine: {

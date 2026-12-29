@@ -120,7 +120,8 @@ function exitTile(world, b, tx, ty) {
       if (world.map.tile[i] !== 0) continue;
       const id = world.occ[i];
       // veins and other logistics are flat enough to walk over
-      if (id && BUILDINGS[world.buildings.get(id).kind].cat !== 'logistics') continue;
+      const o = id && world.buildings.get(id);
+      if (o && (BUILDINGS[o.kind].cat !== 'logistics' || o.kind === 'ventricle')) continue;
       const d = (x + 0.5 - tx) ** 2 + (y + 0.5 - ty) ** 2 + (id ? 0.5 : 0);
       if (d < bd) { bd = d; best = { x: x + 0.5, y: y + 0.5 }; }
     }

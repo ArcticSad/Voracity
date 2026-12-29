@@ -56,7 +56,7 @@ describe('mapgen', () => {
       expect(near('biomass', 7, 13.5)).toBe(2);
       expect(near('calcite', 7, 13.5)).toBeGreaterThanOrEqual(1);
       expect(near('ichor', 16, 27)).toBeGreaterThanOrEqual(1);
-      expect(near('brimstone', 0, 27)).toBe(0);
+      expect(near('brimstone', 0, 23.5)).toBe(0);
       for (const n of map.nests) expect(Math.hypot(n.x - s.x, n.y - s.y)).toBeGreaterThanOrEqual(16);
       for (const p of map.props) expect(Math.hypot(p.x - s.x, p.y - s.y)).toBeGreaterThanOrEqual(7);
     }

@@ -140,7 +140,7 @@ export function generateMap({ seed = 1, size = 112, biome = 'dunes', rng } = {})
   if (calcitePatches > 1) place(2, 9, 13, 16, 22);
   const fromB = (x, y) => Math.hypot(x - starts[1].x, y - starts[1].y);
   place(3, 18, 25, 16, 24, (x, y) => fromB(x, y) > 30);
-  place(4, size * 0.34, size * 0.52, 16, 22, (x, y) => fromB(x, y) > size * 0.35);
+  place(4, 24, 34, 16, 22, (x, y) => fromB(x, y) > size * 0.35);
   // far expansions
   const extras = [1, 2, 3, size >= 112 ? 4 : 2];
   if (size >= 104) extras.push(1 + Math.floor(rng() * 2));
@@ -165,7 +165,8 @@ export function generateMap({ seed = 1, size = 112, biome = 'dunes', rng } = {})
       const x = Math.floor(n.x + Math.cos(a) * rr) + 0.5, y = Math.floor(n.y + Math.sin(a) * rr) + 0.5;
       const mx = W - x, my = H - y;
       if (!nestClear(x, y) || Math.hypot(x - mx, y - my) <= 6) continue;
-      const level = d < 30 ? 1 : d < 46 ? 2 : 3;
+      // the road to tier 3 is never guarded by an alpha
+      const level = d < 30 ? 1 : d < 46 || n.res === 'brimstone' ? 2 : 3;
       clear(x, y, 2.6);
       nests.push({ x, y, level }, { x: mx, y: my, level });
       break;

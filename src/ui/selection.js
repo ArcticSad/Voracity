@@ -2,7 +2,7 @@ import { el, btn, text, toggle, width, keyed, show, cap } from './dom.js';
 import { BUILDINGS, UNITS, RES, resName, recipeOf, makesOf, costList } from './cfg.js';
 import { resIcon } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
-import { createMeter, needsOf } from './flow.js';
+import { createMeter, needsOf, suppliedTo } from './flow.js';
 
 const short = (list) => list.map(resName).join(' and ').toLowerCase();
 
@@ -132,13 +132,14 @@ export function createSelection(game) {
       show(progWrap, mine && (o.progress < 1 || ['hatch', 'refine', 'extract'].includes(def.cat)));
       width(prog, p);
       const needs = mine ? needsOf(o) : [];
+      const lines = needs.length ? suppliedTo(world(), o) : null;
       const rows = needs.map(([r, n]) => {
         const i = RES.indexOf(r), rate = meter.rate(o, i);
-        return [r, n, Math.floor(o.inv[i]), rate === null ? '…' : rate.toFixed(1)];
+        return [r, n, Math.floor(o.inv[i]), rate === null ? '…' : rate.toFixed(1), lines.has(r)];
       });
-      keyed(supply, rows.join(';') + o.make, () => rows.map(([r, n, have, rate]) =>
+      keyed(supply, rows.join(';') + o.make, () => rows.map(([r, n, have, rate, linked]) =>
         el('div', 'need' + (have < n ? ' short' : ''), el('span', { html: resIcon(r) }),
-          el('span', null, `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'} · holds ${have} · receiving ${rate}/s`))));
+          el('span', null, `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'} · holds ${have} · ${linked ? `receiving ${rate}/s` : 'no vein brings it'}`))));
       // machine outputs are the only stock not already listed above
       const held = mine && o.inv && t.kind !== 'heart' ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && !needs.some(([r]) => r === e[0])) : [];
       keyed(inv, held.join(), () => held.map(([id, n]) => el('span', { class: 'c', title: resName(id), html: resIcon(id) }, el('span', 'num', n))));
