@@ -69,7 +69,8 @@ export function createHud(game, api) {
     const open = all.filter((m) => !done.has(m.id)).map((m) => {
       const goal = m.target ?? m.goal ?? m.n ?? m.count ?? m.amount ?? 1;
       const raw = team.stats?.[m.stat];
-      const cur = prog[m.id] ?? (m.res ? raw?.[RES.indexOf(m.res)] : raw) ?? 0;
+      // stats are exact; progress[id] is the same thing as a 0..1 fraction
+      const cur = (m.res ? raw?.[RES.indexOf(m.res)] : raw) ?? (prog[m.id] ?? 0) * goal;
       return { m, goal, cur: Math.min(cur, goal), f: Math.min(1, cur / goal) };
     }).sort((a, b) => b.f - a.f).slice(0, 3);
     text(msCount, `${done.size}/${all.length}`);

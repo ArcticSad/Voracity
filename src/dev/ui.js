@@ -99,12 +99,11 @@ const game = {
   resolveEvent(i) { const n = this.run.nodes.find((x) => x.id === this.run.pending) || this.eventNode; const out = resolveEvent(this.run, n, i); this.ui.show('planet', this.run); return out; },
   leaveResult() { this.ui.show('planet', this.run); },
 };
+if (q.get('guide') === '0') localStorage.setItem('voracity.guide', '{"off":1}');
+else localStorage.removeItem('voracity.guide');
 game.controls = createControls(game);
 game.ui = createUI(game);
 window.game = game;
-
-if (q.get('guide') === '0') localStorage.setItem('voracity.guide', '{"off":1}');
-else localStorage.removeItem('voracity.guide');
 
 const screen = q.get('screen') || 'battle';
 if (screen === 'pause') { game.ui.show('battle'); game.ui.openPause(); }

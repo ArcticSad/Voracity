@@ -134,6 +134,8 @@ function buildGround(map, W, H) {
       const authored = bilinear(crest, W, H, wx, wz);
       let top = clamp(authored - base, 0.9, 2.4) * 0.8
         + massif * 0.7 + fbm2(x * 0.45, z * 0.45, 51) * 1.2 + sstep(0, 12, out) * 1.6;
+      top *= 0.62 + sstep(0.25, 0.75, fbm2(x * 0.12, z * 0.12, 55)) * 0.95;
+      top += sstep(0.66, 0.86, fbm2(x * 0.33, z * 0.33, 57)) * 1.3 * massif;
       top += (1 - Math.abs(fbm2(x * 1.3, z * 1.3, 61) * 2 - 1)) * 0.45;
       const raw = top * cliff;
       const step = 0.48, q = raw / step + fbm2(x * 0.7, z * 0.7, 71) * 0.8;
@@ -196,7 +198,8 @@ function buildGround(map, W, H) {
 const GROUND_PARS = `
 uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals;
 uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uTeam0, uTeam1, uTeam2;
-uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet;
+uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss;
+uniform vec3 uHaze;
 varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
 float gRough; vec3 gNormalW; vec3 gEmit;
 vec2 rot2(vec2 p){ return vec2(0.8*p.x - 0.6*p.y, 0.6*p.x + 0.8*p.y); }
@@ -213,32 +216,83 @@ const GROUND_MAIN = `
   vec4 n1 = texture2D(uNormals, P / 11.0);
   vec4 n2 = texture2D(uNormals, rot2(P) / 3.7 + 0.21);
   float rk = max(smoothstep(0.16, 0.42, 1.0 - N.y), smoothstep(0.55, 0.95, vData.x) * 0.8);
+  float flatG = 1.0 - rk;
 
-  // ---- soil
-  vec3 col = mix(uC1, uC2, smoothstep(0.42, 0.62, mac.r + (d1.r - 0.5) * 0.55));
-  col = mix(col, uC3, smoothstep(0.50, 0.68, mac2.r + (d2.r - 0.5) * 0.45));
-  col *= 0.62 + 0.76 * d1.r;
-  col *= 0.86 + 0.28 * d2.r;
-  float stony = smoothstep(0.42, 0.62, mac2.r * 0.6 + d1.r * 0.4 + rk * 0.3);
-  float peb = d2.b * mix(0.35, 1.0, stony);
-  col = mix(col, mix(uRockCol, uC2, 0.45) * (0.55 + 1.1 * d1.r), peb * 0.85);
-  col *= 1.0 - 0.32 * smoothstep(0.05, 0.5, d2.b) * (1.0 - d2.b);
-  float cr = d1.g * uCrack * (1.0 - rk);
-  col *= 1.0 - cr * 0.6;
-  col *= 0.93 + 0.14 * d2.a;
-  gRough = 0.92 - peb * 0.15;
-  vec2 bump = (n1.rg * 2.0 - 1.0) * 0.55 + unrot2(n2.rg * 2.0 - 1.0) * 0.6;
+  // ---- soil: broad calm colour fields
+  vec3 col = mix(uC1, uC2, smoothstep(0.42, 0.62, mac.r + (mac2.r - 0.5) * 0.6));
+  col = mix(col, uC3, smoothstep(0.52, 0.70, mac2.r + (d1.r - 0.5) * 0.25) * 0.75);
+  col *= 0.9 + 0.2 * d1.r;
+  col *= 0.95 + 0.1 * d2.r;
+  float stony = smoothstep(0.5, 0.68, mac2.r * 0.55 + d1.r * 0.45 + rk * 0.3);
+  float peb = d2.b * mix(0.12, 1.0, stony);
+  col = mix(col, mix(uRockCol, uC2, 0.4) * (0.6 + 0.9 * d1.r), peb * 0.8);
+  gRough = 0.94 - peb * 0.15;
+  vec2 bump = (n1.rg * 2.0 - 1.0) * 0.2 + unrot2(n2.rg * 2.0 - 1.0) * (0.14 + 0.35 * stony);
 
-  // ---- sand ripples
+  // dust: pale smooth sheets
+  float dust = smoothstep(0.54, 0.7, texture2D(uDetail, rot2(P) / 43.0 + 0.8).r + (d1.r - 0.5) * 0.3);
+  col = mix(col, uC2 * 1.14 + vec3(0.02), dust * 0.6 * flatG);
+  bump *= 1.0 - dust * 0.7;
+
+  // hardpan cracks, only in patches
+  float hard = smoothstep(0.55, 0.66, mac2.r * 0.5 + mac.r * 0.5 + (d1.r - 0.5) * 0.2) * (1.0 - dust) * flatG;
+  float cr = max(d1.g, d1.a * 0.7) * uCrack * hard;
+  col *= 1.0 - cr * 0.32;
+  col = mix(col, col * 0.93 + 0.012, hard * uCrack);
+
+  // ---- wind ripples in drifts, each drift with its own direction
   if (uRipple > 0.0) {
-    vec2 dir = vec2(0.92, 0.39);
-    float ph = dot(P, dir) * 9.0 + (mac2.r - 0.5) * 22.0 + (d1.r - 0.5) * 4.0;
-    float mask = uRipple * smoothstep(0.40, 0.56, mac.r + (mac2.r - 0.5) * 0.4) * (1.0 - rk) * (1.0 - peb)
-      * clamp(1.6 - fwidth(ph) * 0.9, 0.0, 1.0);
-    bump += dir * (cos(ph) + 0.55 * cos(ph * 2.0 + 0.6)) * 0.27 * mask;
-    col *= 1.0 + (sin(ph) * 0.09) * mask;
+    float zone = mac.r + (mac2.r - 0.5) * 0.35;
+    float drift = smoothstep(0.47, 0.60, mac2.r + (d1.r - 0.5) * 0.3) * (1.0 - hard) * flatG * (1.0 - peb) * uRipple;
+    float wA = 1.0 - smoothstep(0.43, 0.49, zone), wC = smoothstep(0.55, 0.61, zone), wB = 1.0 - wA - wC;
+    float warp = (d1.r - 0.5) * 7.0 + (mac2.r - 0.5) * 14.0;
+    vec3 ph = vec3(dot(P, vec2(0.95, 0.31)), dot(P, vec2(0.62, 0.78)), dot(P, vec2(0.99, -0.14))) * vec3(8.5, 7.4, 9.6) + warp;
+    vec3 sl = cos(ph) + 0.5 * cos(ph * 2.0 + 0.6);
+    float aa = clamp(1.6 - fwidth(ph.x) * 0.9, 0.0, 1.0) * drift;
+    bump += (vec2(0.95, 0.31) * sl.x * wA + vec2(0.62, 0.78) * sl.y * wB + vec2(0.99, -0.14) * sl.z * wC) * 0.26 * aa;
+    col *= 1.0 + dot(sin(ph), vec3(wA, wB, wC)) * 0.07 * aa;
+    col = mix(col, col * 1.07, drift);
   }
 
+  // ---- faint double track lines wandering across the flats
+  if (flatG > 0.5) {
+    vec2 tu = P / 83.0 + 0.37;
+    float f0 = texture2D(uDetail, tu).r;
+    vec2 gr = vec2(texture2D(uDetail, tu + vec2(0.006, 0.0)).r - f0, texture2D(uDetail, tu + vec2(0.0, 0.006)).r - f0) / (0.006 * 83.0);
+    float dist = abs(f0 - 0.5) / max(length(gr), 0.004);
+    float tr = smoothstep(0.11, 0.03, abs(dist - 0.32)) * smoothstep(0.42, 0.56, mac2.r) * (0.7 + 0.3 * d2.r);
+    col *= 1.0 - tr * 0.26 * uTrack;
+    bump *= 1.0 - tr * 0.6;
+  }
+
+  // ---- salt crust polygons
+  if (uSalt > 0.0) {
+    vec4 pa = texture2D(uDetail, P / 13.0 + (d1.r - 0.5) * 0.03);
+    float zone = smoothstep(0.40, 0.55, mac2.r + (mac.r - 0.5) * 0.4) * flatG * uSalt;
+    col = mix(col, uC2 * 1.12 + 0.03, zone * 0.55);
+    col = mix(col, vec3(0.78, 0.74, 0.66), pa.a * zone * 0.75);
+    col *= 1.0 - smoothstep(0.75, 1.0, pa.a) * zone * 0.2 * d2.r;
+    bump *= 1.0 - zone * 0.6;
+  }
+  // ---- cracked basalt shelves in ash
+  if (uBasalt > 0.0) {
+    float zone = smoothstep(0.49, 0.55, mac2.r + (d1.r - 0.5) * 0.3) * flatG * uBasalt;
+    vec4 pa = texture2D(uDetail, P / 17.0 + (mac2.r - 0.5) * 0.05);
+    col = mix(col, uRockCol * (0.75 + 0.6 * d2.r), zone);
+    col *= 1.0 - max(pa.a, d1.g * 0.6) * zone * 0.65;
+    gRough = mix(gRough, 0.66, zone);
+    bump += (n2.ba * 2.0 - 1.0) * zone * 0.25;
+    col = mix(col, col + 0.035, (1.0 - zone) * smoothstep(0.5, 0.8, d2.r) * uBasalt);
+  }
+  // ---- moss loam and leaf litter
+  if (uMoss > 0.0) {
+    float m = smoothstep(0.46, 0.58, mac2.r + (d1.r - 0.5) * 0.55 + (d2.r - 0.5) * 0.3) * flatG * uMoss;
+    vec4 fm = texture2D(uFlesh, P / 2.6);
+    col = mix(col, mix(vec3(0.062, 0.105, 0.022), vec3(0.19, 0.23, 0.052), fm.g * d2.r * 1.5), m * 0.9);
+    bump = mix(bump, (fm.ba * 2.0 - 1.0) * 0.28, m);
+    float lit = smoothstep(0.62, 0.85, texture2D(uFlesh, rot2(P) / 4.4 + 0.3).r) * smoothstep(0.45, 0.6, d1.r) * flatG * uMoss;
+    col = mix(col, vec3(0.3, 0.17, 0.055) * (0.6 + d2.r), lit * 0.7);
+  }
   // ---- rock: triplanar fracture normals and strata
   float wx = abs(N.x), wz = abs(N.z), wy = max(N.y, 0.0);
   wx *= wx; wz *= wz; wy *= wy;
@@ -252,9 +306,10 @@ const GROUND_MAIN = `
     float warp = (d1.r - 0.5) * 0.5 + (mac2.r - 0.5) * 0.9;
     float s1 = texture2D(uDetail, vec2(vWPos.y * 0.21 + warp * 0.12, (P.x + P.y) * 0.006)).r;
     float s2 = texture2D(uDetail, vec2(vWPos.y * 0.73 + warp * 0.1, (P.x - P.y) * 0.011 + 0.3)).r;
-    float fr = texture2D(uDetail, mix(vec2(P.x + P.y, vWPos.y * 1.6), P, wy / ws) / 5.0).g;
+    float fr = texture2D(uDetail, mix(vec2(P.x + P.y, vWPos.y * 1.6), P, wy / ws) / 5.0).g * 0.8;
     vec3 rc = uRockCol * (0.35 + 1.15 * s1) * (0.6 + 0.85 * s2) * (0.7 + 0.6 * d2.r);
     rc = mix(rc, uC2 * 0.75, smoothstep(0.52, 0.66, s2) * 0.45);
+    rc = mix(rc, uC2 * 0.8, smoothstep(0.72, 0.95, N.y) * smoothstep(0.4, 0.62, mac2.r) * 0.45);
     rc *= 1.0 - fr * 0.55;
     rc = mix(rc, col * 0.9, smoothstep(0.78, 0.97, N.y) * smoothstep(0.45, 0.62, mac2.r + d1.r - 0.5));
     col = mix(col, rc, rk);
@@ -271,10 +326,12 @@ const GROUND_MAIN = `
     vec4 fl = texture2D(uFlesh, P / 3.1);
     float a = smoothstep(0.18, 0.62, ore.r + (d2.r - 0.5) * 0.55);
     if (a > 0.0) {
-      vec3 c = mix(vec3(0.085, 0.006, 0.005), vec3(0.33, 0.036, 0.026), smoothstep(0.35, 0.65, d2.r + fl.g * 0.3 - 0.15));
-      c = mix(c, vec3(0.5, 0.11, 0.08), fl.r * 0.55);
-      col = mix(col, c, a * 0.94); gRough = mix(gRough, 0.38, a);
-      bump = mix(bump, (fl.ba * 2.0 - 1.0) * 0.8, a);
+      vec3 c = mix(vec3(0.13, 0.004, 0.003), vec3(0.4, 0.022, 0.012), smoothstep(0.35, 0.65, d2.r + fl.g * 0.3 - 0.15));
+      c = mix(c, vec3(0.5, 0.075, 0.045), fl.r * 0.55);
+      float fat = smoothstep(0.82, 0.96, fl.g) * smoothstep(0.46, 0.6, texture2D(uDetail, P / 2.3).r);
+      c = mix(c, vec3(0.85, 0.66, 0.42), fat);
+      col = mix(col, c, a * 0.95); gRough = mix(gRough, 0.3, a);
+      bump = mix(bump, (fl.ba * 2.0 - 1.0) * 0.6, a);
     }
     a = smoothstep(0.18, 0.62, ore.g + (d1.r - 0.5) * 0.6);
     if (a > 0.0) {
@@ -305,20 +362,27 @@ const GROUND_MAIN = `
   // ---- pools
   float pm = vData.y + (d1.r - 0.5) * 0.5 + (d2.r - 0.5) * 0.18;
   float shore = smoothstep(0.12, 0.45, pm);
-  if (shore > 0.0) {
-    float liq = smoothstep(0.47, 0.54, pm);
-    col *= 1.0 - shore * 0.5;
-    gRough = mix(gRough, 0.3, shore);
-    col = mix(col, uLiquid * (0.7 + 0.6 * mac2.r), liq);
-    gRough = mix(gRough, 0.07, liq);
+  // standing puddles in wet ground
+  float pud = uWet * flatG * smoothstep(0.565, 0.6, texture2D(uDetail, P / 19.0 + 0.4).r + (d1.r - 0.5) * 0.16 + (mac2.r - 0.5) * 0.2);
+  col *= 1.0 - 0.3 * uWet * flatG * smoothstep(0.52, 0.6, texture2D(uDetail, P / 19.0 + 0.4).r + (mac2.r - 0.5) * 0.2);
+  if (shore > 0.0 || pud > 0.001) {
+    float liq = max(smoothstep(0.47, 0.54, pm), pud);
+    col *= 1.0 - shore * 0.3;
+    gRough = mix(gRough, 0.3, max(shore, pud));
+    float depth = max(smoothstep(0.52, 0.92, pm), pud * 0.45);
+    vec3 water = mix(mix(col * 0.55, uLiquid * 2.2, 0.55), uLiquid * 0.7, depth);
+    col = mix(col, water, liq);
+    gRough = mix(gRough, 0.06, liq);
     vec2 w1 = texture2D(uNormals, P / 6.0 + uTime * vec2(0.012, 0.007)).rg * 2.0 - 1.0;
     vec2 w2 = texture2D(uNormals, P / 3.3 - uTime * vec2(0.009, 0.014)).rg * 2.0 - 1.0;
-    bump = mix(bump, (w1 + w2) * 0.09, liq);
+    bump = mix(bump, (w1 + w2) * 0.16, liq);
     rk *= 1.0 - liq;
-    vec3 V = normalize(cameraPosition - vWPos);
-    vec3 R = reflect(-V, normalize(vec3(bump.x, 1.0, bump.y)));
-    float sheen = texture2D(uDetail, R.xz * 0.55 + P / 40.0).r;
-    gEmit += liq * uSky * (0.025 + 0.17 * smoothstep(0.45, 0.75, sheen)) * smoothstep(0.47, 0.75, pm) + liq * uLiquid * 0.35;
+    // sky reflection, painted in because a top-down view gets little fresnel
+    vec2 ru = P / 9.0 + bump * 0.9 + uTime * vec2(0.004, 0.0);
+    float streak = smoothstep(0.42, 0.68, texture2D(uDetail, ru * vec2(0.6, 1.3)).r);
+    gEmit += liq * uSky * (0.035 + 0.17 * streak) * (0.45 + 0.55 * depth);
+    float foam = smoothstep(0.47, 0.52, pm) * (1.0 - smoothstep(0.52, 0.6, pm));
+    col = mix(col, uC2 * 0.8, foam * smoothstep(0.45, 0.65, d2.r) * 0.7);
   }
 
   // ---- creep: living flesh carpet
@@ -332,26 +396,35 @@ const GROUND_MAIN = `
     vec3 tint = cw.r >= cw.g ? (cw.r >= cw.b ? uTeam0 : uTeam2) : (cw.g >= cw.b ? uTeam1 : uTeam2);
     vec4 f2 = texture2D(uFlesh, rot2(P) / 3.0);
     float pulse = 0.5 + 0.5 * sin(uTime * 1.5 - f1.g * 2.0 + mac2.r * 24.0);
-    vec3 meat = mix(vec3(0.026, 0.009, 0.012), tint * 0.11 + vec3(0.04, 0.016, 0.017), smoothstep(0.3, 0.7, mac2.r + f2.g * 0.45 - 0.2));
-    meat *= 0.65 + 0.5 * f2.g + 0.35 * d1.r;
+    float tl = dot(tint, vec3(0.2126, 0.7152, 0.0722));
+    vec3 tn = mix(vec3(tl), tint, 0.62);
+    vec4 f3 = texture2D(uFlesh, unrot2(P) / 5.3 + 0.41);
+    // desaturated oxblood body; team colour only in veins and rim
+    vec3 meat = mix(vec3(0.036, 0.006, 0.004), vec3(0.135, 0.028, 0.018), smoothstep(0.3, 0.7, mac2.r + f2.g * 0.45 - 0.2));
+    meat = mix(meat, vec3(0.062, 0.014, 0.018), smoothstep(0.45, 0.62, f3.g * 0.4 + d1.r * 0.6));
+    meat *= 0.6 + 0.55 * f2.g + 0.35 * d1.r;
+    // pale stretched membranes and dark crevices between them
+    float memb = smoothstep(0.5, 0.66, texture2D(uDetail, P / 6.3 + 0.27).r + (f3.g - 0.5) * 0.25);
+    meat = mix(meat, vec3(0.23, 0.075, 0.048), memb * 0.6);
+    float crev = smoothstep(0.55, 0.95, f3.r) * (1.0 - memb * 0.7);
+    meat *= 1.0 - crev * 0.7;
     float vein = max(f1.r * smoothstep(0.3, 0.75, d1.r + f2.g * 0.4), f2.r * 0.55);
-    meat = mix(meat, tint * 0.22 + vec3(0.1, 0.035, 0.04), vein * (0.6 + 0.2 * pulse));
-    meat = mix(meat, vec3(0.2, 0.085, 0.08), smoothstep(0.55, 0.95, f2.g) * smoothstep(0.45, 0.62, d1.r) * 0.6);
+    meat = mix(meat, tn * 0.2 + vec3(0.05, 0.006, 0.004), vein * (0.7 + 0.2 * pulse));
     float lip = body * (1.0 - smoothstep(0.52, 0.74, e));
-    meat = mix(meat, mix(tint, vec3(0.55, 0.36, 0.29), 0.65) * 0.55, lip * (0.6 + 0.4 * f2.g));
+    meat = mix(meat, mix(tn, vec3(0.5, 0.26, 0.18), 0.6) * 0.42, lip * (0.55 + 0.45 * f2.g));
     float tendril = fringe * smoothstep(0.25, 0.75, f2.r + f1.r * 0.5);
     float film = fringe * smoothstep(0.2, 0.4, e);
-    col = mix(col, col * mix(vec3(1.0), tint * 2.0 + 0.25, 0.6), film * 0.75);
-    col = mix(col, mix(tint * 0.28, vec3(0.2, 0.08, 0.065), 0.45), tendril * 0.9);
-    col *= 1.0 - 0.4 * smoothstep(0.1, 0.4, e) * (1.0 - body);
-    col = mix(col, meat * 0.85, body);
+    col = mix(col, col * vec3(0.62, 0.38, 0.38), film * 0.8);
+    col = mix(col, tn * 0.1 + vec3(0.07, 0.025, 0.024), tendril * 0.9);
+    col *= 1.0 - 0.35 * smoothstep(0.1, 0.4, e) * (1.0 - body);
+    col = mix(col, meat, body);
     float cov = clamp(body + tendril * 0.8 + film * 0.4, 0.0, 1.0);
-    gRough = mix(gRough, 0.36 - 0.24 * f2.g + 0.14 * d1.r, cov);
-    vec2 fb = (f1.ba * 2.0 - 1.0) * 0.85 + unrot2(f2.ba * 2.0 - 1.0) * 0.45;
-    vec2 ew = vec2(dFdx(e), dFdy(e));
-    bump = mix(bump, fb, body);
+    float sheen = smoothstep(0.35, 0.8, f2.g * 0.6 + memb * 0.5);
+    gRough = mix(gRough, mix(0.5, 0.14, sheen) + crev * 0.3, cov);
+    vec2 fb = (f1.ba * 2.0 - 1.0) * 0.8 + unrot2(f2.ba * 2.0 - 1.0) * 0.4 + (f3.ba * 2.0 - 1.0) * 0.3;
+    bump = mix(bump, fb * (1.0 - memb * 0.5), body);
     bump += fb * tendril * 0.5;
-    gEmit += tint * (vein * pulse * 0.022 + lip * 0.005) * body;
+    gEmit += tn * (vein * pulse * 0.014 + lip * 0.004) * body;
     rk *= 1.0 - body * 0.8;
   }
 
@@ -366,9 +439,9 @@ const GROUND_MAIN = `
     }
   }
 
-  gRough = clamp(gRough - uWet * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.45, 0.05, 1.0);
+  gRough = clamp(gRough - uWet * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.4, 0.05, 1.0);
   vec3 nw = N + vec3(bump.x, 0.0, bump.y) * (0.55 + 0.45 * N.y);
-  nw += rn * 0.95 * rk;
+  nw += rn * 0.8 * rk;
   gNormalW = normalize(nw);
   diffuseColor.rgb = col;
 }`;
@@ -386,7 +459,13 @@ function groundMaterial(uniforms) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormalW, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWPos.xz);');
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWPos.xz);
+{ // the world dissolves into dust haze past the border
+  vec2 o = max(-vWPos.xz, vWPos.xz - uSize);
+  float od = max(o.x, o.y) + (texture2D(uDetail, vWPos.xz / 23.0).r - 0.5) * 9.0;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, smoothstep(-2.5, 17.0, od));
+}`);
   };
   mat.customProgramCacheKey = () => 'voracity-ground';
   return mat;
@@ -423,13 +502,21 @@ function bloomGeo() {
   bulbs.forEach(([x, z, r], i) => {
     const g = lumpy(smoothSphere(r, 6), 0.5, 14, i);
     g.scale(1, 0.8, 1).translate(x, r * 0.45, z);
-    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#2c0506', '#a82a22', py / (r * 1.2))));
+    parts.push(tinted(g, (c, px, py, pz) => {
+      lerpCol(c, '#3c0505', '#b8221a', py / (r * 1.2));
+      if (noise(px * 31 + 7, (pz + py) * 31 + 7, 44) > 0.77) c.set('#d8b47c');
+    }));
+    if (i < 3) {
+      const nub = smoothSphere(r * 0.22, 3);
+      nub.translate(x + r * 0.35, r * 1.12, z - r * 0.2);
+      parts.push(tinted(nub, (c) => c.set('#efe0bc')));
+    }
   });
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9 + 0.3, g = new THREE.ConeGeometry(0.045, 0.36, 5);
     g.translate(0, 0.18, 0).rotateZ(-1.15).rotateY(a);
     g.translate(Math.cos(a) * 0.12, 0.02, -Math.sin(a) * 0.12);
-    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#451010', '#c4584a', py * 5)));
+    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#7a1c18', '#ec8a70', py * 5)));
   }
   return mergeGeometries(parts);
 }
@@ -558,20 +645,26 @@ export function createTerrain(ctx, world) {
   const lift = (c) => {
     const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
     // ground is slightly greyed so units, creep and ore stand out from it
-    c.lerp(new THREE.Color(l, l, l), 0.16);
-    return c.multiplyScalar(clamp(Math.pow(0.075 / Math.max(l, 0.004), 0.55), 1, 1.9));
+    c.lerp(new THREE.Color(l, l, l), 0.22);
+    c.g *= 1.07;
+    return c.multiplyScalar(clamp(Math.pow(0.2 / Math.max(l, 0.004), 0.55), 0.95, 2.6));
   };
   const g = biome.ground;
   const uniforms = {
     uDetail: { value: tex.detail }, uNormals: { value: tex.normals }, uFlesh: { value: tex.flesh },
     uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
     uSky: { value: color(biome.sky) }, uC1: { value: lift(color(g[0])) }, uC2: { value: lift(color(g[1])) }, uC3: { value: lift(color(g[2])) }, uRockCol: { value: lift(color(biome.rock)) },
-    uLiquid: { value: color({ redmarsh: '#2a0807', fungal: '#141c08', caldera: '#1c0b02', boneflats: '#182020' }[biome.id] || '#1a1208') },
+    uLiquid: { value: color({ redmarsh: '#4a1c16', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
     uTeam0: { value: teamCol(0) }, uTeam1: { value: teamCol(1) }, uTeam2: { value: teamCol(2) },
     uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },
     uRipple: { value: biome.ripples || biome.id === 'dunes' ? 1 : biome.id === 'caldera' ? 0.3 : 0 },
-    uCrack: { value: { boneflats: 1, caldera: 1, dunes: 0.3, redmarsh: 0.55, fungal: 0.45 }[biome.id] ?? 0.6 },
-    uWet: { value: biome.wet || biome.id === 'redmarsh' ? 0.8 : biome.id === 'fungal' ? 0.25 : 0 },
+    uTrack: { value: biome.id === 'fungal' ? 0.5 : 1 },
+    uSalt: { value: biome.id === 'boneflats' ? 1 : 0 },
+    uBasalt: { value: biome.id === 'caldera' ? 1 : 0 },
+    uMoss: { value: biome.id === 'fungal' ? 1 : 0 },
+    uHaze: { value: color(biome.fog).multiplyScalar(0.55) },
+    uCrack: { value: { boneflats: 0.8, caldera: 0.7, dunes: 0.8, redmarsh: 0.4, fungal: 0.2 }[biome.id] ?? 0.6 },
+    uWet: { value: biome.wet || biome.id === 'redmarsh' ? 1 : 0 },
     ...sharedFogUniforms,
   };
   const ground = new THREE.Mesh(geo, groundMaterial(uniforms));

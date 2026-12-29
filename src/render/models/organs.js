@@ -245,7 +245,8 @@ function carapace() {
   // reaches the tile edges so neighbours knit into one wall
   s.ell([0, 0.2, 0], [0.56, 0.4, 0.56], { mat: MAT.flesh });
   for (const [x, z, h, i] of [[0.2, 0.2, 0.86, 0], [-0.22, 0.16, 0.7, 1], [0.14, -0.24, 0.66, 2], [-0.18, -0.18, 0.92, 3]]) {
-    s.ell([x, h * 0.45, z], [0.3, h * 0.55, 0.3], { mat: i % 2 ? MAT.chitinT : MAT.chitin, k: 0.02, rot: [z * 0.5, i, -x * 0.5] });
+    s.ell([x, h * 0.45, z], [0.34, h * 0.6, 0.15], { mat: i % 2 ? MAT.chitinT : MAT.chitin, k: 0.015, rot: [z * 0.7, i * 1.6, -x * 0.7] });
+    s.ell([x, h * 0.9, z], [0.2, 0.06, 0.12], { mat: MAT.rim, k: 0.02, rot: [z * 0.7, i * 1.6, -x * 0.7] });
     spike(s, [[x, h * 0.86, z], [x * 1.3, h + 0.24, z * 1.3]], 0.09);
   }
   s.paint = hide(1, 0.2, 0.9);

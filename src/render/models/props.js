@@ -6,14 +6,18 @@ const rnd = i => { const v = Math.sin(i * 57.3 + 4.7) * 24634.6345; return v - M
 const bone = { mat: MAT.boneD, mat2: MAT.bone, from: 0.4, anim: [0, 0, 0] };
 
 function rib() {
+  // half-buried ribcage: a knobbed spine with ribs bowing out of both sides
   const s = new Sculpt();
-  for (let i = 0; i < 3; i++) {
-    const x = -0.6 + i * 0.6, h = 1.5 - Math.abs(i - 1) * 0.3;
-    s.tube([[x, -0.1, -0.55], [x + 0.06, h * 0.7, -0.62], [x + 0.14, h, -0.2], [x + 0.2, h * 0.88, 0.25]], [0.14, 0.1, 0.07, 0.01], { ...bone, sides: 7, seg: 12 });
-    s.ell([x, 0.03, -0.55], [0.18, 0.14, 0.18], { mat: MAT.boneD });
+  s.cap([-0.9, 0.04, 0], [0.9, 0.06, 0], 0.1, 0.09, { mat: MAT.boneD });
+  for (let i = 0; i < 4; i++) {
+    const x = -0.66 + i * 0.44, h = 1.15 - Math.abs(i - 1.3) * 0.22;
+    s.ell([x, 0.1, 0], [0.15, 0.14, 0.17], { mat: MAT.bone, k: 0.04 });
+    for (const z of [1, -1]) {
+      if (i === 3 && z < 0) continue;
+      s.tube([[x, 0.08, 0.08 * z], [x + 0.05, h * 0.55, 0.62 * z], [x + 0.14, h, 0.48 * z], [x + 0.22, h * 1.08, 0.16 * z]], [0.1, 0.08, 0.055, 0.008], { ...bone, sides: 6, seg: 10 });
+    }
   }
-  s.cap([-0.8, 0.02, -0.6], [0.8, 0.05, -0.56], 0.1, 0.09, { mat: MAT.boneD });
-  return s.build({ tris: 1600 });
+  return s.build({ tris: 1400 });
 }
 
 function skull() {

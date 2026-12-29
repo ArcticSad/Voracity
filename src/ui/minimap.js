@@ -44,7 +44,7 @@ export function createMinimap(game) {
       if (c && (c === 1 || v === 2)) { const t = cc[c - 1]; r = r * 0.35 + t[0] * 0.45; g = g * 0.35 + t[1] * 0.45; b = b * 0.35 + t[2] * 0.45; }
       const o = map.ore[i];
       if (o && v > 0) { const t = ore[o - 1]; r = t[0]; g = t[1]; b = t[2]; }
-      const f = v === 2 ? 1 : v === 1 ? 0.55 : 0.18;
+      const f = v === 2 ? 1 : v === 1 ? 0.62 : 0.3;
       const j = i * 4;
       d[j] = r * f; d[j + 1] = g * f; d[j + 2] = b * f; d[j + 3] = 255;
     }

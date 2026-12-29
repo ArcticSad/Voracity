@@ -1,7 +1,7 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
 import './styles.css';
-import { el, show } from './dom.js';
-import { BUILDINGS, BOONS, STRAINS } from './cfg.js';
+import { el, show, toggle } from './dom.js';
+import { BUILDINGS, BOONS, STRAINS, MILESTONES } from './cfg.js';
 import { createHud } from './hud.js';
 import { createSelection } from './selection.js';
 import { createBuildMenu } from './buildmenu.js';
@@ -140,6 +140,8 @@ export function createUI(game) {
     },
     update() {
       const world = game.world;
+      // a living diorama may be playing behind the title: let it show through
+      if (screen === 'title') toggle(screenRoot.firstChild, 'live', !!world);
       if (screen !== 'battle' || !world) return;
       if (world !== battleWorld) newBattle(world);
       minimap.update();
@@ -159,7 +161,7 @@ export function createUI(game) {
       const me = game.local || 0;
       if (e.type === 'reject' && e.team === me) toast(e.reason);
       else if (e.type === 'alert' && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
-      else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${e.name || String(e.id).replace(/_/g, ' ')}`);
+      else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
     },
     openPause() {
       if (screen !== 'battle' || overlay || boons.open) return;

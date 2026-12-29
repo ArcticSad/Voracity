@@ -88,24 +88,24 @@ void main(){
 
 const GRADE_FRAG = `
 uniform sampler2D tColor; uniform float uExposure, uTime, uGrain; uniform vec3 uShadowTint; varying vec2 vUv;
-vec3 aces(vec3 v){
-  const mat3 I = mat3(0.59719,0.07600,0.02840, 0.35458,0.90834,0.13383, 0.04823,0.01566,0.83777);
-  const mat3 O = mat3(1.60475,-0.10208,-0.00327, -0.53108,1.10813,-0.07276, -0.07367,-0.00605,1.07602);
-  v = I * v;
-  vec3 a = v * (v + 0.0245786) - 0.000090537;
-  vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-  return clamp(O * (a / b), 0.0, 1.0);
+vec3 tone(vec3 c){
+  // linear up to a knee, smooth shoulder above, highlights drift to white
+  float peak = max(c.r, max(c.g, c.b));
+  if (peak <= 0.62) return c;
+  float np = 1.0 - 0.1444 / (peak - 0.24);
+  c *= np / peak;
+  return mix(c, vec3(np), 1.0 - 1.0 / (0.16 * (peak - np) + 1.0));
 }
 void main(){
-  vec3 c = aces(texture2D(tColor, vUv).rgb * uExposure / 0.8);
+  vec3 c = tone(texture2D(tColor, vUv).rgb * uExposure);
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c));
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mix(vec3(lum), c, 0.9);
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.18);
+  c = mix(vec3(lum), c, 0.85);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
   c *= mix(vec3(1.0), vec3(1.035, 1.005, 0.95), smoothstep(0.45, 0.95, lum));
   c += uShadowTint * (1.0 - smoothstep(0.0, 0.45, lum));
   vec2 q = vUv - 0.5;
-  c *= 1.0 - 0.27 * smoothstep(0.28, 0.82, length(q * vec2(1.05, 1.0)));
+  c *= 1.0 - 0.11 * smoothstep(0.38, 0.85, length(q * vec2(1.05, 1.0)));
   float g = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 91.7, vec2(12.9898, 78.233))) * 43758.5453);
   c += (g - 0.5) * uGrain;
   gl_FragColor = vec4(c, 1.0);
@@ -178,7 +178,7 @@ export function createEngine(canvas, opts = {}) {
   const compMat = pass(COMP_FRAG, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, uAO: { value: 0.95 } });
   const gradeMat = pass(GRADE_FRAG, {
     tColor: { value: rtComp.texture }, uExposure: { value: 1.12 }, uTime: { value: 0 }, uGrain: { value: 0.022 },
-    uShadowTint: { value: new THREE.Vector3(0.0, 0.002, 0.012) },
+    uShadowTint: { value: new THREE.Vector3(-0.002, 0.002, 0.012) },
   });
   const copyMat = pass('uniform sampler2D tColor; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: rtLDR.texture } });
   const quad = new FullScreenQuad(gradeMat);
@@ -260,24 +260,23 @@ export function createEngine(canvas, opts = {}) {
     const s = bi.sun || FALLBACK.dunes.sun;
     let elev = s.elev ?? 30, azim = s.azim ?? 130;
     if (Math.abs(elev) <= 1.6) { elev = THREE.MathUtils.radToDeg(elev); azim = THREE.MathUtils.radToDeg(azim); }
-    elev = THREE.MathUtils.clamp(elev, 20, 45);
+    elev = THREE.MathUtils.clamp(elev + 14, 36, 48);
     const e = THREE.MathUtils.degToRad(elev), a = THREE.MathUtils.degToRad(azim);
     sunDir.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
     const sunCol = new THREE.Color(s.color ?? '#ffd6a0');
-    sun.color.copy(sunCol).lerp(new THREE.Color('#fff2e0'), 0.3);
-    sun.intensity = THREE.MathUtils.clamp(s.intensity ?? 3.3, 2.6, 4.5) * 1.15;
+    sun.color.copy(sunCol).lerp(new THREE.Color('#fff4e4'), 0.3);
+    sun.intensity = THREE.MathUtils.clamp(s.intensity ?? 3.3, 2.6, 4.5) * 1.22;
     const sky = new THREE.Color(bi.sky ?? '#9fb4cc');
     const ground = new THREE.Color(bi.ground?.[0] ?? '#a07848');
-    hemi.color.copy(sky).lerp(new THREE.Color('#90a8d0'), 0.55);
-    hemi.groundColor.copy(ground).multiplyScalar(0.9);
-    hemi.intensity = 0.95;
-    scene.environmentIntensity = 0.55;
+    hemi.color.copy(sky).lerp(new THREE.Color('#a4bce8'), 0.65);
+    hemi.groundColor.copy(ground).lerp(new THREE.Color('#b08868'), 0.4);
+    hemi.intensity = 1.45;
+    scene.environmentIntensity = 0.42;
     buildEnv(sky.clone(), ground.clone(), sunCol.clone());
-    // dark ground gets a longer exposure so ash fields stay readable
-    const gc = new THREE.Color(bi.ground?.[0] ?? '#a07848');
-    const lum = gc.r * 0.2126 + gc.g * 0.7152 + gc.b * 0.0722;
-    gradeMat.uniforms.uExposure.value = 1.12 * THREE.MathUtils.clamp(Math.pow(0.2 / lum, 0.3), 0.9, 1.5);
-    scene.background.copy(new THREE.Color(bi.fog ?? '#3a2a1c')).multiplyScalar(0.03);
+    // dark ground gets a longer exposure so ash and mud stay readable
+    const lum = ground.r * 0.2126 + ground.g * 0.7152 + ground.b * 0.0722;
+    gradeMat.uniforms.uExposure.value = 1.22 * THREE.MathUtils.clamp(Math.pow(0.24 / lum, 0.22), 0.92, 1.35);
+    scene.background.copy(new THREE.Color(bi.fog ?? '#b7946a')).multiplyScalar(0.55);
     return bi;
   }
 
@@ -307,7 +306,7 @@ export function createEngine(canvas, opts = {}) {
       blurMat.uniforms.tAO.value = rtAO.texture; blurMat.uniforms.uDir.value.set(1 / rtAO.width, 0); blit(blurMat, rtAO2);
       blurMat.uniforms.tAO.value = rtAO2.texture; blurMat.uniforms.uDir.value.set(0, 1 / rtAO.height); blit(blurMat, rtAO);
     }
-    compMat.uniforms.uAO.value = q.ao ? 0.95 : 0;
+    compMat.uniforms.uAO.value = q.ao ? 0.8 : 0;
     blit(compMat, rtComp);
     if (q.bloom) {
       const ac = renderer.autoClear;

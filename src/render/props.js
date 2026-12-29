@@ -181,13 +181,17 @@ export function createProps(ctx, world) {
         || tuftGeo(14, 0.36, 0.14, '#3c2c12', '#c4a45c', 6), list: [], shadow: true,
     },
     bone: { geo: boneGeo('#8a7a5c', '#d8ccae'), list: [], shadow: true },
+    talus: { geo: rockGeo(0.42, 1, 23, rock.clone().multiplyScalar(0.55), rock.clone().lerp(ground, 0.2)), list: [], shadow: true },
   };
   const dens = { dunes: [0.3, 0.07, 0.07, 0.014], boneflats: [0.36, 0.08, 0.05, 0.05], redmarsh: [0.18, 0.06, 0.22, 0.014], fungal: [0.18, 0.06, 0.36, 0.012], caldera: [0.45, 0.13, 0.045, 0.022] }[biome.id] || [0.3, 0.07, 0.12, 0.02];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (map.tile[i] === 2 || map.ore[i]) continue;
-    let nearRock = map.tile[i] === 1 ? 0 : 0;
-    if (map.tile[i] !== 1) for (const d of [-1, 1, -W, W]) if (map.tile[i + d] === 1) { nearRock = 1; break; }
+    let nearRock = 0, ring = 0;
+    if (map.tile[i] === 0) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (map.tile[i + dy * W + dx] === 1) nearRock = 1;
+      else if (map.tile[i + 2 * (dy * W + dx)] === 1) ring = 1;
+    }
     const patch = vnoise(x * 0.13, y * 0.13, 4096, 101);
     const put = (name, p, seed, sMin, sVar, lift) => {
       if (rnd(x, y, seed) > p) return;
@@ -202,6 +206,12 @@ export function createProps(ctx, world) {
     put('grass', dens[2] * veg, 131, 0.55, 0.9, 0.02);
     put('grass', dens[2] * veg * 0.6, 138, 0.4, 0.7, 0.02);
     put('bone', dens[3], 145, 0.6, 1.0, 0.005);
+    if (nearRock) {
+      put('talus', 0.55, 152, 0.3, 1.2, 0.1);
+      put('talus', 0.3, 159, 0.25, 0.7, 0.08);
+      put('stone', 0.6, 166, 0.3, 0.8, 0.04);
+    }
+    if (nearRock || ring) put('pebble', 0.7, 173, 0.3, 1.0, 0.02);
   }
   const clutterSets = Object.entries(clutter).filter(([, c]) => c.list.length).map(([name, c]) => {
     const mat = propMaterial(name === 'grass' ? 'tuft' : name, null, time);

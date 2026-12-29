@@ -50,7 +50,7 @@ const creepDisc = (cx, cy, r, team) => {
     if (d < r && map.tile[k] === 0) { world.creep[k] = team + 1; world.creepAmt[k] = Math.min(1, (r - d) / 2.5 + 0.25); }
   }
 };
-creepDisc(st.x, st.y, 7.5, 0);
+if (q.get('grow') !== '1') creepDisc(st.x, st.y, 7.5, 0);
 creepDisc(st.x + 17, st.y - 6, 4.5, 1);
 if (q.get('fog') === '1') {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -79,7 +79,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('wheel', (e) => rig.zoom(e.deltaY));
 addEventListener('click', (e) => { const p = rig.screenToGround(e.clientX, e.clientY); if (p) ctx.decals.add('scorch', p.x, p.y, 1.2); });
 
-let last = performance.now(), frames = 0, acc = 0;
+let last = performance.now(), frames = 0, acc = 0, grow = 0, radius = 3;
 window.dev = { engine, rig, terrain, world, ctx, fps: 0 };
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -90,6 +90,10 @@ function loop(now) {
   rig.pan((keys.has('KeyD') - keys.has('KeyA')) * v, (keys.has('KeyS') - keys.has('KeyW')) * v);
   rig.rotate((keys.has('KeyE') - keys.has('KeyQ')) * dt * 1.6);
   rig.update(dt);
+  if (q.get('grow') === '1') {
+    grow += dt;
+    if (grow > 0.3) { grow = 0; radius += 0.6; creepDisc(st.x, st.y, radius, 0); }
+  }
   terrain.update(world, dt);
   props.update(world, dt);
   engine.render(dt);

@@ -34,7 +34,7 @@ function singleFile() {
 export default defineConfig({
   base: './',
   plugins: [singleFile()],
-  server: { port: 5199, strictPort: true },
+  server: { port: 5199, strictPort: true, hmr: process.env.NOHMR ? false : undefined },
   build: {
     target: 'es2022',
     modulePreload: false,

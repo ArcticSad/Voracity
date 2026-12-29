@@ -75,8 +75,10 @@ export function getNoiseTextures() {
     w = worley(wu, wv, 90, 70);
     if (w[2] > 0.7) { const p2 = sstep(0.48, 0.2, w[0]); peb = Math.max(peb, p2 * 0.75); pebH = Math.max(pebH, p2 * 0.35); }
     const grain = hash(x, y, 99);
-    detail.set([f * 255, crack * 255, peb * 255, grain * 255], i * 4);
-    soil[i] = f * 1.2 + fbm(u, v, 32, 3, 5) * 0.35 + pebH * 0.35 - crack * 0.25 + grain * 0.03;
+    w = worley(wu, wv, 9, 45);
+    const poly = 1 - sstep(0.015, 0.085, w[1] - w[0]);
+    detail.set([f * 255, crack * 255, peb * 255, poly * 255], i * 4);
+    soil[i] = f * 0.45 + fbm(u, v, 48, 2, 5) * 0.09 + pebH * 0.4 - crack * 0.16 + grain * 0.022;
     // rock: ridged fracture blocks
     w = worley(wu, wv, 6, 80);
     const b1 = sstep(0.0, 0.22, w[1] - w[0]) * 0.7 + w[2] * 0.6;

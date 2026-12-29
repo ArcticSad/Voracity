@@ -14,12 +14,14 @@ export function organStatus(world, b) {
     if (!b.make) return ['Dormant: choose a brood', 'warn'];
     if (b.working) return [`Gestating ${UNITS[b.make].name}`, 'ok'];
     const u = UNITS[b.make];
-    if (team.psyche + u.psyche > team.psycheCap) return ['Stalled: psyche is full. Grow a Synapse', 'warn'];
+    if (b.stall === 'blocked') return ['Blocked: no room beside it to hatch', 'warn'];
+    if (b.stall === 'psyche' || team.psyche + u.psyche > team.psycheCap) return ['Stalled: psyche is full. Grow a Synapse', 'warn'];
     const lack = costList(u.cost).filter(([r, n]) => (b.inv?.[RES.indexOf(r)] || 0) < n).map((e) => e[0]);
     if (lack.length) return [`Starved: needs ${short(lack)}`, 'bad'];
     return ['Ready to hatch', 'ok'];
   }
   if (def.cat === 'refine') {
+    if (b.stall === 'blocked') return ['Backed up: lay a vein to carry its output away', 'warn'];
     if (b.working) return ['Digesting', 'ok'];
     const r = recipeOf(def);
     if (r) {

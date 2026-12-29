@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voracity</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0806; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .veil { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0c0806; color: #e8dcc2; font: 17px Georgia, serif; text-align: center; padding: 24px; }
+  .veil[hidden] { display: none; }
+  #loading-bar { width: min(360px, 70vw); height: 4px; background: #2a1a12; }
+  #loading-bar i { display: block; height: 100%; width: 0; background: #b5443a; transition: width .15s; }
+  #loading-title { font-size: 30px; letter-spacing: .2em; }
+  /* let the living diorama show behind the title menu */
+  #vui .screens > .screen.title { background: linear-gradient(90deg, rgba(16,8,5,.93) 0%, rgba(16,8,5,.7) 30%, rgba(16,8,5,.08) 62%, rgba(16,8,5,.25) 100%); }
+  #vui .screens > .screen.title .title-art { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="loading" class="veil">
+  <div id="loading-title">VORACITY</div>
+  <div id="loading-bar"><i></i></div>
+  <div id="loading-note">Waking the hive</div>
+</div>
+<div id="lost" class="veil" hidden>
+  <div>The graphics device was lost.</div>
+  <div>Your run is saved. Reload the page to continue.</div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

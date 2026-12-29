@@ -100,7 +100,7 @@
 #vui .organ:hover { background: var(--umber-3); border-color: var(--bone-3); }
 #vui .organ.on { border-color: var(--ochre); background: var(--oxblood); }
 .organ kbd { position: absolute; left: 3px; top: 3px; }
-.portrait { width: 44px; height: 44px; object-fit: contain; flex: none; display: block; }
+.portrait { width: 48px; height: 48px; object-fit: contain; flex: none; display: block; }
 .portrait > svg { width: 100%; height: 100%; }
 .organ.short .portrait, .organ.locked .portrait { opacity: .38; filter: saturate(.4); }
 .organ.locked { border-style: dashed !important; }
@@ -221,6 +221,9 @@
 .screens > .screen.title { display: block; padding: 0; overflow: hidden; }
 .title-art { position: absolute; inset: 0 0 0 34%; zoom: 1; }
 .title-art svg { width: 100%; height: 100%; }
+.screens > .screen.title.live { background: linear-gradient(90deg, rgba(21,12,8,.97) 0%, rgba(21,12,8,.88) 30%, rgba(21,12,8,.35) 52%, rgba(21,12,8,0) 72%); }
+.title.live .title-art { display: none; }
+.screens > .screen.result { background: radial-gradient(ellipse at 50% 45%, rgba(21,12,8,.55), rgba(21,12,8,.88) 80%); }
 .title-col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 7vw; width: max-content; }
 #vui .wordmark { font-size: clamp(56px, 8.4vw, 132px); letter-spacing: .09em; line-height: 1; text-shadow: 0 3px 0 #3f1612, 0 10px 34px rgba(0,0,0,.8); }
 .tagline { font: italic 18px var(--serif); color: var(--bone-2); margin: 8px 0 34px !important; border-top: 1px solid var(--rule); padding-top: 10px; }
@@ -237,7 +240,7 @@
 #vui .strain:hover:not(.locked) { transform: translateY(-6px); }
 .strain .art svg { width: 160px; height: 160px; }
 .strain .go { margin-top: auto; font: 17px var(--serif); border-top: 1px solid rgba(44,26,16,.5); width: 100%; padding-top: 10px; }
-#vui .strain.locked { cursor: default; filter: grayscale(.9) brightness(.62); }
+#vui .strain.locked { cursor: default; filter: grayscale(.9) brightness(.78); }
 
 /* planet atlas */
 .screens > .screen.planet { justify-content: flex-start; padding: 16px; gap: 12px; }

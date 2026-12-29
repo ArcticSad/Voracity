@@ -65,7 +65,12 @@ const grid = (kinds, cols, dx, dz, type) => {
   kinds.forEach((k, i) => place(k, ((i % cols) - (cols - 1) / 2) * dx, (Math.floor(i / cols) - (rows - 1) / 2) * dz, -0.55, type, i % 5 === 4 ? 1 : 0));
 };
 let dist = 20, look = new THREE.Vector3();
-if (set === 'units') {
+let views = null;
+if (set === 'world') {
+  views = await buildWorldScene();
+  dist = +q.get('dist') || 30;
+  look.set(20, 0, 20);
+} else if (set === 'units') {
   grid(['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'], 3, 2.1, 2.2, 'unit');
   dist = 13;
 } else if (set === 'big') {
@@ -100,6 +105,57 @@ const buildMs = performance.now() - T0;
 let frames = 0;
 renderer.setAnimationLoop(ms => {
   time.value = ms / 1000;
+  const dt = 1 / 60;
+  views?.step(dt);
   if (set !== 'portraits') renderer.render(scene, camera);
   if (++frames === 4) window.__ready = { buildMs, timings };
 });
+
+// a hand-made world that exercises both views without the simulation
+async function buildWorldScene() {
+  const { createUnitsView } = await import('../render/unitsView.js');
+  const { createBuildingsView } = await import('../render/buildingsView.js');
+  const { BUILDINGS } = await import('../config/buildings.js');
+  const W = 40, buildings = new Map(), units = new Map(), occ = new Int32Array(W * W);
+  const world = { W, H: W, tick: 0, buildings, units, occ, vis: [new Uint8Array(W * W).fill(2)], teams: [{ strain: 'choir' }, { strain: 'glass' }, { strain: null }] };
+  let id = 1;
+  const add = (kind, x, y, extra = {}) => {
+    const size = BUILDINGS[kind].size;
+    const b = { id: id++, team: 0, kind, x, y, size, cx: x + size / 2, cy: y + size / 2, rot: 0, hp: 100, maxHp: 100, progress: 1, items: [], working: true, cd: 0, ...extra };
+    buildings.set(b.id, b);
+    for (let j = y; j < y + size; j++) for (let i = x; i < x + size; i++) occ[j * W + i] = b.id;
+    return b;
+  };
+  add('heart', 11, 17);
+  add('gnawer', 24, 19);
+  const item = (r, p, from) => ({ r, p, from });
+  // gnawer -> west along a run with a corner and a side feeder -> heart
+  for (let x = 23; x >= 19; x--) add('vein', x, 20, { rot: 2, items: [item(x % 2, 0.3, 2), item(0, 0.8, 2)] });
+  add('vein', 18, 20, { rot: 3, items: [item(1, 0.5, 2)] });
+  add('vein', 18, 19, { rot: 2, items: [item(1, 0.5, 3)] });
+  add('vein', 17, 19, { rot: 2 }); add('vein', 16, 19, { rot: 2, items: [item(2, 0.4, 2)] });
+  for (let y = 23; y >= 21; y--) add('vein', 21, y, { rot: 3, items: [item(5, 0.5, 3)] });
+  add('ganglion', 20, 25, { rot: 0 }); add('valve', 21, 25); add('crossvein', 22, 25, { items: [item(6, 0.5, 0)] });
+  add('vein', 22, 24, { rot: 1 }); add('vein', 22, 26, { rot: 1 }); add('vein', 23, 25, { rot: 0 });
+  const t2 = add('tendon', 27, 25); add('tendon', 24, 25, { link: t2.id, items: [item(3, 0.3, 0), item(7, 0.7, 0)] });
+  add('siphon', 29, 25);
+  add('gizzard', 24, 13); add('broodpit', 19, 12, { progress: 0.55 }); add('spine', 27, 16, { targetId: 900 });
+  add('mortar', 29, 20, { targetId: 900 }); add('carapace', 30, 16); add('carapace', 30, 17); add('carapace', 30, 18, { hp: 40 });
+  const kinds = ['skitter', 'skitter', 'skitter', 'quill', 'ravager', 'stinger', 'bombard', 'weaver'];
+  kinds.forEach((kind, i) => units.set(100 + i, { id: 100 + i, team: 0, kind, x: 16 + i * 1.7, y: 29, px: 16 + i * 1.7, py: 29, a: -0.5, hp: i === 4 ? 40 : 100, maxHp: 100, atk: 0, moving: true }));
+  units.set(900, { id: 900, team: 1, kind: 'ravager', x: 33, y: 24, px: 33, py: 24, a: 3, hp: 70, maxHp: 100, atk: 0.5, moving: false });
+  const ctx = { scene, heightAt: () => 0, localTeam: 0, selection: new Set([104, 1, 101]) };
+  const bv = createBuildingsView(ctx, world), uv = createUnitsView(ctx, world);
+  bv.setGhost({ kind: 'spine', x: 13, y: 26, rot: 0, ok: true });
+  let f = 0;
+  return {
+    step(dt) {
+      world.tick = (f / 3) | 0;
+      bv.update(world, 0.5, dt); uv.update(world, 0.5, dt);
+      if (++f === 20 && q.get('die')) {
+        for (const i of [104, 101]) { uv.onEvent({ type: 'death', id: i }); units.delete(i); }
+        bv.onEvent({ type: 'destroyed', id: 2 });
+      }
+    },
+  };
+}

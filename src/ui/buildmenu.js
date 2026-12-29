@@ -40,7 +40,7 @@ export function createBuildMenu(game) {
 
   const scaledCost = (def) => {
     const m = mul(game.world.teams[game.local || 0], 'build.cost');
-    return costList(def.cost).map(([r, n]) => [r, Math.round(n * m)]);
+    return costList(def.cost).map(([r, n]) => [r, Math.ceil(n * m - 1e-9)]);
   };
   const lockedBy = (def) => {
     const need = [def.requires || []].flat();

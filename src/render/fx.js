@@ -147,22 +147,26 @@ export function createFx(ctx) {
         }
         break;
       }
-      case 'heal': fx.heal(x, z); break;
+      case 'heal': fx.heal(e.tx ?? x, e.ty ?? z); break;
       case 'hatch': fx.hatch(x, z, fleshOf(e.team)); break;
       case 'place': fx.place(x, z, SIZE[e.kind] ?? 1, fleshOf(e.team)); break;
       case 'grown': fx.place(x, z, SIZE[e.kind] ?? 1, fleshOf(e.team), true); break;
       case 'craft': if ((SIZE[e.kind] ?? 0) >= 3) fx.steam(x, ground(x, z) + 1.3, z, undefined, 0.6, 0.3); break;
       case 'power': fx.power(e.id, x, z, e.r || 4); break;
       case 'heartHit': shake(0.12, x ?? focus.x, z ?? focus.z); break;
-      case 'evolved':
-        if (x !== undefined) {
-          fx.flash(x, ground(x, z) + 2, z, 3, [2.4, 0.9, 1.4]);
-          emitters.add(x, z, 2, 60, k => {
+      case 'evolved': {
+        // the sim sends no position: play it on our own Heart
+        const heart = x === undefined && e.team === localTeam ? world?.buildings?.get(world.teams?.[localTeam]?.heartId) : null;
+        const hx = x ?? heart?.cx, hz = z ?? heart?.cy;
+        if (hx !== undefined) {
+          fx.flash(hx, ground(hx, hz) + 2, hz, 3, [2.4, 0.9, 1.4]);
+          emitters.add(hx, hz, 2, 60, k => {
             const a = k * 20 + R(0, 1), d = 3 * (1 - k * 0.5);
-            P.spawn({ x: x + Math.cos(a) * d, y: ground(x, z) + 0.2 + k * 3, z: z + Math.sin(a) * d, vy: R(0.5, 1.4), frame: F.GLOW, s0: 0.16, s1: 0.04, life: R(0.6, 1.2), add: 1, lit: 0, ground: 0, soft: 0, ...fx.rgb([2.8, 1, 1.6]) });
+            P.spawn({ x: hx + Math.cos(a) * d, y: ground(hx, hz) + 0.2 + k * 3, z: hz + Math.sin(a) * d, vy: R(0.5, 1.4), frame: F.GLOW, s0: 0.16, s1: 0.04, life: R(0.6, 1.2), add: 1, lit: 0, ground: 0, soft: 0, ...fx.rgb([2.8, 1, 1.6]) });
           });
         }
         break;
+      }
     }
   }
 
