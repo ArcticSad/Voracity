@@ -4,7 +4,7 @@ const RUN = 'voracity.run';
 const SETTINGS = 'voracity.settings';
 const META = 'voracity.meta';
 
-export const DEFAULT_SETTINGS = { master: 0.8, sfx: 0.9, music: 0.6, quality: 'high', edgePan: true, shake: true };
+export const DEFAULT_SETTINGS = { master: 0.8, sfx: 0.9, music: 0.6, quality: 'high', edgePan: true, shake: true, uiScale: 'auto' };
 const DEFAULT_META = { runs: 0, wins: 0, regions: 0, bestLayer: 0, essence: 0, memory: [] };
 
 function store() {

@@ -13,6 +13,7 @@ import { usePower, stepPowers } from './powers.js';
 import { initHazards, stepHazards } from './hazards.js';
 import { initBoss, applyAffixes, stepBoss } from './boss.js';
 import * as build from './build.js';
+import { killBuilding } from './build.js';
 import { initLogistics, stepLogistics } from './logistics.js';
 import { initProduction, stepProduction, stepPsyche } from './production.js';
 import { initCreep, stepCreep } from './creep.js';
@@ -24,7 +25,7 @@ export const DT = 1 / 20;
 export const EVENT_CAP = 4000;
 const DEFAULT_START = { biomass: 220, calcite: 80 };
 /** The stalemate breaker: from `at` the Hearts stop mending, organs soften and hatcheries quicken. */
-export const QUICKENING = { at: 14 * 60, organDamage: 0.12, hatchRate: 1.25 };
+export const QUICKENING = { at: 14 * 60, organDamage: 0.12, hatchRate: 1.25, witherAt: 17 * 60, wither: 0.008 };
 
 function makeTeam(id, kind, strain) {
   return {
@@ -175,6 +176,7 @@ export class World {
     this.cmds = [];
     for (const [teamId, cmd] of cmds) this.runCommand(teamId, cmd);
     if (!this.quickening && this.time >= QUICKENING.at) this.quicken();
+    if (this.time >= QUICKENING.witherAt) this.wither(DT);
     build.stepGrowth(this, DT);
     stepPsyche(this);
     stepProduction(this, DT);
@@ -197,6 +199,19 @@ export class World {
     this.quickening = true;
     emit(this, 'quickening', {});
     emit(this, 'alert', { msg: 'The Quickening: Hearts no longer mend, organs soften, broods hurry', team: 0 });
+  }
+
+  /** No battle lasts for ever: the Heart with less of its strength left withers (on a tie, the rival's). */
+  wither(dt) {
+    const [a, b] = [0, 1].map((id) => this.buildings.get(this.teams[id].heartId));
+    if (!a || !b) return;
+    if (!this.withering) {
+      this.withering = true;
+      emit(this, 'alert', { msg: 'The weaker Heart begins to wither', team: 0 });
+    }
+    const weak = a.hp / a.maxHp < b.hp / b.maxHp ? a : b;
+    weak.hp -= weak.maxHp * QUICKENING.wither * dt;
+    if (weak.hp <= 0) { weak.hp = 0; killBuilding(this, weak, 1 - weak.team); }
   }
 
   checkWin() {

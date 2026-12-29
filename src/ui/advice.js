@@ -23,7 +23,7 @@ export const STEPS = [
   { id: 'feed', title: 'Feed the womb', body: 'Place a Siphon (B, H) against the Heart, then drag from it into the Brood Pit.', done: (f) => (f.stats.hatched || 0) > 0 },
   { id: 'rally', title: 'Gather the brood', body: 'Select the Brood Pit and right-click the ground to set where newborns go.', done: (f) => f.of('broodpit').some((b) => b.rally) || (f.stats.hatched || 0) >= 14 || (f.stats.kills || 0) > 0 || attacking(f) },
   { id: 'polyp', title: 'Spread', body: 'Organs grow only on creep. Plant a Polyp (B, P) toward the next deposits. A Ventricle (B, K) beside them saves a long vein home.', done: (f) => f.count('polyp') > 0 },
-  { id: 'chitin', title: 'Refine chitin', body: 'Feed a Gizzard (B, Z) calcite and biomass, then drag from the Gizzard back to the Heart.', done: (f) => (f.stats.produced?.[4] || 0) > 0 || (f.stats.kills || 0) >= 30 },
+  { id: 'chitin', keep: true, title: 'Refine chitin', body: 'Ravagers need chitin. Feed a Gizzard (B, Z) calcite and biomass, then drag from it back to the Heart. If biomass never piles up, click a Brood Pit and let it rest.', done: (f) => (f.stats.produced?.[4] || 0) > 0 || (f.stats.kills || 0) >= 30 },
   { id: 'war', title: 'Exterminate', body: 'F2 selects your whole army. Press A and click the rival on the map: they fight everything on the way. Plated organs need Ravagers or Bombards, and an idle Heart regrows.', done: (f) => (f.stats.kills || 0) >= 5 },
 ];
 
@@ -113,7 +113,7 @@ export function advise(mem, f, ctx, now) {
   for (const s of STEPS) if (!mem.done[s.id] && s.done(f)) mem.done[s.id] = 1;
   let i = STEPS.findIndex((s) => !mem.done[s.id]);
   // suggestions, unlike the four essentials, are dropped after a minute and a half
-  if (i >= ESSENTIAL) {
+  if (i >= ESSENTIAL && !STEPS[i].keep) {
     if (mem.step !== STEPS[i].id) { mem.step = STEPS[i].id; mem.since = now; }
     else if (now - mem.since > 90 || now < mem.since) { mem.done[STEPS[i].id] = 1; i = STEPS.findIndex((s) => !mem.done[s.id]); }
   }

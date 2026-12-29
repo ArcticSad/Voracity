@@ -540,7 +540,7 @@ export function createControls(game) {
   // a pointer resting on a control is using it, not asking the camera to move
   const HUD = 'button, input, select, .panel, .res, .psyche, .clock, .minimap, .build, .selection';
   const moveAll = (e) => { move(e); mouse.inWindow = true; // bars stop a few pixels short of the screen edge: look just inside it for what the pointer is over
-    const under = e.clientY <= 2 ? document.elementFromPoint(e.clientX, 26) : e.target;
+    const under = e.clientY <= 2 ? document.elementFromPoint(e.clientX, 30) : e.target;
     mouse.onHud = !!under?.closest?.(HUD);
   };
   const blur = () => { held.clear(); drag = null; boxEl.hidden = true; };

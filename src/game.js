@@ -18,6 +18,7 @@ import { createAudio } from './audio/audio.js';
 import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
+import { compileScene, warmBattle } from './warmup.js';
 import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
@@ -201,6 +202,10 @@ export class Game {
     this.rig.setZoom(from.d, true);
     if (this.autoplaying) this.autoplay(true);
     this.ui.show('battle');
+    // the first presented frames are the slow ones (HUD paint, uploads): take them under the veil
+    $('loading').hidden = false;
+    for (let i = 0; i < 12; i++) await new Promise((r) => requestAnimationFrame(r));
+    $('loading').hidden = true;
     for (const id of node.affixes ?? []) this.ui.toast(`${AFFIX_BY_ID[id].name}: ${AFFIX_BY_ID[id].desc}`);
   }
 
@@ -239,7 +244,11 @@ export class Game {
     this.progress(0.9, 'Waking the flesh');
     await tick();
     this.engine.resize();
-    try { await this.engine.renderer.compileAsync(this.engine.scene, this.engine.camera); } catch (e) { console.warn(e); }
+    try {
+      await compileScene(this.engine);
+      // the title's diorama needs no rehearsal; a battle does
+      if (!quiet) await warmBattle(this, session);
+    } catch (e) { console.warn(e); }
     this.progress(1);
     $('loading').hidden = true;
     this.loading = false;

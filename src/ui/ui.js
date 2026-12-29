@@ -13,6 +13,9 @@ import { createOverlay } from './overlay.js';
 import { createRival } from './rival.js';
 import { loadSettings } from '../meta/save.js';
 
+/** grows with the window so 1440p and 4K keep the 900p proportions; narrow windows hold it back */
+export const autoScale = () => Math.round(Math.max(1, Math.min(innerHeight / 1000, innerWidth / 1600)) * 100) / 100;
+
 export function createUI(game) {
   let screen = 'title', overlay = null, pausedBefore = false, last = 0, battleWorld = null;
   let organHp = new Map(), rivalSeen = 0, alertAt = -99;
@@ -39,10 +42,13 @@ export function createUI(game) {
   // clicking a HUD button must not leave focus that swallows Space
   hudRoot.addEventListener('click', (e) => e.target.closest?.('button')?.blur());
 
+  let scaleSetting = 'auto';
+  const rescale = () => root.style.setProperty('--ui', scaleSetting === 'auto' ? autoScale() : scaleSetting);
   function applySetting(k, v) {
-    if (k === 'uiScale') root.style.setProperty('--ui', v);
+    if (k === 'uiScale') { scaleSetting = v; rescale(); }
   }
-  applySetting('uiScale', (game.settings || loadSettings()).uiScale || 1);
+  applySetting('uiScale', (game.settings || loadSettings()).uiScale || 'auto');
+  addEventListener('resize', rescale);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const setReduced = () => document.body.classList.toggle('reduced', reduced.matches);
   reduced.addEventListener?.('change', setReduced);

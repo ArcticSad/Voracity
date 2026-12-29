@@ -1,5 +1,6 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
 import { el, btn, text, fmtTime, cap } from './dom.js';
+import { autoScale } from './ui.js';
 import { QUICKENING } from '../sim/world.js';
 import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
@@ -191,7 +192,7 @@ export function createScreens(game, ui) {
   }
 
   function settings(data = {}) {
-    const s = { uiScale: 1, ...loadSettings(), ...(game.settings || {}) };
+    const s = { ...loadSettings(), ...(game.settings || {}) };
     const set = (k, v) => { s[k] = v; game.setSetting(k, v); ui.applySetting(k, v); };
     const slider = (k, label, min, max, step, fmt) => {
       const out = el('output', 'num', fmt(s[k]));
@@ -206,6 +207,26 @@ export function createScreens(game, ui) {
       input.addEventListener('change', () => set(k, input.checked));
       return el('div', 'row', el('label', { for: 'set-' + k }, label), input, el('span'));
     };
+    /** Auto follows the window; unticking it hands the slider over, starting where Auto stood */
+    function uiSize() {
+      const auto = el('input', { type: 'checkbox', id: 'set-uiAuto' });
+      auto.checked = s.uiScale === 'auto';
+      const shown = () => (s.uiScale === 'auto' ? autoScale() : s.uiScale);
+      const out = el('output', 'num', pct(shown()));
+      const input = el('input', { type: 'range', min: 0.8, max: 2.4, step: 0.05, id: 'set-uiScale' });
+      input.value = shown();
+      input.disabled = auto.checked;
+      input.addEventListener('change', () => set('uiScale', +input.value));
+      input.addEventListener('input', () => text(out, pct(+input.value)));
+      auto.addEventListener('change', () => {
+        set('uiScale', auto.checked ? 'auto' : +input.value);
+        input.disabled = auto.checked;
+        input.value = shown();
+        text(out, pct(shown()));
+      });
+      return [el('div', 'row', el('label', { for: 'set-uiAuto' }, 'Fit interface to window'), auto, el('span')),
+        el('div', 'row', el('label', { for: 'set-uiScale' }, 'Interface size'), input, out)];
+    }
     const quality = el('select', { id: 'set-quality' }, ['low', 'medium', 'high'].map((q) => el('option', { value: q }, cap(q))));
     quality.value = s.quality;
     quality.addEventListener('change', () => set('quality', quality.value));
@@ -216,7 +237,7 @@ export function createScreens(game, ui) {
         slider('master', 'Volume', 0, 1, 0.05, pct), slider('sfx', 'Creatures and war', 0, 1, 0.05, pct), slider('music', 'Music', 0, 1, 0.05, pct),
         el('div', 'row', el('label', { for: 'set-quality' }, 'Picture quality'), quality, el('span')),
         check('edgePan', 'Scroll at screen edge'), check('shake', 'Camera shake'),
-        slider('uiScale', 'Interface size', 0.8, 1.4, 0.05, pct),
+        ...uiSize(),
         el('div', 'row', el('span', null, 'First-battle guidance'), btn('act', () => { ui.resetGuide(); ui.toast('Guidance will return next battle'); }, 'Show again'), el('span')),
         btn('big primary', () => ui.back(data.back), 'Done')));
   }
