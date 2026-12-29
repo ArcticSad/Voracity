@@ -43,6 +43,53 @@ void main(){
   if (a < 0.01) discard;
   gl_FragColor = vec4(uColor * (rim + tick + crack > 0.05 ? 1.15 * pulse : 0.45), a);
 }`;
+// The First Hunger's warnings: the ground bulges and splits with dark blood, inside one thin rim.
+const HEAVE = /* glsl */`
+float heave(vec2 p){ return max(0.0, n(p * 0.55) * 0.7 + n(p * 1.3) * 0.3 - 0.42) * 1.9; }`;
+const FISSURE_VERT = /* glsl */`
+uniform float uProg, uAlpha; varying vec2 vUv; varying vec3 vPos; ${NOISE} ${HEAVE}
+void main(){
+  vUv = uv; vPos = position; vec3 p = position;
+  p.y += heave(position.xz) * uProg * uAlpha * (1.0 - smoothstep(0.7, 0.98, uv.x)) * 0.65;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const FISSURE = /* glsl */`
+uniform float uTime, uProg, uAlpha; varying vec2 vUv; varying vec3 vPos; ${NOISE} ${HEAVE}
+// distance to the nearest border between jittered cells: jagged, branching cracks
+float cracks(vec2 p){
+  vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = vec2(h(i + g), h(i + g + 17.3));
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return d2 - d1;
+}
+void main(){
+  float r = vUv.x;
+  vec2 p = vPos.xz + (vec2(n(vPos.xz * 1.7), n(vPos.xz * 1.7 + 31.0)) - 0.5) * 0.9;
+  float reach = 1.0 - smoothstep(uProg * 1.05 - 0.15, uProg * 1.05, r + (n(p * 0.8) - 0.5) * 0.25);
+  float c = cracks(p * 0.62);
+  float crack = (1.0 - smoothstep(0.02, 0.09 + 0.07 * (1.0 - r), c)) * reach;
+  float core = (1.0 - smoothstep(0.0, 0.035, c)) * reach;
+  float inside = 1.0 - step(0.985, r);
+  // lit on one side and shadowed on the other, so the mounds read as swelling ground
+  float slope = (heave(vPos.xz + vec2(0.35, 0.2)) - heave(vPos.xz - vec2(0.35, 0.2))) * reach;
+  float pulse = 0.55 + 0.45 * sin(uTime * 7.0 - r * 9.0);
+  float rim = smoothstep(0.011, 0.004, abs(r - 0.975));
+  float lip = smoothstep(0.03, 0.0, abs(r - 0.95));
+  vec3 col = vec3(0.035, 0.004, 0.003);
+  float a = (0.18 + 0.1 * r) * min(1.0, uProg * 2.0);
+  col = mix(col, slope > 0.0 ? vec3(0.22, 0.09, 0.05) : vec3(0.008, 0.0, 0.0), clamp(abs(slope) * 1.6, 0.0, 0.85));
+  a = max(a, clamp(abs(slope) * 1.3, 0.0, 0.55));
+  col = mix(col, vec3(0.075, 0.003, 0.002), crack); a = max(a, crack * 0.92);
+  col = mix(col, vec3(0.5, 0.03, 0.012) * (0.45 + 0.75 * pulse), core); a = max(a, core * 0.9);
+  col = mix(col, vec3(0.02, 0.0, 0.0), lip * 0.8); a = max(a * inside, lip * 0.6);
+  col = mix(col, vec3(0.78, 0.13, 0.06) * (0.8 + 0.2 * pulse), rim); a = max(a, rim * 0.95);
+  a *= uAlpha;
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(col, a);
+}`;
 const TIDE = /* glsl */`
 uniform float uTime, uProg, uAlpha; varying vec2 vUv; varying vec3 vPos; ${NOISE}
 void main(){
@@ -61,9 +108,9 @@ void main(){
   gl_FragColor = vec4(col, a);
 }`;
 
-function telegraph(fragment, color) {
+function telegraph(fragment, color, vertex = VERT) {
   return new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     uniforms: { uTime: { value: 0 }, uProg: { value: 0 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color(...(color || [1, 0.3, 0.05])) } },
   });
@@ -188,6 +235,11 @@ export function createHazardFx(ctx, kit) {
     const mark = { mesh: addMesh(g.geo, telegraph(RING, color)), t: 0, fill, hold, fade: 0.8, at, refill: g.fill };
     marks.push(mark);
     return mark;
+  }
+
+  function fissure(x, z, r, fill, hold) {
+    const g = grid(Math.max(10, Math.ceil(r * 4)), Math.max(48, Math.ceil(r * 14)), (u, v) => [x + Math.cos(v * TAU) * r * u, z + Math.sin(v * TAU) * r * u, u, v], ground);
+    marks.push({ mesh: addMesh(g.geo, telegraph(FISSURE, null, FISSURE_VERT)), t: 0, fill, hold, fade: 1.4 });
   }
 
   function furrow(line, halfWidth, fill, hold) {
@@ -466,8 +518,8 @@ export function createHazardFx(ctx, kit) {
 
   function handleBoss(e) {
     if (e.phase === 'roar') {
-      disc(e.hx, e.hy, e.r, [1, 0.1, 0.2], e.warn, e.warn);
-      fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 6, [3, 0.4, 0.8], 1.5);
+      fissure(e.hx, e.hy, e.r, e.warn, e.warn);
+      fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 5, [1.3, 0.12, 0.05], 0.7);
       fx.dustSkirt(e.hx, e.hy, 6, [0.3, 0.12, 0.1], 30);
       shake(0.8, e.hx, e.hy);
     } else if (e.phase === 'quake') {
@@ -476,7 +528,7 @@ export function createHazardFx(ctx, kit) {
       shake(1, e.hx, e.hy);
     } else if (e.phase === 'tendril-warn') {
       for (const p of e.pts) {
-        disc(p.x, p.y, 1.6, [1, 0.06, 0.12], e.warn, e.warn);
+        fissure(p.x, p.y, 1.8, e.warn, e.warn);
         emitters.add(p.x, p.y, e.warn, 10, () => fx.droplets(p.x + R(-0.8, 0.8), ground(p.x, p.y) + 0.1, p.y + R(-0.8, 0.8), 2, 2.5, [0.35, 0.02, 0.02], 0.07));
       }
     } else if (e.phase === 'tendril') {

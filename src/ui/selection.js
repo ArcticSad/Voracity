@@ -76,23 +76,22 @@ export function createSelection(game) {
     return el('dl', 'stats num', s.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v))));
   }
 
+  // one row: who it is, what it is doing, what you can tell it
   function single(t) {
     const isUnit = !!UNITS[t.kind] || t.size === undefined;
     const def = (isUnit ? UNITS[t.kind] : BUILDINGS[t.kind]) || { name: cap(t.kind), desc: '' };
     const mine = t.team === local();
+    const cat = def.cat;
     const hpBar = el('i'), hpTxt = el('span', 'num');
     const status = el('div', 'status'), prog = el('i'), progWrap = el('div', 'bar craft', prog);
     const inv = el('div', 'inv'), supply = el('div', 'supply num');
-    const extra = el('div', 'extra');
-    const head = el('div', 'sel-id', portraitNode(game, t.kind, def.name),
-      el('div', 'sel-hp', el('div', 'bar hp', hpBar), hpTxt));
+    const acts = el('div', 'sel-act');
+    const head = el('div', 'sel-id', portraitNode(game, t.kind, def.name), el('div', 'bar hp', hpBar), hpTxt);
+    const desc = mine && (cat === 'hatch' || cat === 'refine') ? '' : el('p', { class: 'desc', title: def.desc || '' }, def.desc || '');
     const body = el('div', 'sel-body',
       el('h2', null, def.name, t.team === 2 ? el('em', 'foe', 'wild') : mine ? '' : el('em', 'foe', 'rival')),
-      mine && (def.cat === 'hatch' || def.cat === 'refine') ? '' : el('p', 'desc', def.desc || ''),
-      isUnit ? statLine(def, [['Psyche', def.psyche || 0]]) : el('div', null, status, progWrap, supply, inv, makesOf(t.kind) ? '' : recipeNode(def) || ''),
-      extra);
+      isUnit ? [desc, statLine(def, [['Psyche', def.psyche || 0]])] : [status, progWrap, supply, desc, inv, mine && cat === 'refine' ? recipeNode(def) || '' : '']);
     if (mine && !isUnit) {
-      const cat = def.cat;
       if (cat === 'hatch') {
         const picks = (makesOf(t.kind) || []).map((k) => {
           const u = UNITS[k];
@@ -103,7 +102,7 @@ export function createSelection(game) {
         });
         const stop = btn('brood stop', () => issue({ t: 'make', id: t.id, unit: null }), el('span', null, 'Halt'));
         stop.dataset.k = '';
-        extra.append(el('div', 'broods', picks, stop), btn('act', () => game.controls?.rally(), 'Set rally', el('kbd', null, 'right-click')));
+        acts.append(el('div', 'broods', picks, stop));
       }
       if (t.kind === 'siphon' || t.kind === 'valve') {
         const picks = RES.map((id) => {
@@ -111,18 +110,21 @@ export function createSelection(game) {
           b.title = resName(id); b.setAttribute('aria-label', resName(id)); b.dataset.r = id;
           return b;
         });
-        extra.append(el('div', 'lbl', t.kind === 'siphon' ? 'Draw from the Heart' : 'Let straight through'), el('div', 'rpicks', picks));
+        acts.append(el('div', 'lbl', t.kind === 'siphon' ? 'Draw from the Heart' : 'Let straight through'), el('div', 'rpicks', picks));
       }
-      if (t.kind !== 'heart') extra.append(btn('act danger', () => issue({ t: 'demolish', ids: [t.id] }), 'Demolish', el('kbd', null, 'Del')));
+      const row = el('div', 'extra',
+        cat === 'hatch' ? btn('act', () => game.controls?.rally(), 'Set rally', el('kbd', null, 'right-click')) : '',
+        t.kind !== 'heart' ? btn('act danger', () => issue({ t: 'demolish', ids: [t.id] }), 'Demolish', el('kbd', null, 'Del')) : '');
+      if (row.childElementCount) acts.append(row);
     }
-    node.replaceChildren(head, body);
+    node.replaceChildren(head, body, ...(acts.childElementCount ? [acts] : []));
     node.dataset.mode = 'single';
     live = () => {
       const o = thing(t.id);
       if (!o) return;
       width(hpBar, o.hp / o.maxHp);
       toggle(hpBar, 'low', o.hp / o.maxHp < 0.35);
-      text(hpTxt, `${Math.ceil(o.hp)} / ${Math.round(o.maxHp)}`);
+      text(hpTxt, `${Math.ceil(o.hp)}/${Math.round(o.maxHp)}`);
       if (isUnit) return;
       const [msg, sev] = organStatus(world(), o);
       text(status, msg);
@@ -138,14 +140,14 @@ export function createSelection(game) {
         return [r, n, Math.floor(o.inv[i]), rate === null ? '…' : rate.toFixed(1), lines.has(r)];
       });
       keyed(supply, rows.join(';') + o.make, () => rows.map(([r, n, have, rate, linked]) =>
-        el('div', 'need' + (have < n ? ' short' : ''), el('span', { html: resIcon(r) }),
-          el('span', null, `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'} · holds ${have} · ${linked ? `receiving ${rate}/s` : 'no vein brings it'}`))));
+        el('div', { class: 'need' + (have < n ? ' short' : ''), title: `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'}. Holds ${have}. ${linked ? `Receiving ${rate} a second.` : 'No vein brings it.'}` },
+          el('span', { html: resIcon(r) }), el('span', null, `${have}/${n} ${resName(r).toLowerCase()} · ${linked ? `+${rate}/s` : 'no vein brings it'}`))));
       // machine outputs are the only stock not already listed above
       const held = mine && o.inv && t.kind !== 'heart' ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && !needs.some(([r]) => r === e[0])) : [];
       keyed(inv, held.join(), () => held.map(([id, n]) => el('span', { class: 'c', title: resName(id), html: resIcon(id) }, el('span', 'num', n))));
-      for (const b of extra.querySelectorAll('.brood')) toggle(b, 'on', (o.make || '') === b.dataset.k);
+      for (const b of acts.querySelectorAll('.brood')) toggle(b, 'on', (o.make || '') === b.dataset.k);
       const cur = typeof o.res === 'number' ? RES[o.res] : o.res;
-      for (const b of extra.querySelectorAll('.rpick')) toggle(b, 'on', cur === b.dataset.r);
+      for (const b of acts.querySelectorAll('.rpick')) toggle(b, 'on', cur === b.dataset.r);
     };
   }
 

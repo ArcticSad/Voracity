@@ -10,6 +10,7 @@ import { createBoonScreen } from './boons.js';
 import { createOnboarding } from './onboarding.js';
 import { createScreens } from './screens.js';
 import { createOverlay } from './overlay.js';
+import { createRival } from './rival.js';
 import { loadSettings } from '../meta/save.js';
 
 export function createUI(game) {
@@ -25,7 +26,9 @@ export function createUI(game) {
   const guide = createOnboarding(game);
   const overlay_ = createOverlay(game);
 
-  const hudRoot = el('div', 'hud', hud.nodes, minimap.node, selection.node, build.node, guide.node);
+  const rival = createRival(game);
+  hud.left.append(rival.node);
+  const hudRoot = el('div', 'hud', hud.nodes, rival.bossNode, minimap.node, selection.node, build.node, guide.node);
   const screenRoot = el('div', 'screens');
   const overlayRoot = el('div', 'overlays');
   const toasts = el('div', { class: 'toasts', 'aria-live': 'polite' });
@@ -96,6 +99,13 @@ export function createUI(game) {
     }
   }
 
+  function waveWarning(w) {
+    game.lastAlert = { x: w.x, y: w.y };
+    minimap.ping(w.x, w.y);
+    toast(`A wave approaches from the ${w.from}  ·  Space to look`, 'alarm');
+    game.audio?.ui('alert');
+  }
+
   function watch(world) {
     const me = game.local || 0;
     const next = new Map();
@@ -164,7 +174,8 @@ export function createUI(game) {
       hud.update();
       selection.update();
       build.update();
-      guide.update();
+      rival.update(waveWarning);
+      guide.update({ wave: rival.wave });
       boons.update();
       watch(world);
     },

@@ -66,7 +66,15 @@ const grid = (kinds, cols, dx, dz, type) => {
 };
 let dist = 20, look = new THREE.Vector3();
 let views = null;
-if (set === 'motion') {
+if (set === 'anim') {
+  // contact sheet of animation frames: one row per unit kind, one column per time step
+  window.__sheet = await animSheet();
+} else if (set === 'base') {
+  views = await buildBaseScene();
+  dist = +q.get('dist') || 26;
+  look.set(+q.get('x') || 20, 0, +q.get('z') || 20);
+  sun.position.add(look); sun.target.position.copy(look); scene.add(sun.target);
+} else if (set === 'motion') {
   views = await buildMotionScene();
   dist = +q.get('dist') || 15;
 } else if (set === 'world') {
@@ -111,8 +119,8 @@ renderer.setAnimationLoop(ms => {
   time.value = ms / 1000;
   const dt = 1 / 60;
   views?.step(dt);
-  if (set !== 'portraits') renderer.render(scene, camera);
-  if (++frames === 4) window.__ready = { buildMs, timings };
+  if (set !== 'portraits' && set !== 'anim') renderer.render(scene, camera);
+  if (++frames === 4) window.__ready = { buildMs, timings, step: dt => { time.value += dt; views?.step(dt); renderer.render(scene, camera); } };
 });
 
 // a hand-made world that exercises both views without the simulation
@@ -198,6 +206,126 @@ async function buildMotionScene() {
       }
       uv.update(world, 1, dt);
       if (q.get('die') && !dead && window.__ready) { dead = true; setTimeout(() => { for (const [i] of [...units]) { uv.onEvent({ type: 'death', id: i }); units.delete(i); } }, +q.get('die')); }
+    },
+  };
+}
+
+async function animSheet() {
+  const { createUnitsView } = await import('../render/unitsView.js');
+  const { UNITS } = await import('../config/units.js');
+  const act = q.get('act') || 'walk';
+  const kinds = q.get('kinds')?.split(',') || UNIT_KINDS;
+  const times = q.get('times')?.split(',').map(Number) || Array.from({ length: +q.get('frames') || 8 }, (_, i) => i * (+q.get('gap') || 0.08));
+  const W = +q.get('w') || 200, H = +q.get('h') || 150;
+  const units = new Map();
+  const world = { W: 256, H: 64, tick: 0, units, buildings: new Map(), vis: [new Uint8Array(256 * 64).fill(2)], teams: [{ strain: 'choir' }, { strain: 'rot' }, { strain: null }] };
+  kinds.forEach((kind, i) => {
+    const x = 10 + i * 20;
+    units.set(i + 1, { id: i + 1, kind, team: i % 4 === 3 ? 1 : 0, x, y: 32, px: x, py: 32, a: 0.6, hp: 100, maxHp: 100, atk: 0, cd: 0, targetId: null, moving: false });
+  });
+  const uv = createUnitsView({ scene, heightAt: () => 0, localTeam: 0 }, world);
+  ground.scale.set(10, 10, 1);
+  const out = document.createElement('canvas');
+  out.width = W * times.length; out.height = H * kinds.length;
+  const g2 = out.getContext('2d');
+  renderer.setSize(W, H);
+  const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 200);
+  let t = 0, dead = false;
+  const step = dt => {
+    t += dt;
+    for (const u of units.values()) {
+      const def = UNITS[u.kind];
+      u.px = u.x; u.py = u.y;
+      if (act === 'walk' || act === 'turn') {
+        if (act === 'turn') u.a += dt * 2.6;
+        u.moving = true;
+        u.x += Math.cos(u.a) * def.speed * dt; u.y += Math.sin(u.a) * def.speed * dt;
+        u.px = u.x; u.py = u.y;
+      } else if (act === 'attack') {
+        u.targetId = 999;
+        u.atk = Math.max(0, u.atk - dt * 4);
+        u.cd -= dt;
+        if (u.cd <= 0) { u.cd = 0.9; u.atk = 1; }
+      }
+    }
+    uv.update(world, 1, dt);
+  };
+  // settle, then line the strike up so its wind-up falls inside the captured window
+  for (const u of units.values()) u.cd = 1.5;
+  for (let i = 0; i < (act === 'attack' ? 72 : act === 'idle' ? 150 : 40); i++) step(1 / 60);
+  let now = 0;
+  if (act === 'die') for (const id of [...units.keys()]) { uv.onEvent({ type: 'death', id }); units.delete(id); }
+  times.forEach((at, col) => {
+    while (now < at - 1e-6) { const d = Math.min(1 / 60, at - now); step(d); now += d; }
+    kinds.forEach((kind, row) => {
+      const model = getUnitModel(kind);
+      const u = units.get(row + 1);
+      const x = u ? u.x : 10 + row * 20, z = u ? u.y : 32;
+      const r = Math.max(UNITS[kind].radius * 2.1, model.height * 0.9) + 0.35;
+      const d = r / Math.tan(THREE.MathUtils.degToRad(14)) * 0.95;
+      cam.position.set(x + d * 0.12, d * 0.68 + 0.3 + (model.fly ? 2 : 0), z + d * 0.72);
+      cam.lookAt(x, model.height * 0.35 + (model.fly ? (act === 'die' ? 1 : 2) : 0), z);
+      sun.target.position.set(x, 0, z); sun.position.set(x - 9, 8, z + 5); sun.target.updateMatrixWorld();
+      renderer.render(scene, cam);
+      g2.drawImage(renderer.domElement, col * W, row * H);
+      g2.strokeStyle = '#000'; g2.strokeRect(col * W, row * H, W, H);
+      if (!col) { g2.fillStyle = '#000'; g2.font = '12px sans-serif'; g2.fillText(kind, 4, row * H + 13); }
+    });
+  });
+  return out.toDataURL('image/png');
+}
+
+// working, starved and growing organs joined by busy veins
+async function buildBaseScene() {
+  const { createBuildingsView } = await import('../render/buildingsView.js');
+  const { createUnitsView } = await import('../render/unitsView.js');
+  const { BUILDINGS } = await import('../config/buildings.js');
+  const W = 40, buildings = new Map(), units = new Map(), occ = new Int32Array(W * W);
+  const world = { W, H: W, tick: 0, buildings, units, occ, vis: [new Uint8Array(W * W).fill(2)], teams: [{ strain: 'choir' }, { strain: 'rot' }, { strain: null }] };
+  let id = 1;
+  const add = (kind, x, y, extra = {}) => {
+    const size = BUILDINGS[kind].size;
+    const b = { id: id++, team: 0, kind, x, y, size, cx: x + size / 2, cy: y + size / 2, rot: 0, hp: 100, maxHp: 100, progress: 1, items: [], working: true, cd: 0, ...extra };
+    buildings.set(b.id, b);
+    for (let j = y; j < y + size; j++) for (let i = x; i < x + size; i++) occ[j * W + i] = b.id;
+    return b;
+  };
+  add('gnawer', 11, 19); add('gizzard', 19, 19); add('gizzard', 24, 19, { working: false });
+  add('cortex', 12, 13); add('bilevat', 17, 13); add('helix', 22, 13); add('proboscis', 27, 14);
+  add('broodpit', 12, 24, { progress: 0.25, working: false }); add('broodpit', 17, 24, { progress: 0.65, working: false });
+  add('warden', 22, 24, { progress: 0.86, working: false }); add('spine', 27, 24, { progress: 0.97, working: false });
+  const veins = [];
+  const vein = (x, y, rot) => veins.push(add('vein', x, y, { rot }));
+  // gnawer east into the gizzard
+  for (let x = 13; x <= 18; x++) vein(x, 20, 0);
+  // gnawer's side run: north, east, into the bile vat from below
+  vein(14, 19, 3); vein(14, 18, 3); vein(14, 17, 0); vein(15, 17, 0); vein(16, 17, 0); vein(17, 17, 3); vein(17, 16, 3);
+  vein(22, 20, 0); vein(23, 20, 0); vein(21, 17, 0); vein(22, 17, 3); vein(22, 16, 3);
+  const spawn = () => veins.forEach((v, i) => { if (i % 2 === 0) v.items.push({ r: [0, 1, 0, 5, 6][i % 5], p: (i * 0.37) % 1, from: 0 }); });
+  spawn();
+  for (const v of veins) {
+    const behind = [0, 1, 2, 3].find(side => side !== v.rot && [...buildings.values()].some(n => n !== v && n.x === v.x + [1, 0, -1, 0][side] && n.y === v.y + [0, 1, 0, -1][side] && n.kind === 'vein' && n.rot === (side + 2) % 4));
+    for (const it of v.items) it.from = behind === undefined ? v.rot : (behind + 2) % 4;
+  }
+  const ctx = { scene, heightAt: () => 0, localTeam: 0, selection: new Set() };
+  const bv = createBuildingsView(ctx, world), uv = createUnitsView(ctx, world);
+  let acc = 0, born = false, n = 0;
+  return {
+    step(dt) {
+      acc += dt;
+      while (acc > 0.05) {
+        acc -= 0.05; world.tick++;
+        for (const v of veins) for (const it of v.items) { it.p += 0.06; if (it.p > 1) it.p -= 1; }
+      }
+      if (q.get('hatch') && !born && ++n > 20) {
+        born = true;
+        for (let i = 0; i < 5; i++) {
+          const u = { id: 500 + i, team: 0, kind: i % 2 ? 'quill' : 'skitter', x: 16 + i * 1.1, y: 23.2, px: 16 + i * 1.1, py: 23.2, a: 1.5, hp: 100, maxHp: 100, atk: 0, cd: 0, moving: false };
+          units.set(u.id, u);
+          uv.onEvent({ type: 'hatch', id: u.id, from: 9 });
+        }
+      }
+      bv.update(world, 1, dt); uv.update(world, 1, dt);
     },
   };
 }

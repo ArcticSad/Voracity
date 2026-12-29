@@ -35,7 +35,7 @@ export function createBuildMenu(game) {
   const grid = el('div', 'bgrid');
   const hint = el('div', 'bhint');
   const tip = el('div', { class: 'tip panel', hidden: true, role: 'tooltip' });
-  const node = el('nav', { class: 'build panel', 'aria-label': 'Build organs' }, el('div', { class: 'tabs', role: 'tablist' }, tabs), grid, hint, tip);
+  const node = el('nav', { class: 'build panel', 'aria-label': 'Build organs' }, grid, hint, el('div', { class: 'tabs', role: 'tablist' }, tabs), tip);
   let tipKind = null;
 
   const scaledCost = (def) => {
@@ -108,8 +108,6 @@ export function createBuildMenu(game) {
       : game.placement ? `Placing ${BUILDINGS[game.placement.kind]?.name} · R rotate · Shift repeat · right-click cancel`
       : 'B then a letter · V draws veins');
     toggle(node, 'armed', armed);
-    // make room for the selection panel on small windows
-    toggle(node, 'mini', !armed && !game.placement && (innerWidth < 1450 || innerHeight < 760) && [...game.selection].some((id) => world.units.has(id)));
     if (tipKind && !kinds.includes(tipKind)) hideTip();
   }
 

@@ -5,9 +5,32 @@ import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS
 import { glyph, resIcon, sigil } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
 import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.js';
+import { runSummary } from '../meta/chronicle.js';
 import { available } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
+/** how far each locked strain is, from the meta record */
+const progressText = (id, meta) => ({
+  bloomkin: `Win 2 regions, across any runs (${Math.min(2, meta.regions)}/2)`,
+  silence: `Reach the fourth front in one run (best: front ${Math.min(6, meta.bestLayer + 1)}), or win a run`,
+})[id];
+const clock = (s) => fmtTime(s);
+/** army sizes over the battle, drawn like a pen chart in the atlas */
+export function chart(samples, mine, theirs) {
+  const W = 540, H = 130, L = 30, B = 18, T = 8;
+  const end = Math.max(1, samples[samples.length - 1]?.t || 1);
+  const top = Math.max(10, ...samples.flatMap((p) => p.army));
+  const x = (t) => L + (t / end) * (W - L - 6), y = (n) => H - B - (n / top) * (H - B - T);
+  const line = (team) => samples.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.army[team]).toFixed(1)}`).join('');
+  const lost = (team) => samples.filter((p, i) => i && p.organs[team] < samples[i - 1].organs[team])
+    .map((p) => `<path d="M${x(p.t) - 3} ${H - B - 3 - team * 8}l6 -6m-6 0l6 6" stroke="${team ? theirs : mine}" stroke-width="1.8"/>`).join('');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<path d="M${x(end * f)} ${H - B}v3" stroke="#2c1a10"/><text x="${x(end * f)}" y="${H - 4}" text-anchor="middle">${clock(end * f)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Army sizes over the battle" style="width:100%;font:10px Georgia,serif;fill:#5a3a24">
+    <path d="M${L} ${T}V${H - B}H${W - 4}" fill="none" stroke="#2c1a10" stroke-width="1.2"/>${ticks}
+    <text x="${L - 4}" y="${y(top) + 8}" text-anchor="end">${top}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">0</text>
+    <path d="${line(1)}" fill="none" stroke="${theirs}" stroke-width="1.8" stroke-dasharray="5 3" stroke-linejoin="round"/>
+    <path d="${line(0)}" fill="none" stroke="${mine}" stroke-width="2.4" stroke-linejoin="round"/>${lost(0)}${lost(1)}</svg>`;
+}
 const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation' };
 const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event' };
 
@@ -37,7 +60,16 @@ export function createScreens(game, ui) {
           cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${saved.layer + 1}`)) : '',
           btn('big', () => ui.show('codex', { back: 'title' }), 'Codex'),
           btn('big', () => ui.show('settings', { back: 'title' }), 'Settings')),
-        meta.runs ? el('p', 'record num', `Runs ${meta.runs}  ·  Planets devoured ${meta.wins}  ·  Regions taken ${meta.regions}`) : ''));
+        record(meta)));
+  }
+
+  function record(meta) {
+    const open = new Set(unlockedStrains(meta));
+    return el('div', 'record num',
+      el('p', null, el('b', null, `Essence ${meta.essence}`), '  ·  ', `Runs ${meta.runs}  ·  Planets devoured ${meta.wins}  ·  Regions taken ${meta.regions}`),
+      el('p', 'dim', 'Essence is what finished runs leave in you: 2 a region, 4 entrenched, 10 the First Hunger.'),
+      el('ul', 'unlocks', PLAYER_STRAINS.map((id) => el('li', open.has(id) ? 'open' : null,
+        el('b', null, STRAINS[id].name), el('span', null, open.has(id) ? 'awake' : progressText(id, meta))))));
   }
 
   function strains() {
@@ -52,7 +84,7 @@ export function createScreens(game, ui) {
           el('span', 'bname', s.name),
           el('span', 'family', s.title),
           el('span', 'bdesc', s.desc),
-          el('span', 'go', locked ? UNLOCK[id] || 'Dormant' : 'Awaken'));
+          el('span', 'go', locked ? progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant' : 'Awaken'));
         c.style.setProperty('--strain', s.color);
         if (locked) c.setAttribute('aria-disabled', 'true');
         return c;
@@ -166,15 +198,30 @@ export function createScreens(game, ui) {
     const sum = (x) => (x ? Array.from(x).reduce((s, v) => s + v, 0) : 0);
     const rows = [['Matter delivered', sum(a.delivered), sum(b.delivered)], ['Matter refined', sum(a.produced), sum(b.produced)],
       ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.unitsLost, b.unitsLost], ['Organs lost', a.organsLost, b.organsLost], ['Organs destroyed', a.organsKilled, b.organsKilled]];
+    const mine = STRAINS[data.strain || game.run?.strain]?.color || '#a02a20';
+    const rival = STRAINS[data.rival];
+    const samples = data.samples || [];
+    const peak = samples.reduce((m, p) => (p.army[0] > m.n ? { n: p.army[0], t: p.t } : m), { n: 0, t: 0 });
     return page('result ' + (won ? 'won' : 'lost'),
-      el('article', 'plate',
+      el('article', 'plate wide',
         el('h1', null, won ? 'Their Heart is yours' : 'Your Heart is still'),
-        el('p', 'story', won ? 'The rival mind goes quiet, and its flesh becomes yours.' : 'The chorus breaks. Voracity feeds on what you were.'),
-        el('p', 'num', `Battle length ${fmtTime(data.time ?? world?.time)}`),
+        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.` : `The chorus breaks after ${clock(data.time ?? world?.time)}. Voracity feeds on what you were.`),
+        samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
+          el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), el('span', null, `peak ${peak.n} at ${clock(peak.t)}`))) : '',
         el('table', 'num',
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),
+        el('div', null, el('div', 'lbl', 'Evolved in this battle'), data.gained?.length ? chips(data.gained) : el('span', 'dim', 'Nothing')),
         btn('big primary', () => game.leaveResult(), 'Continue')));
+  }
+
+  function summaryTable(run) {
+    const { rows, total } = runSummary(run);
+    if (!rows.length) return '';
+    const line = (name, r, cls) => el('tr', cls, el('th', { scope: 'row' }, name), [clock(r.time), r.hatched, r.kills, r.losses, r.organs].map((v) => el('td', null, v)));
+    return el('table', 'num',
+      el('thead', null, el('tr', null, ['Battle', 'Time', 'Hatched', 'Kills', 'Lost', 'Organs taken'].map((h) => el('th', null, h)))),
+      el('tbody', null, rows.map((r) => line(r.name + (r.lost ? ' (fell)' : ''), r)), rows.length > 1 ? line('In all', total, 'total') : ''));
   }
 
   function runEnd(data = {}) {
@@ -184,8 +231,9 @@ export function createScreens(game, ui) {
       el('article', 'plate',
         el('h1', null, won ? 'Voracity is one mind' : 'The hunt goes on without you'),
         el('p', 'story', won ? 'The First Hunger is digested. Every root, rib and predator on the planet now breathes when you do.' : 'Another mind will climb over your bones. Grow again, differently.'),
-        el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0}`),
-        run?.boons.length ? chips(run.boons) : '',
+        el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
+        summaryTable(run),
+        run?.boons.length ? el('div', null, el('div', 'lbl', 'Evolutions at the end'), chips(run.boons)) : '',
         btn('big primary', () => ui.show('title'), 'Return to the surface')));
   }
 

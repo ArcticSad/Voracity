@@ -319,7 +319,9 @@ export function createAI(world, teamId, opts = {}) {
     glut = plate > 140 || (glut && plate > 60);
     // the apex organs: whatever would drink their price waits for them, however long it takes
     const owed = !army.threat && done('cortex') && done('bilevat') && t > 420
-      ? (!count('crucible') ? BUILDINGS.crucible.cost : !count('helix') ? BUILDINGS.helix.cost : null) : null;
+      ? (!count('crucible') ? BUILDINGS.crucible.cost : !count('helix') ? BUILDINGS.helix.cost
+        // then the first apex body gets first call on the plate and the helix its feed
+        : team.stats.hatchedT3 ? null : { chitin: 30, neurogel: 10, acid: 10 }) : null;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
@@ -328,6 +330,8 @@ export function createAI(world, teamId, opts = {}) {
       // a quill pit has a biomass line too: fall back to skitters while calcite is dry
       if (want === 'quill' && (pool('calcite') < 90 || glut)) want = 'skitter';
       if (lacking.some((r) => r in UNITS[want].cost)) want = want === 'quill' && !lacking.includes('biomass') ? 'skitter' : null;
+      // a calcite mountain is better thrown as barbs
+      if (want === 'skitter' && pool('calcite') > 500 && pool('biomass') < 250) want = 'quill';
       if (brutes && p.kind === 'broodpit') want = null;
       if (want && owed && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
@@ -357,6 +361,11 @@ export function createAI(world, teamId, opts = {}) {
     yield 1.2;
     const reserved = {};
     maintain(reserved);
+    // surplus taps only clog the veins and take ground that meat could use
+    if (pool('calcite') > 700 && extractors('calcite') > 3 && world.time > (cooldown.get('trim') ?? 0)) {
+      cooldown.set('trim', world.time + 20);
+      drop(projects.findLast((p) => p.res === 'calcite'));
+    }
     let saving = null, tried = 0;
     const trace = [];
     for (const goal of goals()) {

@@ -16,27 +16,46 @@ export function teamColors(world) {
 export class Pool {
   constructor(scene, geometry, material, depth, capacity = 16) {
     Object.assign(this, { scene, geometry, material, depth, n: 0 });
-    this.mesh = instanced(geometry, material, depth, capacity);
-    scene.add(this.mesh);
+    this.lod = 0;
+    this.ranges = geometry.userData.ranges || null; // [[start, count] hi, [start, count] lo]
+    scene.add(this.mesh = this.make(capacity));
+  }
+  make(capacity) {
+    const mesh = instanced(this.geometry, this.material, this.depth, capacity);
+    const ranges = this.ranges;
+    if (ranges) {
+      // shadows always use the light mesh; the colour pass follows the zoom level
+      mesh.geometry.setDrawRange(...ranges[this.lod]);
+      mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(...ranges[1]);
+      mesh.onAfterShadow = () => mesh.geometry.setDrawRange(...ranges[this.lod]);
+    }
+    return mesh;
+  }
+  setLod(level) {
+    if (!this.ranges || level === this.lod) return;
+    this.lod = level;
+    this.mesh.geometry.setDrawRange(...this.ranges[level]);
   }
   get capacity() { return this.mesh.instanceMatrix.count; }
   grow() {
     const old = this.mesh;
-    const mesh = instanced(this.geometry, this.material, this.depth, this.capacity * 2);
+    const mesh = this.make(this.capacity * 2);
     mesh.instanceMatrix.array.set(old.instanceMatrix.array);
-    for (const k of ['iState', 'iTeam', 'iFx']) mesh.geometry.attributes[k].array.set(old.geometry.attributes[k].array);
+    for (const k of ['iState', 'iTeam', 'iFx', 'iPose']) mesh.geometry.attributes[k].array.set(old.geometry.attributes[k].array);
     this.scene.remove(old);
     old.geometry.dispose(); old.dispose();
     this.scene.add(this.mesh = mesh);
   }
   begin() { this.n = 0; }
-  push(matrix, color, a, b, c, d, fx) {
+  push(matrix, color, a, b, c, d, fx, p = 0, q = 0, r = 0, t = 0) {
     if (this.n >= this.capacity) this.grow();
     const i = this.n++, at = this.mesh.geometry.attributes;
     this.mesh.setMatrixAt(i, matrix);
     at.iState.setXYZW(i, a, b, c, d);
     at.iTeam.setXYZ(i, color.r, color.g, color.b);
     at.iFx.array[i] = fx;
+    at.iPose.setXYZW(i, p, q, r, t);
+    return i;
   }
   end() { flush(this.mesh, this.n); }
   dispose() {
@@ -44,6 +63,26 @@ export class Pool {
     this.mesh.geometry.dispose(); this.mesh.dispose();
   }
 }
+
+const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), ball = new THREE.Sphere();
+/** per-instance culling and zoom level for the views; with no camera (dev pages) everything is visible and near */
+export const cull = {
+  camera: null,
+  dist: 30,
+  begin(camera, groundY = 0) {
+    this.camera = camera || null;
+    if (!camera) { this.dist = 30; return; }
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // distance along the view ray to the ground
+    this.dist = (camera.position.y - groundY) / Math.max(0.2, camera.matrixWorld.elements[9]);
+  },
+  sees(x, y, z, r) {
+    if (!this.camera) return true;
+    ball.center.set(x, y, z); ball.radius = r;
+    return frustum.intersectsSphere(ball);
+  },
+};
 
 /** flat selection rings and camera-facing health bars */
 export function createOverlay(scene, capacity = 1200) {
@@ -53,13 +92,22 @@ export function createOverlay(scene, capacity = 1200) {
   rings.frustumCulled = false; rings.renderOrder = 4; rings.count = 0;
   rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
 
+  // a soft dark stain tinted with the team colour; own rim is whole, rival rim is broken into claws
   const discMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    vertexShader: `varying vec2 vUv; varying vec3 vC; void main(){ vUv = uv * 2.0 - 1.0; vC = instanceColor;
+    vertexShader: `attribute float iFlag; varying vec2 vUv; varying vec3 vC; varying float vFlag; void main(){ vUv = uv * 2.0 - 1.0; vC = instanceColor; vFlag = iFlag;
       gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec2 vUv; varying vec3 vC; void main(){ float r = length(vUv);
-      float a = (1.0 - smoothstep(0.86, 1.0, r)) * (0.12 + 0.46 * smoothstep(0.6, 0.85, r));
-      if (a < 0.01) discard; gl_FragColor = vec4(vC, a);
+    fragmentShader: `varying vec2 vUv; varying vec3 vC; varying float vFlag;
+    void main(){ float r = length(vUv);
+      float hostile = mod(vFlag, 2.0), sel = step(1.5, vFlag);
+      float stain = (1.0 - smoothstep(0.35, 1.0, r)) * (0.5 + 0.1 * sel);
+      float rim = smoothstep(0.76, 0.82, r) * (1.0 - smoothstep(0.88, 0.95, r));
+      rim *= mix(1.0, smoothstep(-0.25, 0.1, cos(atan(vUv.y, vUv.x) * 4.0)), step(0.5, hostile));
+      float ra = rim * mix(0.5, 0.75, sel);
+      float a = stain + ra * (1.0 - stain);
+      if (a < 0.015) discard;
+      vec3 c = mix(vC * 0.11, vC * mix(0.55, 1.1, sel), ra / max(a, 0.001));
+      gl_FragColor = vec4(c, a);
       #include <colorspace_fragment>
     }`,
   });
@@ -67,6 +115,8 @@ export function createOverlay(scene, capacity = 1200) {
   const discs = new THREE.InstancedMesh(discGeo, discMat, capacity);
   discs.frustumCulled = false; discs.renderOrder = 2; discs.count = 0;
   discs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  const flags = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+  discGeo.setAttribute('iFlag', flags);
   scene.add(discs);
   let nd = 0;
 
@@ -93,10 +143,11 @@ export function createOverlay(scene, capacity = 1200) {
   let nr = 0, nb = 0;
   return {
     begin() { nr = nb = nd = 0; },
-    disc(x, y, z, r, color, tilt) {
+    disc(x, y, z, r, color, tilt, flag = 0) {
       if (nd >= capacity) return;
       m.makeRotationFromQuaternion(tilt).scale(dv.set(r, 1, r)).setPosition(x, y + 0.04, z);
       discs.setMatrixAt(nd, m);
+      flags.array[nd] = flag;
       discs.setColorAt(nd++, color);
     },
     ring(x, y, z, r, hostile) {
@@ -112,7 +163,7 @@ export function createOverlay(scene, capacity = 1200) {
     },
     end() {
       discs.count = nd; discs.visible = nd > 0;
-      discs.instanceMatrix.needsUpdate = discs.instanceColor.needsUpdate = true;
+      discs.instanceMatrix.needsUpdate = discs.instanceColor.needsUpdate = flags.needsUpdate = true;
       rings.count = nr; rings.visible = nr > 0;
       rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true;
       barGeo.instanceCount = nb; bars.visible = nb > 0;

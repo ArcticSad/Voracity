@@ -1,6 +1,7 @@
 import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
 import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
 import { resIcon, glyph } from './icons.js';
+import { readPref, writePref } from './prefs.js';
 
 export function createHud(game, api) {
   const res = RES.map((id) => {
@@ -25,13 +26,17 @@ export function createHud(game, api) {
       clock, el('div', 'speed', speedBtns), menuBtn));
 
   const msList = el('ol', 'ms-list');
-  const msCount = el('span', 'num dim');
+  const msCount = el('span', 'num dim'), msFold = el('span', 'fold');
+  const fold = (on) => { msList.hidden = on; msFold.textContent = on ? '▸' : '▾'; };
+  const msHead = btn('ms-head', () => { const on = !msList.hidden; fold(on); writePref('hud', { ...readPref('hud'), ms: on }); msHead.setAttribute('aria-expanded', !on); },
+    el('h3', null, 'Hungers ', msCount, msFold));
+  fold(!!readPref('hud').ms);
   const evoList = el('div', { class: 'evo-list', hidden: true });
   const evoBtn = btn('evo-btn', () => api.toggleEvo());
   const evo = el('div', 'evo', evoBtn, evoList);
   const powers = el('div', { class: 'powers', hidden: true });
   const left = el('aside', 'leftcol',
-    el('section', 'panel ms', el('h3', null, 'Hungers ', msCount), msList), powers, evo);
+    el('section', 'panel ms', msHead, msList), powers, evo);
 
   // ---- net rate: pool delta over a 5 s window of sim time ----
   let hist = [], histWorld = null;
@@ -111,7 +116,7 @@ export function createHud(game, api) {
     });
   }
   const toggleEvo = () => { evoList.hidden = !evoList.hidden; };
-  return { nodes: [topbar, left], update, toggleEvo };
+  return { nodes: [topbar, left], left, update, toggleEvo };
 }
 
 export const powerName = (id) => POWERS[id]?.name || id;

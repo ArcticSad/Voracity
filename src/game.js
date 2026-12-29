@@ -20,6 +20,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun } from './meta/save.js';
+import { sample, gained } from './meta/chronicle.js';
 
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -172,6 +173,9 @@ export class Game {
     const world = this.session.world;
     this.session.kind = 'battle';
     this.session.node = node;
+    this.session.log = { samples: [] };
+    this.session.startBoons = [...world.teams[this.local].boons];
+    sample(this.session.log, world, true);
     this.world = world;
     this.paused = false;
     this.speed = 1;
@@ -255,14 +259,20 @@ export class Game {
     const won = world.winner === this.local;
     const team = world.teams[this.local];
     const plain = (stats) => JSON.parse(JSON.stringify(stats));
-    s.result = { won, stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time };
+    sample(s.log, world, true);
+    s.result = {
+      won, stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
+      samples: s.log.samples, gained: gained(s.startBoons, team.boons), strain: this.run.strain, rival: s.node.rival,
+    };
     const run = this.run;
+    const record = { ...s.result.stats, time: world.time };
     if (won) {
-      completeRegion(run, { boons: team.boons, stats: s.result.stats });
+      completeRegion(run, { boons: team.boons, stats: record });
       if (!run.quick) { recordRegion(run); if (run.won) { recordRun(run, true); clearRun(); } else saveRun(run); }
-    } else if (!run.quick) {
-      recordRun(run, false);
-      clearRun();
+    } else {
+      run.fallen = { name: s.node.name, type: s.node.type, stats: record };
+      run.boons = [...team.boons];
+      if (!run.quick) { recordRun(run, false); clearRun(); }
     }
     this.controls.cancel();
     this.selection.clear();
@@ -402,6 +412,7 @@ export class Game {
     while (s.acc >= DT && n < max) {
       const t = performance.now();
       guard('world.step', () => world.step());
+      if (s.log) sample(s.log, world);
       this.meter.sim += (performance.now() - t - this.meter.sim) * 0.05;
       s.acc -= DT;
       n++;
@@ -526,7 +537,7 @@ export class Game {
     this.skipping = true;
     s.glide = null;
     while (this.session === s && !world.over && world.time < minutes * 60) {
-      for (let i = 0; i < 200 && !world.over && world.time < minutes * 60; i++) world.step();
+      for (let i = 0; i < 200 && !world.over && world.time < minutes * 60; i++) { world.step(); if (s.log) sample(s.log, world); }
       world.events.length = 0;
       await tick();
     }

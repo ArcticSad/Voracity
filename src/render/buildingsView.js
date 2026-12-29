@@ -2,15 +2,18 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../config/buildings.js';
 import { RES, RES_INFO } from '../config/resources.js';
-import { getBuildingModel, getVeinGeometries } from './models.js';
+import { getBuildingModel, getVeinGeometries, getSacGeometry, getLumpGeometry } from './models.js';
 import { createCreatureMaterial } from './models/material.js';
-import { Pool, createOverlay, teamColors, selectionOf } from './models/pool.js';
+import { Pool, createOverlay, teamColors, selectionOf, cull } from './models/pool.js';
 import { applyFogOfWar } from './terrain.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const COLLAPSE = 0.9, GLOBS = 4000;
-const VEIN_SCALE = 1.0;
+// shader motion per kind: how a working organ visibly works
+const MODE = { gizzard: 1, cortex: 2, bilevat: 3, helix: 4, gnawer: 5, proboscis: 6, broodpit: 7, warden: 7, crucible: 7 };
+const STARVES = new Set(['extract', 'refine', 'hatch']);
+const SHED = 1.4;
 
 export function createBuildingsView(ctx, world) {
   const scene = ctx.scene, local = ctx.localTeam ?? 0;
@@ -18,20 +21,30 @@ export function createBuildingsView(ctx, world) {
   const colors = teamColors(world);
   const { material, depth } = createCreatureMaterial({ organ: true, time });
   applyFogOfWar(material, ctx.fogUniforms || ctx.terrain?.fogUniforms);
-  const pools = new Map(), state = new Map(), collapsing = [];
+  const veinMat = createCreatureMaterial({ organ: true, vein: true, time });
+  applyFogOfWar(veinMat.material, ctx.fogUniforms || ctx.terrain?.fogUniforms);
+  const pools = new Map(), state = new Map(), collapsing = [], shedding = [];
   const overlay = createOverlay(scene);
   const heightAt = (x, y) => ctx.heightAt ? ctx.heightAt(x, y) : 0;
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
   let frame = 0;
 
-  const pool = (key, geometry, cap) => {
+  let level = 0;
+  const pool = (key, geometry, cap, mat = material, dep = depth) => {
     let e = pools.get(key);
-    if (!e) pools.set(key, e = new Pool(scene, geometry(), material, depth, cap));
+    if (!e) {
+      pools.set(key, e = new Pool(scene, geometry(), mat, dep, cap));
+      e.setLod(level);
+      e.begin();
+    }
     return e;
   };
   const organPool = kind => pool(kind, () => getBuildingModel(kind).geometry, 8);
-  const headPool = kind => pool(kind + ':head', () => getBuildingModel(kind).head, 8);
-  const veinPool = shape => pool('vein:' + shape, () => getVeinGeometries()[shape], 256);
+  const headNames = {};
+  const headPool = kind => pool(headNames[kind] ||= kind + ':head', () => getBuildingModel(kind).head, 8);
+  const veinShapes = ['straight', 'corner', 'stub', 'plug'];
+  const veinPools = () => veinShapes.map(shape => pool('vein:' + shape, () => getVeinGeometries()[shape], 256, veinMat.material, veinMat.depth));
+  const sacPool = () => pool('sac', getSacGeometry, 8);
   const linkPool = () => pool('link', () => {
     // arched sinew between a tendon and its partner, unit length along +X
     const curve = new THREE.CatmullRomCurve3([0, 0.2, 0.5, 0.8, 1].map(t => new THREE.Vector3(t, 0.3 + Math.sin(t * Math.PI) * 0.55, 0)));
@@ -51,11 +64,17 @@ export function createBuildingsView(ctx, world) {
     return g;
   }, 16);
 
-  // ---------- matter globs ----------
-  const globGeo = new THREE.IcosahedronGeometry(1, 1);
-  const globMat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.05 });
+  // ---------- matter globs: soft fleshy gobbets, darker at the heart, light bleeding round the edge ----------
+  const globGeo = getLumpGeometry();
+  const globMat = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0 });
   globMat.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;');
+    sh.vertexShader = 'varying vec3 vLump;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLump = position;');
+    sh.fragmentShader = 'varying vec3 vLump;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float edge = 1.0 - saturate(dot(normalize(vViewPosition), normal));
+      float blot = sin(vLump.x * 7.0 + vLump.z * 3.0) * sin(vLump.y * 8.0 - vLump.x * 4.0) * sin(vLump.z * 7.0 + 1.0);
+      vec3 base = diffuseColor.rgb;
+      diffuseColor.rgb = base * mix(0.55 + 0.45 * edge, 0.25, smoothstep(0.1, 0.45, blot));
+      totalEmissiveRadiance += base * (0.07 + edge * edge * 0.65);`);
   };
   const globs = new THREE.InstancedMesh(globGeo, globMat, GLOBS);
   globs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GLOBS * 3), 3);
@@ -90,18 +109,23 @@ export function createBuildingsView(ctx, world) {
     }
   }
 
-  const gp = new THREE.Vector3(), gs = new THREE.Vector3(), gq = new THREE.Quaternion();
+  const gp = new THREE.Vector3(), gs = new THREE.Vector3(), gq = new THREE.Quaternion(), ge = new THREE.Euler();
+  // position of an item along its tile, smoothed between sim ticks
+  function itemT(item, alpha) {
+    let rec = itemMemo.get(item);
+    if (!rec) itemMemo.set(item, rec = { tick: world.tick, prev: Math.max(0, item.p - 0.35), cur: item.p, spin: Math.random() * 6.28 });
+    else if (rec.tick !== world.tick) { rec.prev = rec.cur; rec.cur = item.p; rec.tick = world.tick; }
+    return Math.max(0, Math.min(1, rec.prev + (rec.cur - rec.prev) * alpha));
+  }
   function drawItems(b, alpha) {
     if (b.team !== local && !seen(b, 2)) return;
     let link = null;
     if (b.kind === 'tendon' && b.link) link = world.buildings.get(b.link);
+    if (!link && !cull.sees(b.cx, heightAt(b.cx, b.cy), b.cy, 1.2)) return;
     for (const item of b.items) {
       if (nGlob >= GLOBS) return;
-      let rec = itemMemo.get(item);
-      if (!rec) itemMemo.set(item, rec = { tick: world.tick, prev: Math.max(0, item.p - 0.35), cur: item.p });
-      else if (rec.tick !== world.tick) { rec.prev = rec.cur; rec.cur = item.p; rec.tick = world.tick; }
-      const t = Math.max(0, Math.min(1, rec.prev + (rec.cur - rec.prev) * alpha));
-      let h = 0.1;
+      const t = itemT(item, alpha), rec = itemMemo.get(item);
+      let h = 0.15;
       if (link) {
         gp.x = b.cx + (link.cx - b.cx) * t; gp.z = b.cy + (link.cy - b.cy) * t;
         h = 0.3 + Math.sin(t * Math.PI) * 0.55;
@@ -109,12 +133,13 @@ export function createBuildingsView(ctx, world) {
       } else {
         itemPoint(b, item, t, gp);
         const dir = t < 0.5 || b.kind === 'crossvein' ? item.from : b.rot;
-        gq.setFromAxisAngle(UP, -dir * Math.PI / 2);
-        if (b.kind === 'crossvein' && item.from % 2) h = 0.1 + Math.sin(t * Math.PI) * 0.26;
+        gq.setFromEuler(ge.set(rec.spin, -dir * Math.PI / 2, rec.spin * 0.3 + t * 2, 'YXZ'));
+        if (b.kind === 'crossvein' && item.from % 2) h = 0.14 + Math.sin(t * Math.PI) * 0.26;
         else if (b.kind !== 'vein' && b.kind !== 'crossvein') h = 0.2 + Math.sin(t * Math.PI) * 0.16;
       }
       gp.y = heightAt(gp.x, gp.z) + h;
-      gs.set(0.23, 0.17, 0.19);
+      const wob = Math.sin(time.value * 9 + rec.spin) * 0.12;
+      gs.set(0.2 * (1 + wob), 0.155 * (1 - wob), 0.165);
       m.compose(gp, gq, gs);
       globs.setMatrixAt(nGlob, m);
       globs.setColorAt(nGlob++, resColors[item.r] || resColors[0]);
@@ -139,9 +164,11 @@ export function createBuildingsView(ctx, world) {
     return id ? world.buildings.get(id) : null;
   };
 
+  const veinRecs = [];
+  const organAt = n => n && !n.dead && n.kind !== 'vein' && (BUILDINGS[n.kind]?.cat !== 'logistics' || n.kind === 'ventricle');
+
   function rebuildVeins() {
-    const shapes = ['straight', 'corner', 'stub'].map(veinPool);
-    shapes.forEach(sh => sh.begin());
+    veinRecs.length = 0;
     for (const b of veinList) {
       const rot = b.rot ?? 0, back = (rot + 2) % 4;
       const sides = [];
@@ -152,22 +179,56 @@ export function createBuildingsView(ctx, world) {
       }
       const grow = 0.3 + 0.7 * Math.min(1, b.progress);
       p.set(b.cx, heightAt(b.cx, b.cy), b.cy);
-      const put = (shape, k, lift = 0) => {
+      const up = sides.length === 1 ? neighbour(b, sides[0]) : neighbour(b, back);
+      const down = neighbour(b, rot);
+      const put = (shape, k, flip = false, lift = 0) => {
         q.setFromAxisAngle(UP, -k * Math.PI / 2);
         p.y += lift;
-        m.compose(p, q, s.set(1, grow * VEIN_SCALE, grow));
+        m.compose(p, q, s.set(1, grow, grow));
         p.y -= lift;
-        shapes[shape].push(m, colors[b.team], (b.x + b.y) * 0.9, 0.35, 0, 0, Math.max(0, 1 - b.hp / b.maxHp) * (b.progress >= 1 ? 1 : 0));
+        veinRecs.push({
+          b, shape, flip, matrix: m.clone(), color: colors[b.team], y: p.y,
+          up: up?.kind === 'vein' ? up : null, down: down?.kind === 'vein' ? down : null,
+        });
       };
       if (sides.length === 1 && sides[0] !== back) {
-        put(1, sides[0] === (rot + 1) % 4 ? (rot + 3) % 4 : (rot + 2) % 4);
+        const k = sides[0] === (rot + 1) % 4 ? (rot + 3) % 4 : (rot + 2) % 4;
+        // the corner model runs from its west edge (entry) to its south edge (exit)
+        put(1, k, (1 + k) % 4 !== rot);
       } else {
         put(0, rot);
         // stub model runs from its west edge to the centre
-        for (const side of sides) if (side !== back) put(2, (side + 2) % 4, 0.004);
+        for (const side of sides) if (side !== back) put(2, (side + 2) % 4, false, 0.004);
+      }
+      // sucker joints wherever the hose meets an organ, so it never stops short
+      if (b.progress >= 1) {
+        if (organAt(down)) put(3, rot, false, 0.006);
+        for (const side of sides) if (organAt(neighbour(b, side))) put(3, side, true, 0.008);
       }
     }
-    shapes.forEach(sh => sh.end());
+  }
+
+  const bulge = [-9, -9, -9, -9];
+  let nb4 = 0;
+  const addBulge = t => { if (nb4 < 4) bulge[nb4++] = t; };
+  function drawVeins(alpha) {
+    const shapes = veinPools();
+    let last = null;
+    for (const r of veinRecs) {
+      const b = r.b;
+      if (!cull.sees(b.cx, r.y, b.cy, 1.3)) continue;
+      if (b !== last) {
+        last = b;
+        nb4 = 0; bulge[0] = bulge[1] = bulge[2] = bulge[3] = -9;
+        for (let i = 0; i < b.items.length && i < 3; i++) addBulge(itemT(b.items[i], alpha));
+        if (r.up) for (const it of r.up.items) { const t = itemT(it, alpha); if (t > 0.7) addBulge(t - 1); }
+        if (r.down) for (const it of r.down.items) { const t = itemT(it, alpha); if (t < 0.3) addBulge(t + 1); }
+      }
+      const damage = b.progress >= 1 ? Math.max(0, 1 - b.hp / b.maxHp) : 0;
+      const at = k => bulge[k] < -5 ? -9 : r.flip ? 1 - bulge[k] : bulge[k];
+      shapes[r.shape].push(r.matrix, r.color, (b.x + b.y) * 0.9, 0.35, 0, 0, damage,
+        r.shape === 3 ? -9 : at(0), r.shape === 3 ? -9 : at(1), r.shape === 3 ? -9 : at(2), r.shape === 3 ? -9 : at(3));
+    }
   }
 
   // ---------- frame ----------
@@ -176,7 +237,9 @@ export function createBuildingsView(ctx, world) {
     frame++;
     time.value += dt;
     const selection = selectionOf(ctx);
-    for (const [key, e] of pools) if (!key.startsWith('vein:')) e.begin();
+    cull.begin(ctx.camera);
+    level = cull.dist > 38 || (cull.dist > 30 && world.buildings.size > 220) ? 1 : 0;
+    for (const e of pools.values()) { e.setLod(level); e.begin(); }
     overlay.begin();
     nGlob = 0;
     const newTick = world.tick !== sigTick;
@@ -199,7 +262,7 @@ export function createBuildingsView(ctx, world) {
       }
       if (!visible) continue;
       let st = state.get(b.id);
-      if (!st) state.set(b.id, st = { hp: b.hp, flash: 0, work: 0, yaw: (b.rot || 0) * Math.PI / 2, cd: 0, recoil: 0, matrix: new THREE.Matrix4() });
+      if (!st) state.set(b.id, st = { hp: b.hp, flash: 0, work: 0, slack: 0, grew: b.progress < 1, yaw: (b.rot || 0) * Math.PI / 2, cd: 0, recoil: 0, matrix: new THREE.Matrix4() });
       st.seen = frame;
       const model = getBuildingModel(b.kind);
       if (b.progress >= 1 && b.hp < st.hp - 0.5) st.flash = 1;
@@ -207,15 +270,40 @@ export function createBuildingsView(ctx, world) {
       st.flash = Math.max(0, st.flash - dt * 5);
       st.work += ((b.working ? 1 : 0) - st.work) * Math.min(1, dt * 3);
       const g = Math.min(1, b.progress);
+      const starved = g >= 1 && !b.working && STARVES.has(cat);
+      st.slack += ((starved ? 1 : 0) - st.slack) * Math.min(1, dt * 1.5);
       const ground = heightAt(b.cx, b.cy);
-      const swell = g < 1 ? Math.sin(time.value * 9 + b.id) * 0.03 * (1 - g) : 0;
-      p.set(b.cx, ground - (1 - g) * 0.05, b.cy);
+      // large organs gestate inside a sac; small logistics pieces just swell
+      const sacked = cat !== 'logistics' && b.kind !== 'carapace';
+      const open = THREE.MathUtils.smoothstep(g, 0.74, 1);
+      const inner = g >= 1 ? 1 : sacked ? THREE.MathUtils.smoothstep(g, 0.6, 1) : g;
+      p.set(b.cx, ground - (1 - inner) * 0.05, b.cy);
       q.setFromAxisAngle(UP, -(b.rot || 0) * Math.PI / 2);
-      s.set(0.4 + 0.6 * g + swell, 0.12 + 0.88 * g - swell, 0.4 + 0.6 * g + swell);
+      s.set(0.4 + 0.6 * inner, 0.12 + 0.88 * inner, 0.4 + 0.6 * inner);
       st.matrix.compose(p, q, s);
       st.kind = b.kind; st.color = colors[b.team];
       const damage = g >= 1 ? Math.max(0, 1 - b.hp / b.maxHp) : 0;
-      organPool(b.kind).push(st.matrix, st.color, b.id * 1.7, st.work, 0, st.flash, damage);
+      if (st.grew && g >= 1) {
+        st.grew = false;
+        if (sacked && shedding.length < 40) shedding.push({ x: b.cx, y: ground, z: b.cy, size: b.size, id: b.id, color: st.color, t: 0 });
+      }
+      const inView = cull.sees(b.cx, ground + 1, b.cy, b.size * 0.75 + 1.8) || (b.kind === 'tendon' && !!b.link);
+      if (!inView) continue;
+      if (sacked && g < 1) {
+        const pulse = Math.pow(Math.max(0, Math.sin(time.value * (3 + g * 6) + b.id)), 3) * 0.05 * (1 - open);
+        const r = b.size * 0.46 * (0.5 + 0.5 * THREE.MathUtils.smoothstep(g, 0, 0.72));
+        m.compose(p.set(b.cx, ground, b.cy), q, gs.set(r * (1 + pulse), r * (0.85 - pulse), r * (1 + pulse)));
+        sacPool().push(m, st.color, b.id, 0, 0, st.flash, 0, 0, 0, open);
+      }
+      if (!sacked || g > 0.55) organPool(b.kind).push(st.matrix, st.color, b.id * 1.7, st.work, 0, st.flash, damage, g >= 1 ? MODE[b.kind] || 0 : 0, st.slack);
+      // gas breaking on the surface of a working vat
+      if (b.kind === 'bilevat' && st.work > 0.4) for (let i = 0; i < 4 && nGlob < GLOBS; i++) {
+        const c = (time.value * (0.55 + i * 0.09) + i * 0.27 + b.id * 0.13) % 1, a = i * 2.4 + Math.floor(time.value * (0.55 + i * 0.09) + i * 0.27) * 1.9;
+        const r = 0.05 + 0.07 * Math.sin(c * Math.PI);
+        m.compose(gp.set(b.cx + Math.cos(a) * 0.14 * c, ground + 1.6 + c * 0.75, b.cy + Math.sin(a) * 0.14 * c), gq.identity(), gs.setScalar(r * st.work));
+        globs.setMatrixAt(nGlob, m);
+        globs.setColorAt(nGlob++, resColors[5]);
+      }
 
       if (model.head) {
         const target = b.targetId ? (world.units.get(b.targetId) || world.buildings.get(b.targetId)) : null;
@@ -252,6 +340,16 @@ export function createBuildingsView(ctx, world) {
       sig = (Math.imul(sig, 31) + world.buildings.size) | 0;
       if (sig !== veinSig) { veinSig = sig; rebuildVeins(); }
     }
+    drawVeins(alpha);
+    // split sac skins wither away around the newborn organ
+    for (let i = shedding.length - 1; i >= 0; i--) {
+      const c = shedding[i];
+      c.t += dt / SHED;
+      if (c.t >= 1) { shedding.splice(i, 1); continue; }
+      const r = c.size * 0.46;
+      m.compose(p.set(c.x, c.y - c.t * c.t * 0.25, c.z), q.identity(), s.set(r * (1 - c.t * 0.15), r * 0.85 * (1 - c.t * 0.7), r * (1 - c.t * 0.15)));
+      sacPool().push(m, c.color, c.id, 0, 0, 0, c.t * 0.6, 0, 0, 1);
+    }
 
     for (let i = collapsing.length - 1; i >= 0; i--) {
       const c = collapsing[i];
@@ -262,10 +360,10 @@ export function createBuildingsView(ctx, world) {
       p.x += Math.sin(c.t * 60) * 0.05 * k;
       s.set(s.x * (1 + c.t * 0.25), s.y * (k * k + 0.04), s.z * (1 + c.t * 0.25));
       m.compose(p, q, s);
-      organPool(c.kind).push(m, c.color, 0, 0, 0, k * 0.4, Math.min(1, 0.4 + c.t));
+      organPool(c.kind).push(m, c.color, 0, 0, 0, k * 0.4, Math.min(1, 0.4 + c.t), 0, c.t);
     }
 
-    for (const [key, e] of pools) if (!key.startsWith('vein:')) e.end();
+    for (const e of pools.values()) e.end();
     overlay.end();
     globs.count = nGlob; globs.visible = nGlob > 0;
     globs.instanceMatrix.needsUpdate = globs.instanceColor.needsUpdate = true;
@@ -356,8 +454,8 @@ export function createBuildingsView(ctx, world) {
       setGhost(null);
       scene.remove(ghost, globs);
       for (const e of pools.values()) e.dispose();
-      pools.clear(); state.clear(); collapsing.length = 0;
-      globGeo.dispose(); globMat.dispose(); globs.dispose();
+      pools.clear(); state.clear(); collapsing.length = veinRecs.length = shedding.length = 0;
+      globMat.dispose(); globs.dispose(); veinMat.material.dispose(); veinMat.depth.dispose();
       material.dispose(); depth.dispose(); ghostMat.dispose(); rangeMat.dispose(); footMat.dispose();
       overlay.dispose();
     },

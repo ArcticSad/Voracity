@@ -3,21 +3,23 @@ import * as THREE from 'three';
 import { UNIT_BUILDERS } from './models/units.js';
 import { ORGAN_BUILDERS, veinGeometries } from './models/organs.js';
 import { PROP_BUILDERS } from './models/props.js';
+import { withLod } from './models/lod.js';
+import { sacGeometry, plugGeometry, dressVein, lumpGeometry } from './models/extras.js';
 import { createCreatureMaterial, instanced, flush } from './models/material.js';
 
 // drawn size multiplier over the sculpt, and shader gait [stride, lift, lunge, flap]
 export const UNIT_LOOK = {
-  skitter: { scale: 0.95, gait: [0.169, 0.127, 0.232, 0] },
-  quill: { scale: 1.0, gait: [0.156, 0.103, 0.145, 0] },
-  ravager: { scale: 0.95, gait: [0.169, 0.127, 0.261, 0] },
-  bombard: { scale: 1.0, gait: [0.117, 0.081, -0.145, 0] },
-  stinger: { scale: 0.95, gait: [0, 0, 0.203, 0.2], fly: true },
-  weaver: { scale: 0.95, gait: [0.208, 0.138, 0.087, 0] },
-  behemoth: { scale: 1.0, gait: [0.312, 0.23, 0.435, 0] },
-  mindreaver: { scale: 1.0, gait: [0.13, 0.115, 0.319, 0] },
-  prowler: { scale: 0.95, gait: [0.182, 0.127, 0.232, 0] },
-  spitjaw: { scale: 0.95, gait: [0.182, 0.127, 0.174, 0] },
-  alpha: { scale: 0.92, gait: [0.286, 0.207, 0.435, 0] },
+  skitter: { scale: 0.95, neck: 0.16, gait: [0.211, 0.165, 0.267, 0.0] },
+  quill: { scale: 1.0, neck: 0.16, gait: [0.195, 0.134, -0.13, 0.0] },
+  ravager: { scale: 0.95, neck: 0.44, gait: [0.211, 0.165, 0.3, 0.0] },
+  bombard: { scale: 1.0, neck: 0.3, gait: [0.146, 0.105, -0.2, 0.0] },
+  stinger: { scale: 0.95, neck: 0.16, gait: [0.0, 0.0, 0.233, 0.2], fly: true },
+  weaver: { scale: 0.95, neck: 0.14, gait: [0.26, 0.179, 0.1, 0.0] },
+  behemoth: { scale: 1.0, neck: 0.72, gait: [0.39, 0.299, 0.5, 0.0] },
+  mindreaver: { scale: 1.0, neck: 0.1, gait: [0.163, 0.15, 0.367, 0.0] },
+  prowler: { scale: 0.95, neck: 0.3, gait: [0.227, 0.165, 0.267, 0.0] },
+  spitjaw: { scale: 0.95, neck: 0.3, gait: [0.227, 0.165, -0.12, 0.0] },
+  alpha: { scale: 0.92, neck: 0.64, gait: [0.357, 0.269, 0.5, 0.0] },
 };
 export const UNIT_KINDS = Object.keys(UNIT_BUILDERS);
 export const BUILDING_KINDS = Object.keys(ORGAN_BUILDERS);
@@ -32,22 +34,29 @@ const memo = (key, make) => {
 
 export function getUnitModel(kind) {
   return memo('u:' + kind, () => {
-    const geometry = (UNIT_BUILDERS[kind] || UNIT_BUILDERS.skitter)();
+    const geometry = withLod(UNIT_BUILDERS[kind] || UNIT_BUILDERS.skitter);
     const look = UNIT_LOOK[kind] || UNIT_LOOK.skitter;
     geometry.computeBoundingBox();
-    return { kind, geometry, scale: look.scale, gait: look.gait, fly: !!look.fly, height: geometry.boundingBox.max.y * look.scale };
+    return { kind, geometry, scale: look.scale, neck: look.neck, gait: look.gait, fly: !!look.fly, height: geometry.boundingBox.max.y * look.scale };
   });
 }
 
 export function getBuildingModel(kind) {
   return memo('b:' + kind, () => {
-    const m = (ORGAN_BUILDERS[kind] || ORGAN_BUILDERS.polyp)();
+    const m = withLod(ORGAN_BUILDERS[kind] || ORGAN_BUILDERS.polyp);
     m.geometry.computeBoundingBox();
     return { kind, ...m, height: Math.max(m.geometry.boundingBox.max.y, m.head ? (m.headY + 0.8) : 0) };
   });
 }
 
-export const getVeinGeometries = () => memo('veins', veinGeometries);
+export const getVeinGeometries = () => memo('veins', () => {
+  const v = withLod(veinGeometries);
+  for (const shape of ['straight', 'corner', 'stub']) dressVein(v[shape], shape);
+  v.plug = withLod(plugGeometry);
+  return v;
+});
+export const getSacGeometry = () => memo('sac', sacGeometry);
+export const getLumpGeometry = () => memo('lump', lumpGeometry);
 
 let propMaterial;
 /** returns a BufferGeometry that also exposes .geometry and .material for convenience */
@@ -104,7 +113,7 @@ export function getPortrait(kind) {
   const { renderer, scene, camera } = studio;
   const isUnit = !!UNIT_BUILDERS[kind];
   const model = isUnit ? getUnitModel(kind) : getBuildingModel(kind);
-  const { material, depth } = createCreatureMaterial({ organ: !isUnit, gait: isUnit ? model.gait : undefined });
+  const { material, depth } = createCreatureMaterial({ organ: !isUnit, gait: isUnit ? model.gait : undefined, neck: model.neck });
   const group = new THREE.Group();
   const bounds = new THREE.Box3();
   for (const [geo, y] of [[model.geometry, 0], [model.head, model.headY]]) {
