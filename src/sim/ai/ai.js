@@ -255,8 +255,8 @@ export function createAI(world, teamId, opts = {}) {
     }
 
     const spines = count('spine');
-    const wantSpines = Math.round(params.turtle * 4) + (army.threat ? 2 : 0) + (t > 420 ? 1 : 0);
-    if (spines < Math.min(wantSpines, 6) && (t < 780 || army.threat) && (t > 200 - params.turtle * 80 || army.threat)) {
+    const wantSpines = Math.round(params.turtle * 2) + (army.threat ? 2 : 0); // besides the one every Heart starts with
+    if (spines < Math.min(wantSpines, 3) && (t < 780 || army.threat) && (t > 200 - params.turtle * 80 || army.threat)) {
       add(army.threat ? 92 : 54 + params.turtle * 20, 'spine', nearGoal('spine', () => (army.threat && spines % 2 === 0 ? army.threat : army.rallyPoint())));
     }
 
@@ -284,7 +284,7 @@ export function createAI(world, teamId, opts = {}) {
       const unit = done('cortex') && (air || !done('bilevat')) ? 'stinger' : done('bilevat') ? 'bombard' : t > 420 ? 'ravager' : null;
       if (unit) add(64, 'warden2', hatchGoal('warden', unit), true);
     }
-    if (dens === 2 && (vat || !bri) && t > 500) {
+    if (dens === 2 && t > 540) {
       const have = (u) => count('warden', (p) => p.role === u) > 0;
       const unit = done('bilevat') && !have('bombard') ? 'bombard' : done('cortex') && !have('stinger') ? 'stinger' : 'ravager';
       add(44, 'warden3', hatchGoal('warden', unit));
@@ -294,7 +294,7 @@ export function createAI(world, teamId, opts = {}) {
     if (apex && helix < 1) add(75, 'helix', consumerGoal('helix', ['chitin', 'neurogel', 'acid']), true);
     if (cal < Math.min(lazy ? 4 : 8, 3 + giz + (t > 360 ? 2 : 0)) && pool('calcite') < 220) add(pool('calcite') < 80 ? 89.5 : 58, 'cal+', extractorGoal('calcite'));
     if (bio < (lazy ? 5 : pool('biomass') < 60 && t > 420 ? 13 : 8) && t > 90 && pool('biomass') < 450) add(pool('biomass') < 80 ? 89 : 42, 'bio++', extractorGoal('biomass'));
-    if (dens >= 1 && giz === 2 && (vat || !bri) && pool('chitin') < 30 && t > 600) add(40, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
+    if (dens >= 1 && giz === 2 && pool('chitin') < 30 && pool('calcite') > 250 && t > 450) add(67, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
     if (params.turtle > 0.5 && done('bilevat') && count('mortar') < 2) add(41, 'mortar', nearGoal('mortar', () => army.rallyPoint()));
     if (opts.rush) {
       if (pits >= 2 && pits < 4 && t > 90) add(67, 'pit3', hatchGoal('broodpit', pits % 2 ? 'quill' : 'skitter'));
@@ -327,17 +327,23 @@ export function createAI(world, teamId, opts = {}) {
       ? (!count('crucible') ? BUILDINGS.crucible.cost : !count('helix') ? BUILDINGS.helix.cost
         // then the first apex body gets first call on the plate and the helix its feed
         : team.stats.hatchedT3 ? null : { chitin: 30, neurogel: 10, acid: 10 }) : null;
+    // late on, organs are plated: small fry may not crowd the siege bodies out of the mind
+    let fry = 0;
+    for (const u of army.mine) if (u.kind === 'skitter' || u.kind === 'quill') fry++;
+    const crowded = !army.threat && t > 540 && fry > team.psycheCap * 0.4 && done('warden') > 0;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
       if (!b) continue;
       let want = p.role;
+      // plated organs fall to siege: once there is bile to lob, a den turns to bombards
+      if (p.kind === 'warden' && t > 540 && done('bilevat') && pool('acid') > 30 && pool('chitin') > 12 && (want === 'ravager' || want === 'stinger')) want = 'bombard';
       // a quill pit has a biomass line too: fall back to skitters while calcite is dry
       if (want === 'quill' && (pool('calcite') < 90 || glut)) want = 'skitter';
       if (lacking.some((r) => r in UNITS[want].cost)) want = want === 'quill' && !lacking.includes('biomass') ? 'skitter' : null;
       // a calcite mountain is better thrown as barbs
       if (want === 'skitter' && pool('calcite') > 500 && pool('biomass') < 250) want = 'quill';
-      if (brutes && p.kind === 'broodpit') want = null;
+      if ((brutes || crowded) && p.kind === 'broodpit') want = null;
       if (want && owed && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
     }

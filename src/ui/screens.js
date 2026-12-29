@@ -189,8 +189,10 @@ export function createScreens(game, ui) {
         el('div', 'choices', node.choices.map((c, i) => btn('choice', () => {
           game.audio?.ui('click');
           const out = game.resolveEvent(i);
-          for (const id of out?.gained || []) ui.toast(`Evolved: ${BOONS[id]?.name || id}`);
-          for (const id of out?.lost || []) ui.toast(`Shed: ${BOONS[id]?.name || id}`);
+          // one line each way: only two toasts fit, and a gain must never be pushed out by the losses
+          const names = (ids) => ids.map((id) => BOONS[id]?.name || id).join(', ');
+          if (out?.lost?.length) ui.toast(`Shed: ${names(out.lost)}`);
+          if (out?.gained?.length) ui.toast(`Evolved: ${names(out.gained)}`);
         }, el('kbd', null, i + 1), el('span', null, c.text))))));
   }
 

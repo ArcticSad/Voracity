@@ -1,6 +1,16 @@
 // Sound recipes. Each entry: [max simultaneous voices, min seconds between starts, length, play(s, out, t, event)].
 // TRIM sets each sound's level (measured offline): UI < unit hits < explosions.
-export const TRIM = {};
+export const TRIM = {
+  ui_hover: 0.85, ui_click: 1.11, ui_place: 1.71, ui_deny: 1.2, ui_card: 0.75, ui_pick: 0.55,
+  ui_boon: 0.68, ui_offer: 0.78, ui_alert: 0.42, hit: 11.98, shoot_quill: 14.47, shoot_sting: 16.94,
+  shoot_bile: 2.86, shoot_arc: 13.18, attack: 25.48, death: 24.13, boom: 1.26, bile: 1.54,
+  volatile: 3.37, arc: 5.82, heal: 1.08, hatch: 6.78, hatch_big: 1.54, hatch_huge: 1.06,
+  place: 2.48, grown: 4.23, demolished: 7.08, craft: 11.34, power_rage: 1.36, power_miasma: 2.56,
+  power_quake: 1.01, power_spawnrain: 1.44, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
+  heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, heart_death: 1.38,
+  hazard_worm_warn: 0.94, hazard_worm: 1.3, hazard_eruption_warn: 1.24, hazard_eruption: 1.23, hazard_leech_warn: 5.88, hazard_leech: 4.25,
+  hazard_spores_warn: 3.47, hazard_spores: 1.81, hazard_bonewind_warn: 3.39, hazard_bonewind: 3.13, worm_breach: 1.83,
+};
 export const BIG = new Set(['ravager', 'bombard', 'behemoth', 'mindreaver', 'alpha']);
 export const HUGE = new Set(['behemoth', 'mindreaver', 'alpha']);
 
@@ -21,10 +31,12 @@ export const SOUNDS = {
   shoot_arc: [3, 0.1, 0.3, (s, o, t) => zap(s, o, t, 0.16)],
   attack: [4, 0.07, 0.15, (s, o, t, e) => {
     s.noise(o, t, { dur: 0.1, gain: 0.12, type: 'bandpass', f: 700, to: 2600, q: 2, attack: 0.04 });
-    if (BIG.has(e.kind)) { s.thump(o, t + 0.05, 75, 0.35, 0.55); s.noise(o, t + 0.05, { dur: 0.3, gain: 0.3, f: 500, src: 'brown' }); }
+    // gains are small because TRIM.attack lifts this whole recipe
+    if (BIG.has(e.kind)) { s.thump(o, t + 0.05, 75, 0.35, 0.05); s.noise(o, t + 0.05, { dur: 0.3, gain: 0.03, f: 500, src: 'brown' }); }
   }],
   death: [5, 0.06, 0.5, (s, o, t, e) => {
     const huge = HUGE.has(e.kind), big = BIG.has(e.kind);
+    if (big) o = s.pad(o, huge ? 0.45 : 0.4); // big bodies are already far louder
     s.squelch(o, t, { f: huge ? 90 : big ? 150 : s.R(250, 380), dur: huge ? 0.6 : big ? 0.35 : 0.16, gain: 0.3 });
     if (big || Math.random() < 0.3) s.growl(o, t, { f: huge ? 55 : big ? 85 : s.R(210, 320), dur: huge ? 1.3 : big ? 0.6 : 0.22, gain: huge ? 0.6 : big ? 0.4 : 0.22, formants: [[800, 400], [1900, 900]] });
     if (huge) s.thump(o, t + 0.3, 70, 0.7, 0.7);

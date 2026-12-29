@@ -158,5 +158,7 @@ export function createSynth(ac) {
     bed(out, t, { dur, gain: gain * 0.12, f: f * 7, q: 1.5, attack, release });
   }
 
-  return { hold, bed, horn, noise, tone, thump, squelch, growl, chitter, bowed, bone, env, filt, R };
+  const pad = (out, v) => { const g = ac.createGain(); g.gain.value = v; g.connect(out); return g; };
+
+  return { pad, hold, bed, horn, noise, tone, thump, squelch, growl, chitter, bowed, bone, env, filt, R };
 }

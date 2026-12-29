@@ -247,8 +247,8 @@ export class Army {
 
     // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
     const pace = Math.min(1, this.difficulty);
-    this.escalation = Math.max(0, Math.min(1, (t * pace - 780) / 240));
-    this.allIn = !this.rushAt && t * pace > 1020;
+    this.escalation = Math.max(0, Math.min(1, (t * pace - 720) / 180));
+    this.allIn = !this.rushAt && t * pace > 900;
 
     // defence first
     if (this.threat && !this.allIn) {

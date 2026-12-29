@@ -90,7 +90,7 @@ export function createAudio(opts = {}) {
     ends.push(t + len);
     lastStart.set(name, t);
     const g = ac.createGain();
-    g.gain.value = gain * (TRIM[name] ?? 1) * synth.R(0.9, 1.08) * (busy > 12 ? Math.sqrt(12 / busy) : 1);
+    g.gain.value = gain * ((opts.trim ?? TRIM)[name] ?? 1) * synth.R(0.9, 1.08) * (busy > 8 ? (8 / busy) ** 0.7 : 1);
     let tail = g;
     if (ac.createStereoPanner) {
       tail = ac.createStereoPanner();
@@ -149,7 +149,7 @@ export function createAudio(opts = {}) {
       lastStart.set('ui_' + name, t);
       try {
         const g = ac.createGain();
-        g.gain.value = TRIM['ui_' + name] ?? 1;
+        g.gain.value = (opts.trim ?? TRIM)["ui_" + name] ?? 1;
         g.connect(bus.ui);
         UI_SOUNDS[name](synth, g, t + 0.003);
         if (!opts.clock) setTimeout(() => g.disconnect(), 6000);
