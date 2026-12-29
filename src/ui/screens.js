@@ -255,7 +255,7 @@ export function createScreens(game, ui) {
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['Plated organs', 'Plate blunts small bites. Bring Ravagers or Bombards to tear organs down.'],
       ['Hearts regrow', `A Heart left unhurt for ${heart.regen.after} seconds mends ${heart.regen.rate} health a second. Press the attack until it stops.`],
-      ['The Quickening', `From ${fmtTime(QUICKENING.at[0][1])} to ${fmtTime(QUICKENING.at.at(-1)[1])} into a battle (sooner in the early regions) Hearts stop mending, organs soften more with every minute and broods hatch ${Math.round((QUICKENING.hatchRate - 1) * 100)}% faster.`],
+      ['The Quickening', `At ${fmtTime(QUICKENING.at[0][1])} in the first regions, and as late as ${fmtTime(QUICKENING.at.at(-1)[1])} in the deepest, Hearts stop mending, organs soften more with every minute and broods hatch ${Math.round((QUICKENING.hatchRate - 1) * 100)}% faster.`],
       ['The withering', `${QUICKENING.witherAfter / 60} minutes after the Quickening the weaker Heart loses ${QUICKENING.wither * 100}% of its health a second until it dies. ${RULE} A warning comes a minute before, and the mark by the clock names it.`],
     ];
     const pages = {
