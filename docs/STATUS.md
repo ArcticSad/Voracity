@@ -8,5 +8,6 @@ Opus orchestrates, Sonnet subagents write code. Commands stay short; independent
 - [x] Signature creatures, own-organ pass-through, gentle first regions
 - [x] Smooth difficulty curve, The Quickening, regression through all layers, auto UI scale, art pass
 - [x] Shorter decisive battles, silhouettes, boss sampled at 38% over 26 games, candidate build checked from file://
-- [ ] 04:58 running: honest region one/two (a573d4561da74d02a), "Bug hunt in late additions" agent (stops 5:30)
-- [ ] Next: full tests, final `npm run build`, commit, stop port 5210 (task b10rz9jrf), delete cron cf8dc2c8, handover
+- [x] Honest region one won 2/2, bug hunt fixed 5 defects, 199 tests pass, final build made at 05:12
+- [ ] 05:13 running: honest play of Bloomkin, Silence, an elite and a defeat (a573d4561da74d02a, stops 5:40)
+- [ ] Next: if it changed code: tests, `npm run build`, commit. Then stop port 5210 (task b10rz9jrf), delete cron cf8dc2c8, handover
