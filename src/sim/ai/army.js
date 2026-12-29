@@ -12,7 +12,7 @@ export function unitStrength(kind) {
 }
 const STR = Object.fromEntries(Object.keys(UNITS).map((k) => [k, unitStrength(k)]));
 const sumStr = (list) => list.reduce((s, u) => s + STR[u.kind] * (u.maxHp ? 0.4 + 0.6 * u.hp / u.maxHp : 1), 0);
-const NEST_STR = [0, 160, 300, 620];
+const NEST_STR = [0, 220, 450, 1100];
 
 function centroid(units) {
   let x = 0, y = 0;
@@ -253,7 +253,7 @@ export class Army {
   stepNest(home, clearing) {
     const n = this.clearNest;
     if (n) {
-      if (!n.alive || !clearing.length || sumStr(clearing) < NEST_STR[n.level] * 0.3) {
+      if (!n.alive || !clearing.length || sumStr(clearing) < this.clearStart * 0.5) {
         this.clearing.clear();
         this.clearNest = null;
         delete this.orderAt.nest;
@@ -268,6 +268,7 @@ export class Army {
     const usable = home.filter((u) => !UNITS[u.kind].heal);
     if (sumStr(usable) < NEST_STR[want.level] * 1.5) return;
     this.clearNest = want;
+    this.clearStart = sumStr(usable);
     for (const u of usable) this.clearing.add(u.id);
   }
 

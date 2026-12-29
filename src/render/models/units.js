@@ -74,7 +74,7 @@ function ravager() {
     spike(s, [[-0.42, 0.05, 0.36 + dz * 0.5], [-0.28, 0.0, 0.36 + dz]], 0.028, { mirror: true, anim: [Math.PI, 1, 0] });
   }
   s.paint = hide(1, 0.3, 0.9);
-  return s.build({ tris: 5000, rough: 0.4 });
+  return s.build({ tris: 5000, rough: 0.24 });
 }
 
 function bombard() {
@@ -103,7 +103,7 @@ function bombard() {
   limb(s, [[-0.02, 0.34, 0.26], [0, 0.36, 0.56], [0.02, 0.02, 0.62]], [0.11, 0.08, 0.04], { phase: Math.PI });
   limb(s, [[-0.3, 0.34, 0.24], [-0.46, 0.36, 0.5], [-0.56, 0.02, 0.52]], [0.11, 0.08, 0.04], { phase: 0 });
   s.paint = hide(1, 0.18, 0.8);
-  return s.build({ tris: 5000, rough: 0.4 });
+  return s.build({ tris: 5000, rough: 0.24 });
 }
 
 function stinger() {
@@ -156,7 +156,7 @@ function weaver() {
     limb(s, [[x0, 0.88, 0.09], k, [(k[0] + f[0]) / 2 * 1.15, 0.55, (k[2] + f[2]) / 2 + 0.12], f], [0.05, 0.036, 0.022, 0.006], { phase: ph, mat: MAT.pale, mat2: MAT.chitin, sides: 5 });
   }
   s.paint = hide(0.8, 0.2, 1.1);
-  return s.build({ tris: 5000, rough: 0.4 });
+  return s.build({ tris: 5000, rough: 0.24 });
 }
 
 function behemoth() {

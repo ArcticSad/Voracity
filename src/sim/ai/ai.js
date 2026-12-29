@@ -147,6 +147,8 @@ export function createAI(world, teamId, opts = {}) {
   function extractorGoal(res) {
     return (reserved) => {
       const cost = layout.cost(res === 'biomass' || res === 'calcite' ? 'gnawer' : 'proboscis');
+      // biomass gnawers pay for themselves in seconds: never make them wait behind a saving goal
+      if (res === 'biomass') reserved = { ...reserved, biomass: 0 };
       if (!affords(cost, reserved)) return ['save', cost];
       if (world.time < (cooldown.get(res) ?? 0)) return ['skip'];
       const plan = layout.planExtractor(res, bad);
@@ -233,6 +235,7 @@ export function createAI(world, teamId, opts = {}) {
       const unit = army.enemyAir || params.air > 0.45 ? 'quill' : params.aggression > 0.6 ? 'skitter' : 'quill';
       add(66, 'pit2', hatchGoal('broodpit', unit));
     }
+    if (pits === 2 && pool('biomass') > 500 && t > 300) add(48, 'pit3', hatchGoal('broodpit', 'skitter'));
     if (dens === 1 && (cortex || vat || t > 420)) {
       const air = params.air > 0.45 || army.enemyAir;
       const unit = done('cortex') && (air || !done('bilevat')) ? 'stinger' : done('bilevat') ? 'bombard' : t > 420 ? 'ravager' : null;
@@ -245,8 +248,8 @@ export function createAI(world, teamId, opts = {}) {
     }
     if (done('cortex') && done('bilevat') && helix < 1 && t > techT(420)) add(75, 'helix', consumerGoal('helix', ['chitin', 'neurogel', 'acid']), true);
     if (helix >= 1 && cruc < 1) add(77, 'crucible', hatchGoal('crucible', params.air > 0.45 ? 'mindreaver' : 'behemoth'), true);
-    if (cal < Math.min(5, 2 + giz + (t > 420 ? 1 : 0))) add(pool('calcite') < 50 ? 87 : 58, 'cal+', extractorGoal('calcite'));
-    if (bio < 8 && t > 120) add(pool('biomass') < 60 ? 70 : 42, 'bio++', extractorGoal('biomass'));
+    if (cal < Math.min(8, 3 + giz + (t > 360 ? 2 : 0)) && pool('calcite') < 500) add(pool('calcite') < 80 ? 89.5 : 58, 'cal+', extractorGoal('calcite'));
+    if (bio < 10 && t > 90 && pool('biomass') < 450) add(pool('biomass') < 80 ? 89 : 42, 'bio++', extractorGoal('biomass'));
     if (dens >= 1 && giz === 2 && pool('chitin') < 30 && t > 600) add(40, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
     if (params.turtle > 0.5 && done('bilevat') && count('mortar') < 2) add(41, 'mortar', nearGoal('mortar', () => army.rallyPoint()));
     return g.sort((a, b) => b.prio - a.prio);
@@ -258,20 +261,30 @@ export function createAI(world, teamId, opts = {}) {
   function throttle(saving) {
     const t = world.time;
     let lacking = [];
-    const guard = Math.min(380, 60 + t * 0.6);
+    const guard = Math.min(260, 40 + t * 0.4);
     if (saving && !army.threat && army.totalStr >= guard && t >= pauseReady) {
       lacking = Object.entries(saving).filter(([r, n]) => pool(r) < n).map(([r]) => r);
     }
     if (lacking.length) {
-      if (!pauseUntil) pauseUntil = t + 35;
+      if (!pauseUntil) pauseUntil = t + 60;
       else if (t > pauseUntil) { pauseReady = t + 30; pauseUntil = 0; lacking = []; }
     } else pauseUntil = 0;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
       if (!b) continue;
-      const want = lacking.some((r) => r in UNITS[p.role].cost) ? null : p.role;
+      let want = p.role;
+      // a quill pit has a biomass line too: fall back to skitters while calcite is dry
+      if (want === 'quill' && pool('calcite') < 90) want = 'skitter';
+      if (lacking.some((r) => r in UNITS[want].cost)) want = want === 'quill' && !lacking.includes('biomass') ? 'skitter' : null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
+    }
+    // calcite is what every new siphon costs: shut the calcite taps while it is being saved
+    const shut = lacking.includes('calcite');
+    for (const b of world.lists.siphon) {
+      if (b.team !== teamId) continue;
+      if (shut && b.res === 'calcite') { layout.resOf.set(b.id, b.res); issue({ t: 'config', id: b.id, res: null }); }
+      else if (!shut && b.res == null && layout.resOf.has(b.id)) issue({ t: 'config', id: b.id, res: layout.resOf.get(b.id) });
     }
   }
 
@@ -296,7 +309,7 @@ export function createAI(world, teamId, opts = {}) {
       trace.push(goal.id + ':' + status);
       if (status === 'built') break;
       if (status === 'save' && cost) {
-        if (!saving && goal.tech) saving = cost;
+        if (!saving && (goal.tech || goal.id.startsWith('cal'))) saving = cost;
         // hold back only what is actually coming in, so nothing waits on a resource we never make
         for (const [r, n] of Object.entries(cost)) if (income(r)) reserved[r] = (reserved[r] ?? 0) + n;
       } else if (status === 'skip') tried++;
@@ -304,7 +317,7 @@ export function createAI(world, teamId, opts = {}) {
     debug.goals = trace.join(' ');
     throttle(saving);
     // with a strong idle army, clear the nearest nest on our side
-    if (!army.wantNest?.alive && army.homeStr > 450) {
+    if (!army.wantNest?.alive && army.homeStr > 700 && world.time > 240) {
       const near = (n) => dist(n.x, n.y, army.home.x, army.home.y);
       army.wantNest = army.nests.filter((n) => n.alive && near(n) < dist(n.x, n.y, army.foe.x, army.foe.y) * 0.9)
         .sort((a, b) => near(a) - near(b))[0] ?? null;

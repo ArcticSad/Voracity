@@ -29,6 +29,7 @@ export class Layout {
     this.stamp = new Int32Array(n * 4);
     this.gen = 0;
     this.heart = null;
+    this.resOf = new Map();   // siphons the planner has switched off keep their resource
   }
 
   heartB() { return this.world.buildings.get(this.world.teams[this.team].heartId); }
@@ -77,8 +78,9 @@ export class Layout {
     }
     for (const b of own) {
       if (PRODUCER.has(b.kind)) this.rim(b.x, b.y, b.size, (x, y) => { this.prodAdj[y * W + x] = 1; });
-      if (b.kind === 'siphon' && b.res != null) {
-        const bit = 1 << RI[b.res];
+      const res = b.kind === 'siphon' ? b.res ?? this.resOf.get(b.id) : null;
+      if (res != null) {
+        const bit = 1 << RI[res];
         this.rim(b.x, b.y, 1, (x, y, d) => {
           this.sipAdj[y * W + x] |= bit;
           let v = this.at[y * W + x];
@@ -346,7 +348,7 @@ export class Layout {
     const inTarget = (tx, ty) => tx >= x && ty >= y && tx < x + s && ty < y + s;
     const touching = (tx, ty) => (tx >= x && tx < x + s && (ty === y - 1 || ty === y + s))
       || (ty >= y && ty < y + s && (tx === x - 1 || tx === x + s));
-    const siphons = this.own.filter((b) => b.kind === 'siphon' && b.res === res)
+    const siphons = this.own.filter((b) => b.kind === 'siphon' && (b.res ?? this.resOf.get(b.id)) === res)
       .concat(planned.filter((p) => p.kind === 'siphon' && p.res === res));
     for (const sp of siphons) if (touching(sp.x, sp.y)) return [];
 

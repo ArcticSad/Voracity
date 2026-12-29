@@ -53,6 +53,23 @@ export function createOverlay(scene, capacity = 1200) {
   rings.frustumCulled = false; rings.renderOrder = 4; rings.count = 0;
   rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
 
+  const discMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: `varying vec2 vUv; varying vec3 vC; void main(){ vUv = uv * 2.0 - 1.0; vC = instanceColor;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vC; void main(){ float r = length(vUv);
+      float a = (1.0 - smoothstep(0.86, 1.0, r)) * (0.22 + 0.55 * smoothstep(0.55, 0.85, r));
+      if (a < 0.01) discard; gl_FragColor = vec4(vC, a);
+      #include <colorspace_fragment>
+    }`,
+  });
+  const discGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const discs = new THREE.InstancedMesh(discGeo, discMat, capacity);
+  discs.frustumCulled = false; discs.renderOrder = 2; discs.count = 0;
+  discs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+  scene.add(discs);
+  let nd = 0;
+
   const barGeo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
   const pos = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4); // xyz, width
   const info = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2); // fraction, hostile
@@ -72,10 +89,16 @@ export function createOverlay(scene, capacity = 1200) {
   const bars = new THREE.Mesh(barGeo, barMat);
   bars.frustumCulled = false; bars.renderOrder = 10;
   scene.add(rings, bars);
-  const m = new THREE.Matrix4(), col = new THREE.Color();
+  const m = new THREE.Matrix4(), col = new THREE.Color(), dv = new THREE.Vector3();
   let nr = 0, nb = 0;
   return {
-    begin() { nr = nb = 0; },
+    begin() { nr = nb = nd = 0; },
+    disc(x, y, z, r, color, tilt) {
+      if (nd >= capacity) return;
+      m.makeRotationFromQuaternion(tilt).scale(dv.set(r, 1, r)).setPosition(x, y + 0.04, z);
+      discs.setMatrixAt(nd, m);
+      discs.setColorAt(nd++, color);
+    },
     ring(x, y, z, r, hostile) {
       if (nr >= capacity) return;
       m.makeScale(r, 1, r).setPosition(x, y + 0.06, z);
@@ -88,13 +111,16 @@ export function createOverlay(scene, capacity = 1200) {
       info.setXY(nb++, frac, hostile ? 1 : 0);
     },
     end() {
+      discs.count = nd; discs.visible = nd > 0;
+      discs.instanceMatrix.needsUpdate = discs.instanceColor.needsUpdate = true;
       rings.count = nr; rings.visible = nr > 0;
       rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true;
       barGeo.instanceCount = nb; bars.visible = nb > 0;
       pos.needsUpdate = info.needsUpdate = true;
     },
     dispose() {
-      scene.remove(rings, bars);
+      scene.remove(rings, bars, discs);
+      discGeo.dispose(); discMat.dispose(); discs.dispose();
       ringGeo.dispose(); ringMat.dispose(); rings.dispose(); barGeo.dispose(); barMat.dispose();
     },
   };

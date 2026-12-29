@@ -66,10 +66,14 @@ const grid = (kinds, cols, dx, dz, type) => {
 };
 let dist = 20, look = new THREE.Vector3();
 let views = null;
-if (set === 'world') {
+if (set === 'motion') {
+  views = await buildMotionScene();
+  dist = +q.get('dist') || 15;
+} else if (set === 'world') {
   views = await buildWorldScene();
   dist = +q.get('dist') || 30;
   look.set(20, 0, 20);
+  sun.position.add(look); sun.target.position.copy(look); scene.add(sun.target);
 } else if (set === 'units') {
   grid(['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'], 3, 2.1, 2.2, 'unit');
   dist = 13;
@@ -156,6 +160,44 @@ async function buildWorldScene() {
         for (const i of [104, 101]) { uv.onEvent({ type: 'death', id: i }); units.delete(i); }
         bv.onEvent({ type: 'destroyed', id: 2 });
       }
+    },
+  };
+}
+
+// units marching and striking, to check gaits, lunges, flapping, discs and deaths
+async function buildMotionScene() {
+  const { createUnitsView } = await import('../render/unitsView.js');
+  const { UNITS } = await import('../config/units.js');
+  const units = new Map();
+  const world = { W: 64, H: 64, tick: 0, units, vis: [{ length: 0 }], teams: [{ strain: 'choir' }, { strain: q.get('rival') || 'rot' }, { strain: null }] };
+  world.vis = [new Uint8Array(64 * 64).fill(2)];
+  const kinds = q.get('kinds')?.split(',') || ['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'];
+  const melee = q.get('melee');
+  let id = 1;
+  const add = (kind, x, y, team, a, moving, striking) => units.set(id, { id: id++, kind, team, x, y, px: x, py: y, a, hp: 100, maxHp: 100, atk: 0, moving, striking });
+  if (melee) {
+    for (let i = 0; i < 60; i++) {
+      const team = i % 2, kind = ['skitter', 'skitter', 'quill', 'ravager'][(i >> 1) % 4];
+      add(kind, (team ? 0.6 : -0.6) + Math.sin(i * 7.7) * 4.5 + 32, Math.cos(i * 3.1) * 3.4 + 32, team, team ? Math.PI : 0, false, true);
+    }
+  } else kinds.forEach((k, i) => {
+    const x = 32 - 5 + (i % 3) * 4, y = 32 - 2.2 + Math.floor(i / 3) * 3.2;
+    add(k, x, y, 0, 0, !q.get('atk'), !!q.get('atk'));
+  });
+  const view = { position: new THREE.Vector3() };
+  const group = new THREE.Group(); group.position.set(-32, 0, -32); scene.add(group);
+  const uv = createUnitsView({ scene: group, heightAt: () => 0, localTeam: 0 }, world);
+  let t = 0, last = performance.now(), dead = false;
+  return {
+    step() {
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      for (const u of units.values()) {
+        const sp = UNITS[u.kind].speed * (+q.get('slow') || 1);
+        if (u.moving) { u.x += sp * dt; if (u.x > 39) u.x -= 14; u.px = u.x; }
+        if (u.striking) { u.atk = Math.max(0, u.atk - dt * 4); if (((t + u.id * 0.13) % 0.8) < dt) u.atk = 1; }
+      }
+      uv.update(world, 1, dt);
+      if (q.get('die') && !dead && window.__ready) { dead = true; setTimeout(() => { for (const [i] of [...units]) { uv.onEvent({ type: 'death', id: i }); units.delete(i); } }, +q.get('die')); }
     },
   };
 }

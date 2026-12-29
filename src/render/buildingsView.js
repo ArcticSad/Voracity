@@ -47,6 +47,7 @@ export function createBuildingsView(ctx, world) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aAnim', new THREE.BufferAttribute(anim, 4));
     g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 2));
+    g.setAttribute('aReg', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     return g;
   }, 16);
 
@@ -54,13 +55,14 @@ export function createBuildingsView(ctx, world) {
   const globGeo = new THREE.IcosahedronGeometry(1, 1);
   const globMat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.05 });
   globMat.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.28;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;');
   };
   const globs = new THREE.InstancedMesh(globGeo, globMat, GLOBS);
   globs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GLOBS * 3), 3);
   globs.frustumCulled = false; globs.receiveShadow = true; globs.count = 0;
   scene.add(globs);
-  const resColors = RES.map(id => new THREE.Color(RES_INFO[id].color));
+  // muted a little so the matter reads as wet tissue rather than candy
+  const resColors = RES.map(id => new THREE.Color(RES_INFO[id].color).offsetHSL(0, -0.1, -0.04));
   const itemMemo = new WeakMap();
   let nGlob = 0;
 

@@ -8,19 +8,15 @@ import { createTerrain } from './render/terrain.js';
 import { createProps } from './render/props.js';
 import { createFx } from './render/fx.js';
 import { prewarm, getPortrait } from './render/models.js';
+import { createUnitsView } from './render/unitsView.js';
+import { createBuildingsView } from './render/buildingsView.js';
+import { createAI } from './sim/ai/ai.js';
 import { createAudio } from './audio/audio.js';
 import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun } from './meta/save.js';
-
-const optional = import.meta.glob(['./sim/ai/ai.js', './render/unitsView.js', './render/buildingsView.js'], { eager: true });
-const aiModule = optional['./sim/ai/ai.js'];
-const aiFactory = aiModule?.aiFactory || aiModule?.createAI || aiModule?.default;
-const noView = () => ({ update() {}, dispose() {}, onEvent() {}, setGhost() {} });
-const createUnitsView = optional['./render/unitsView.js']?.createUnitsView || noView;
-const createBuildingsView = optional['./render/buildingsView.js']?.createBuildingsView || noView;
 
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -161,7 +157,7 @@ export class Game {
     const node = typeof region === 'string' ? this.run.nodes.find((n) => n.id === region) : region;
     if (this.loading || !node || !enterRegion(this.run, node.id)) return;
     const cfg = battleConfig(this.run, node);
-    await this.load({ ...cfg, aiFactory }, node.name || 'Descending');
+    await this.load({ ...cfg, aiFactory: createAI }, node.name || 'Descending');
     const world = this.session.world;
     this.session.kind = 'battle';
     this.session.node = node;
@@ -273,9 +269,18 @@ export class Game {
     else this.ui.show('runEnd', { run, won: !!won });
   }
 
-  surrender() {
-    this.session?.world.endGame(1 - this.local);
+  /** bring down a team's Heart so its death is seen, then end the battle */
+  fell(team) {
+    const w = this.world;
+    if (!w || w.over) return;
+    const t = w.teams[team];
+    t.phoenixUsed = true;
+    const heart = w.buildings.get(t.heartId);
+    if (heart) killBuilding(w, heart, 1 - team);
+    w.endGame(1 - team);
   }
+
+  surrender() { this.fell(this.local); }
 
   // ---------- commands ----------
   issue(cmd) { this.world?.issue(this.local, cmd); }
@@ -486,9 +491,9 @@ export class Game {
     this.autoplaying = on;
     const world = this.world;
     if (!world) return false;
-    if (on && !this.session.bot && aiFactory) {
+    if (on && !this.session.bot) {
       world.teams[this.local].kind = 'ai';
-      this.session.bot = aiFactory(world, this.local);
+      this.session.bot = createAI(world, this.local);
       world.ais.push(this.session.bot);
     } else if (!on && this.session.bot) {
       world.ais.splice(world.ais.indexOf(this.session.bot), 1);
@@ -533,15 +538,7 @@ export class Game {
       skipTo: (m) => game.skipTo(m),
       reveal: (on = true) => { game.revealed = on; },
       give: (n = 1000) => { const pool = game.world?.teams[game.local].pool; if (pool) for (let i = 0; i < pool.length; i++) pool[i] += n; },
-      win: () => {
-        const w = game.world;
-        if (!w) return;
-        const team = w.teams[1];
-        const heart = w.buildings.get(team.heartId);
-        team.phoenixUsed = true;
-        if (heart) killBuilding(w, heart, game.local);
-        w.endGame(game.local);
-      },
+      win: () => game.fell(1 - game.local),
       startQuick: (o) => game.startQuick(o),
       autoplay: (on) => game.autoplay(on),
       stats: () => game.stats(),

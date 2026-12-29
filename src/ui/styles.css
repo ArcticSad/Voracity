@@ -120,7 +120,7 @@
 .tip .stats { display: flex; gap: 10px; font-size: 11.5px; color: var(--bone-3); }
 
 /* ---- selection ---- */
-.sel { position: absolute; bottom: 10px; left: 236px; right: 350px; margin: 0 auto; max-width: 560px; height: 196px; display: flex; gap: 12px; padding: 10px 12px; overflow: hidden; }
+.sel { position: absolute; bottom: 10px; left: 236px; right: 350px; margin: 0 auto; max-width: 560px; height: 208px; display: flex; gap: 12px; padding: 10px 12px; overflow: hidden; }
 .sel-id { width: 96px; flex: none; }
 .sel-id .portrait { width: 96px; height: 96px; background: radial-gradient(circle at 50% 42%, #5a3b28, #1a0f0a 75%); border: 1px solid #5a3d2b; }
 .sel-hp { margin-top: 6px; text-align: center; font-size: 12px; }
@@ -327,3 +327,9 @@
 @media (prefers-reduced-motion: reduce) {
   #vui *, #vui *::before { animation: none !important; transition: none !important; }
 }
+
+/* rendered specimens carry wide margins: let them fill their frames */
+img.portrait { transform: scale(1.22); }
+.sel-id img.portrait { transform: none; }
+.brood .portrait { width: 34px; height: 34px; }
+.overlays > .screen.codex { gap: 14px; }

@@ -276,15 +276,17 @@ function shade(mesh, prims, size, rough) {
       const w = Math.exp(-(ds[j] - dmin) / soft);
       if (w < 0.01) continue;
       const p = ps[j], m = p.mat;
+      g0 += m.reg[0] * w; g1 += m.reg[1] * w; g2 += m.reg[2] * w;
       cr += m.c.r * w; cg += m.c.g * w; cb += m.c.b * w; ro += m.rough * w; gl += m.glow * w; tm += m.team * w; gr += m.grain * w;
       a1 += p.anim[1] * w; a2 += p.anim[2] * w; W += w;
       if (w > bestW && p.anim[1] !== 0) { bestW = w; best = p; }
     }
     W = W || 1;
+    g0 /= W; g1 /= W; g2 /= W;
     cr /= W; cg /= W; cb /= W; ro /= W; gl /= W; tm /= W; gr /= W; a1 /= W; a2 /= W;
     if (best) a0 = best.anim[0];
     for (const p of subs) {
-      if (p.f(x, y, z) < h * 1.2) { const m = p.mat; cr = m.c.r; cg = m.c.g; cb = m.c.b; ro = m.rough; gl = m.glow; tm = m.team; }
+      if (p.f(x, y, z) < h * 1.2) { const m = p.mat; cr = m.c.r; cg = m.c.g; cb = m.c.b; ro = m.rough; gl = m.glow; tm = m.team; g0 = m.reg[0]; g1 = m.reg[1]; g2 = m.reg[2]; }
     }
     let occ = 0;
     for (let s = 1; s <= 3; s++) {
@@ -292,7 +294,7 @@ function shade(mesh, prims, size, rough) {
       const qx = x + gx * t, qy = y + gy * t, qz = z + gz * t;
       occ += Math.max(0, t - evalList(mesh.blockAt(qx, qy, qz), qx, qy, qz)) / t / s;
     }
-    const ao = Math.max(0.35, 1 - occ * 0.55);
+    const ao = Math.max(0.22, 1 - occ * 0.72);
     const s = 1 / size;
     const no = 1 + (fbm(x * s * 16, y * s * 16, z * s * 16) - 0.5) * gr * 2.2 + (noise3(x * s * 47, y * s * 47, z * s * 47) - 0.5) * gr;
     const k = ao * no;
@@ -312,8 +314,9 @@ function shade(mesh, prims, size, rough) {
     normal[i * 3] = gx; normal[i * 3 + 1] = gy; normal[i * 3 + 2] = gz;
     anim[i * 4] = a0; anim[i * 4 + 1] = a1; anim[i * 4 + 2] = a2; anim[i * 4 + 3] = tm;
     surf[i * 2] = ro; surf[i * 2 + 1] = gl;
+    reg[i * 3] = g0; reg[i * 3 + 1] = g1; reg[i * 3 + 2] = g2;
   }
-  mesh.normal = normal; mesh.color = color; mesh.anim = anim; mesh.surf = surf;
+  mesh.normal = normal; mesh.color = color; mesh.anim = anim; mesh.surf = surf; mesh.reg = reg;
 }
 
 // ---------- swept tubes ----------
@@ -323,7 +326,7 @@ function buildTube({ ctrl, radii, o }) {
   const frames = curve.computeFrenetFrames(seg, false);
   const mat = o.mat || MAT.chitin, mat2 = o.mat2 || mat, from = o.from ?? 0.6;
   const a = o.anim || [0, 0, 0], at = o.animTip || a;
-  const position = [], normal = [], color = [], anim = [], surf = [], index = [];
+  const position = [], normal = [], color = [], anim = [], surf = [], index = [], reg = [];
   const col = new THREE.Color();
   const size = curve.getLength() || 1;
   const push = (p, n, t, shadeK) => {
@@ -332,12 +335,13 @@ function buildTube({ ctrl, radii, o }) {
     const m = u > 0.5 ? mat2 : mat;
     col.copy(mat.c).lerp(mat2.c, u);
     const no = 1 + (fbm(p.x * 13, p.y * 13, p.z * 13) - 0.5) * m.grain * 2.2;
-    const k = no * shadeK;
+    const k = no * shadeK * (0.6 + 0.4 * Math.min(1, t / 0.22));
     color.push(col.r * k, col.g * k, col.b * k);
     // weights ease in along the limb so the root stays welded to the body
     const w = Math.pow(t, o.ease ?? 0.8);
     anim.push(a[0], a[1] + (at[1] - a[1]) * w, a[2] + (at[2] - a[2]) * w, m.team);
     surf.push(m.rough, m.glow);
+    for (let i = 0; i < 3; i++) reg.push(mat.reg[i] + (mat2.reg[i] - mat.reg[i]) * u);
   };
   const p = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3();
   const rings = seg + 1;
@@ -372,18 +376,18 @@ function buildTube({ ctrl, radii, o }) {
       if (end) index.push(x, y, c); else index.push(y, x, c);
     }
   }
-  return { position, normal, color, anim, surf, index, size };
+  return { position, normal, color, anim, surf, reg, index, size };
 }
 
 function merge(parts, paint) {
   let nv = 0, ni = 0;
   for (const p of parts) { nv += p.position.length / 3; ni += p.index.length; }
   const position = new Float32Array(nv * 3), normal = new Float32Array(nv * 3), color = new Float32Array(nv * 3);
-  const anim = new Float32Array(nv * 4), surf = new Float32Array(nv * 2), index = new Uint32Array(ni);
+  const anim = new Float32Array(nv * 4), surf = new Float32Array(nv * 2), index = new Uint32Array(ni), reg = new Float32Array(nv * 3);
   let v = 0, i = 0;
   for (const p of parts) {
     position.set(p.position, v * 3); normal.set(p.normal, v * 3); color.set(p.color, v * 3);
-    anim.set(p.anim, v * 4); surf.set(p.surf, v * 2);
+    anim.set(p.anim, v * 4); surf.set(p.surf, v * 2); reg.set(p.reg, v * 3);
     for (let j = 0; j < p.index.length; j++) index[i++] = p.index[j] + v;
     v += p.position.length / 3;
   }
@@ -401,6 +405,9 @@ function merge(parts, paint) {
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   g.setAttribute('aAnim', new THREE.BufferAttribute(anim, 4));
   g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 2));
+  g.setAttribute('aReg', new THREE.BufferAttribute(reg, 3));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingBox();
-  g.computeBounding
+  g.computeBoundingSphere();
+  return g;
+}

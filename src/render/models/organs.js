@@ -8,13 +8,20 @@ const rnd = i => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5453; return v - 
 const polar = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
 const ring = (n, fn, off = 0) => { for (let i = 0; i < n; i++) fn((i + off) / n * TAU, i); };
 
-/** creeping root tubes plus a low flesh pad so organs grow out of the ground */
+/** creeping root tendrils and an uneven flesh skirt so organs grow out of the creep */
 function roots(s, R, n = 9, { pad = true, mat = MAT.flesh } = {}) {
-  if (pad) s.ell([0, -0.02, 0], [R * 0.82, R * 0.16, R * 0.82], { mat, k: 0.15 * R });
+  if (pad) {
+    s.ell([0, -0.04, 0], [R * 0.86, R * 0.15, R * 0.86], { mat, k: 0.18 * R });
+    ring(n, (a, i) => s.ell(polar(a + rnd(i + 2) * 0.4, R * (0.74 + rnd(i) * 0.18), -0.035),
+      [R * (0.24 + rnd(i + 7) * 0.14), R * 0.085, R * (0.2 + rnd(i + 3) * 0.12)], { mat, k: 0.16 * R }), 0.65);
+  }
   ring(n, (a, i) => {
-    const b = a + (rnd(i) - 0.5) * 0.5, L = R * (0.9 + rnd(i + 5) * 0.14);
-    s.tube([polar(a, R * 0.45, R * 0.14), polar(b, L * 0.75, R * 0.08), polar(a + (rnd(i + 9) - 0.5) * 0.3, L, -0.02)],
-      [R * 0.08, R * 0.05, R * 0.012], { mat, mat2: MAT.chitin, sides: 6, seg: 6, rib: 0.12 });
+    const b = a + (rnd(i) - 0.5) * 0.6, c = a + (rnd(i + 9) - 0.5) * 0.9, L = R * (1.02 + rnd(i + 5) * 0.3);
+    s.tube([polar(a, R * 0.45, R * 0.13), polar(b, R * 0.8, R * 0.07), polar(c, L, 0.012), polar(c + (rnd(i + 1) - 0.5) * 0.3, L * 1.14, -0.04)],
+      [R * 0.085, R * 0.055, R * 0.026, R * 0.004], { mat, mat2: MAT.chitin, sides: 5, seg: 8, rib: 0.14 });
+    // side rootlet
+    s.tube([polar(b, R * 0.8, R * 0.05), polar(b + 0.3, R * 1.0, 0.0), polar(b + 0.42, R * 1.14, -0.03)],
+      [R * 0.03, R * 0.018, R * 0.003], { mat: MAT.chitin, sides: 3, seg: 3 });
   }, 0.3);
 }
 
@@ -66,15 +73,17 @@ function gnawer() {
 function proboscis() {
   const s = new Sculpt();
   roots(s, 0.96, 8);
-  s.ell([0, 0.34, 0], [0.55, 0.4, 0.55], { mat: MAT.fleshT, anim: B });
-  s.ell([-0.3, 0.55, 0.22], [0.34, 0.34, 0.3], { mat: MAT.gland, k: 0.09, anim: [2, 0, 1.3] });
-  s.ell([-0.2, 0.48, -0.34], [0.28, 0.28, 0.26], { mat: MAT.gland, k: 0.09, anim: [4, 0, 1.3] });
-  // drinking trunk: rises then plunges back into the vent
-  s.tube([[0, 0.45, 0], [-0.06, 1.25, 0], [0.34, 1.72, 0], [0.72, 1.4, 0], [0.7, 0.55, 0], [0.64, -0.02, 0]], [0.3, 0.22, 0.18, 0.15, 0.12, 0.17],
-    { mat: MAT.raw, mat2: MAT.chitin, from: 0.7, sides: 10, seg: 26, rib: 0.1, anim: [0, 0, 0.5], animTip: [0, 0, 0] });
-  ring(5, (a) => s.tube([polar(a, 0.6, 0.02), polar(a, 0.62, 0.62), polar(a, 0.3, 0.95)], [0.13, 0.08, 0.012], { mat: MAT.chitinT, mat2: MAT.bone, from: 0.7, sides: 6, seg: 7 }), 0.5);
-  s.paint = hide(1.2, 0.2, 1.4);
-  return s.build({ tris: 5000, rough: 0.3 });
+  s.ell([0, 0.3, 0], [0.6, 0.34, 0.6], { mat: MAT.fleshT, anim: B });
+  ring(6, (a, i) => s.ell(polar(a, 0.34, 0.5), [0.24, 0.13, 0.17], { mat: MAT.chitinT, k: 0.02, rot: [0, -a, -0.45], anim: B }));
+  s.ell([0, 0.56, 0], [0.24, 0.2, 0.24], { mat: MAT.gland, k: 0.04, anim: [2, 0, 1.6] });
+  // three thin ringed drinking hoses arching out into the vent
+  ring(3, (a, i) => {
+    s.tube([polar(a, 0.2, 0.46), polar(a, 0.44, 0.92), polar(a + 0.1, 0.78, 0.9), polar(a + 0.16, 0.95, 0.4), polar(a + 0.2, 0.96, -0.04)],
+      [0.12, 0.09, 0.07, 0.06, 0.085], { mat: MAT.membrane, mat2: MAT.chitin, from: 0.8, sides: 8, seg: 22, rib: 0.16, anim: [i * 2, 0, 0.6], animTip: [i * 2, 0, 0] });
+    spike(s, [polar(a + 1.05, 0.5, 0.2), polar(a + 1.05, 0.82, 0.62), polar(a + 1.05, 0.7, 0.98)], 0.09, { sides: 6, seg: 6 });
+  }, 0.15);
+  s.paint = hide(1.2, 0.2, 0.9);
+  return s.build({ tris: 5500, rough: 0.35 });
 }
 
 function gizzard() {
@@ -139,18 +148,33 @@ function bilevat() {
 
 function helix() {
   const s = new Sculpt();
-  roots(s, 1.45, 12);
-  s.ell([0, 0.3, 0], [1.0, 0.4, 1.0], { mat: MAT.flesh });
-  s.horn([[0, 0.3, 0], [0.02, 1.2, 0], [0, 2.15, 0]], [0.5, 0.3, 0.14], { mat: MAT.strand, k: 0.08, anim: B });
+  roots(s, 1.42, 11);
+  // long low womb: a smooth cradle under an open double helix
+  s.ell([0, 0.2, 0], [1.22, 0.36, 0.74], { mat: MAT.fleshT, anim: B });
+  for (const sg of [1, -1]) s.horn([[-1.1, 0.2, 0.2 * sg], [0, 0.34, 0.66 * sg], [1.1, 0.2, 0.2 * sg]], [0.16, 0.24, 0.16], { mat: MAT.chitin, k: 0.04 });
+  const strand = (h, t) => {
+    const a = t * TAU * 1.5 + h * Math.PI, arch = Math.sin(t * Math.PI), w = 0.3 + arch * 0.24;
+    return [-1.22 + t * 2.44, 0.3 + arch * 0.8 + Math.cos(a) * w, Math.sin(a) * w * 1.15];
+  };
   for (let h = 0; h < 2; h++) {
-    const pts = [];
-    for (let i = 0; i <= 16; i++) { const t = i / 16, a = t * TAU * 1.6 + h * Math.PI; pts.push(polar(a, 0.95 - t * 0.55 + Math.sin(t * Math.PI) * 0.12, t * 2.5)); }
-    s.tube(pts, t => 0.24 * (1 - t * 0.75), { mat: h ? MAT.fleshT : MAT.pale, mat2: MAT.chitinT, from: 0.55, sides: 9, seg: 44, rib: 0.1, anim: [h * 3, 0.03, 0.4] });
+    const pts = Array.from({ length: 21 }, (_, i) => strand(h, i / 20));
+    s.tube(pts, t => 0.085 + Math.sin(t * Math.PI) * 0.06, { mat: h ? MAT.plate : MAT.strand, mat2: h ? MAT.plate : MAT.strand, sides: 8, seg: 44, rib: 0.15, anim: [h * 3, 0.02, 0.4] });
   }
-  for (let i = 0; i < 9; i++) { const t = (i + 1) / 11, a = t * TAU * 1.6; const r = 0.95 - t * 0.55 + Math.sin(t * Math.PI) * 0.12; s.tube([polar(a, r, t * 2.5), [0, t * 2.5 + 0.08, 0], polar(a + Math.PI, r, t * 2.5)], [0.05, 0.035, 0.05], { mat: MAT.membrane, sides: 5, seg: 8, anim: [i, 0, 1] }); }
-  s.ball([0, 2.38, 0], 0.22, { mat: MAT.strand, k: 0.02, anim: [0, 0, 2] });
-  ring(5, a => spike(s, [polar(a, 1.05, 0.1), polar(a, 1.35, 0.75), polar(a, 1.05, 1.25)], 0.14, { sides: 7, seg: 8 }), 0.5);
-  return s.build({ tris: 8500 });
+  for (let i = 1; i < 12; i++) {
+    const t = i / 12;
+    s.tube([strand(0, t), strand(1, t)], [0.028, 0.014, 0.028], { mat: MAT.bone, sides: 4, seg: 3, anim: [i, 0.02, 0] });
+  }
+  [[-0.56, 0.6, 0, 0.23], [0.02, 0.66, 0, 0.3], [0.58, 0.58, 0, 0.21]].forEach(([x, y, z, r], i) => {
+    s.ell([x, y, z], [r * 1.1, r, r * 0.95], { mat: MAT.gland, k: 0.015, anim: [i * 2, 0, 1.8] });
+    s.ell([x + 0.04, y + r * 0.78, z], [r * 0.5, r * 0.3, r * 0.26], { mat: MAT.raw, k: 0.03, anim: [i * 2, 0, 1.8] });
+  });
+  // three pairs of bone tusks arching over from the flanks
+  for (let i = 0; i < 3; i++) for (const sg of [1, -1]) {
+    const x = -0.72 + i * 0.72, h = i === 1 ? 1.55 : 1.2;
+    s.tube([[x, 0.05, 1.08 * sg], [x, h * 0.62, 1.14 * sg], [x, h * 1.02, 0.74 * sg], [x + 0.04, h * 1.06, 0.3 * sg]], [0.14, 0.1, 0.055, 0.006],
+      { mat: MAT.boneD, mat2: MAT.bone, from: 0.4, sides: 6, seg: 11 });
+  }
+  return s.build({ tris: 9500, rough: 0.2 });
 }
 
 function broodpit() {
@@ -234,6 +258,7 @@ function mortar() {
   h.horn([[-0.05, 0.08, 0], [0.2, 0.42, 0], [0.48, 0.75, 0]], [0.27, 0.19, 0.22], { mat: MAT.chitin, k: 0.06 });
   h.ball([0.54, 0.83, 0], 0.16, { mat: MAT.black, sub: true, k: 0.03 });
   h.ball([0.45, 0.72, 0], 0.1, { mat: MAT.acid, k: 0.008 });
+  for (const z of [1, -1]) h.tube([[-0.25, 0.25, 0.3 * z], [0.15, 0.6, 0.27 * z], [0.55, 0.92, 0.22 * z]], [0.06, 0.045, 0.012], { mat: MAT.boneD, mat2: MAT.bone, sides: 5, seg: 8 });
   for (let i = 0; i < 3; i++) { const t = 0.3 + i * 0.25; h.ball([-0.05 + t * 0.55, 0.08 + t * 0.7, 0], 0.235 - i * 0.012, { mat: MAT.chitinT, k: 0.01 }); }
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, x = 0.49 - Math.cos(a) * 0.13, y = 0.77 + Math.cos(a) * 0.1, z = Math.sin(a) * 0.19; spike(h, [[x, y, z], [x + 0.13 - Math.cos(a) * 0.05, y + 0.18 + Math.cos(a) * 0.04, z * 1.3]], 0.045); }
   s.paint = hide(1, 0.2, 0.8);
@@ -255,11 +280,17 @@ function carapace() {
 
 function polyp() {
   const s = new Sculpt();
-  roots(s, 0.5, 6);
-  s.horn([[0, 0.02, 0], [0.04, 0.35, 0], [-0.02, 0.62, 0]], [0.2, 0.11, 0.1], { mat: MAT.fleshT, k: 0.06 });
-  s.ell([-0.02, 0.8, 0], [0.24, 0.27, 0.24], { mat: MAT.gland, k: 0.05, anim: [0, 0, 1.8] });
-  ring(5, (a, i) => s.tube([polar(a, 0.12, 0.62), polar(a, 0.34, 0.86), polar(a, 0.24, 1.14)], [0.07, 0.045, 0.008], { mat: MAT.chitinT, mat2: MAT.membrane, sides: 6, seg: 8, anim: [i, 0, 0], animTip: [i, 0.12, 0] }));
-  return s.build({ tris: 3000 });
+  roots(s, 0.52, 7);
+  s.ell([0, 0.08, 0], [0.34, 0.18, 0.34], { mat: MAT.fleshT, k: 0.08 });
+  // low cluster of spore pods splitting open
+  [[0.1, 0.02, 0.24], [-0.17, 0.15, 0.17], [-0.08, -0.19, 0.14]].forEach(([x, z, r], i) => {
+    s.ell([x, 0.14 + r * 0.7, z], [r, r * 0.85, r], { mat: MAT.fleshT, k: 0.04, anim: [i * 2, 0, 1.4] });
+    s.ball([x, 0.14 + r * 1.55, z], r * 0.62, { mat: MAT.black, sub: true, k: 0.02 });
+    s.ball([x, 0.14 + r * 0.95, z], r * 0.4, { mat: MAT.gland, k: 0.008, anim: [i * 2, 0, 1.4] });
+    ring(4, a => s.tube([[x + Math.cos(a) * r * 0.55, 0.14 + r * 1.15, z + Math.sin(a) * r * 0.55], [x + Math.cos(a) * r * 1.1, 0.14 + r * 1.55, z + Math.sin(a) * r * 1.1], [x + Math.cos(a) * r * 1.55, 0.14 + r * 1.35, z + Math.sin(a) * r * 1.55]],
+      [r * 0.2, r * 0.11, 0.004], { mat: MAT.chitinT, mat2: MAT.pale, sides: 4, seg: 4, anim: [i + a, 0, 0], animTip: [i + a, 0.08, 0] }), i * 0.3);
+  });
+  return s.build({ tris: 3000, rough: 0.4 });
 }
 
 function mender() {
@@ -277,15 +308,20 @@ function mender() {
 function synapse() {
   const s = new Sculpt();
   roots(s, 0.98, 8);
-  s.ell([0, 0.26, 0], [0.55, 0.34, 0.55], { mat: MAT.fleshT, anim: B });
-  s.horn([[0, 0.25, 0], [0.08, 1.0, 0], [-0.04, 1.75, 0]], [0.26, 0.13, 0.09], { mat: MAT.pale, k: 0.1, n: 10 });
-  for (let i = 0; i < 6; i++) s.ell([0.06 - i * 0.012, 0.6 + i * 0.2, 0], [0.22 - i * 0.015, 0.045, 0.22 - i * 0.015], { mat: MAT.chitinT, k: 0.015 });
-  s.ball([-0.05, 1.95, 0], 0.23, { mat: MAT.gel, k: 0.03, anim: [0, 0, 1.5] });
-  ring(5, (a, i) => {
-    s.tube([polar(a, 0.08, 1.7), polar(a, 0.48, 1.9), polar(a, 0.6, 2.25), polar(a, 0.34, 2.5)], [0.065, 0.045, 0.028, 0.006], { mat: MAT.chitin, mat2: MAT.gel, from: 0.8, sides: 5, seg: 10, anim: [i, 0, 0], animTip: [i, 0.15, 0] });
-    s.tube([polar(a, 0.1, 1.3), polar(a + 0.3, 0.55, 0.8), polar(a + 0.6, 0.85, 0.0)], [0.035, 0.028, 0.04], { mat: MAT.membrane, sides: 4, seg: 8 });
+  s.ell([0, 0.24, 0], [0.55, 0.32, 0.55], { mat: MAT.fleshT, anim: B });
+  // antler-like dendrite tree with nerve nodes at the forks
+  ring(3, (a, i) => {
+    const fork = polar(a, 0.34, 1.15 + i * 0.12);
+    s.tube([polar(a, 0.2, 0.3), polar(a, 0.14, 0.75), fork], [0.14, 0.085, 0.07], { mat: MAT.pale, sides: 7, seg: 9, knuckle: 3, anim: [i, 0.015, 0] });
+    s.ball(fork, 0.11, { mat: MAT.gel, k: 0.03, anim: [i * 2, 0, 1.5] });
+    for (const d of [-0.7, 0.55]) {
+      const tip = polar(a + d, 0.72, 1.75 + rnd(i + d) * 0.35);
+      s.tube([fork, polar(a + d * 0.6, 0.62, 1.4), tip], [0.055, 0.035, 0.012], { mat: MAT.pale, mat2: MAT.chitin, sides: 5, seg: 8, anim: [i, 0.015, 0], animTip: [i + d, 0.09, 0] });
+      s.tube([polar(a + d * 0.6, 0.62, 1.4), polar(a + d * 1.3, 0.78, 1.52)], [0.026, 0.004], { mat: MAT.chitin, sides: 4, seg: 3, anim: [i, 0.04, 0] });
+    }
+    s.tube([polar(a, 0.2, 0.75), polar(a + 0.5, 0.6, 0.55), polar(a + 0.8, 0.9, 0.0)], [0.035, 0.028, 0.04], { mat: MAT.membrane, sides: 4, seg: 8 });
   }, 0.3);
-  return s.build({ tris: 4500 });
+  return s.build({ tris: 4800, rough: 0.3 });
 }
 
 function siphon() {
@@ -311,11 +347,14 @@ function ganglion() {
 
 function valve() {
   const s = new Sculpt();
-  for (const z of [1, -1]) s.ell([0, 0.16, 0.22 * z], [0.3, 0.24, 0.19], { mat: MAT.chitinT, k: 0.03, anim: B });
-  s.ell([0, 0.1, 0], [0.34, 0.14, 0.22], { mat: MAT.flesh, anim: B });
+  s.ell([0, 0.1, 0], [0.36, 0.16, 0.32], { mat: MAT.flesh, anim: B });
   s.tube([[-0.52, 0.09, 0], [0.52, 0.09, 0]], [0.14, 0.14], { mat: MAT.fleshT, sides: 9, seg: 10, rib: 0.14 });
-  // pointer fang marks the filtered direction
-  spike(s, [[0.1, 0.3, 0], [0.3, 0.42, 0], [0.5, 0.3, 0]], 0.08);
+  // overlapping chevron shutters pointing the filtered way
+  for (let i = 0; i < 3; i++) {
+    const x = -0.24 + i * 0.2, w = 0.34 - i * 0.07;
+    s.tube([[x - 0.12, 0.08, -w], [x, 0.3, -w * 0.45], [x + 0.14, 0.33, 0], [x, 0.3, w * 0.45], [x - 0.12, 0.08, w]], [0.03, 0.06, 0.07, 0.06, 0.03],
+      { mat: i === 2 ? MAT.boneD : MAT.chitinT, sides: 5, seg: 12, anim: [i, 0, 0.6] });
+  }
   return s.build({ tris: 1800 });
 }
 
@@ -324,6 +363,7 @@ function tendon() {
   s.ell([-0.08, 0.14, 0], [0.36, 0.24, 0.32], { mat: MAT.fleshT, anim: B });
   s.horn([[-0.1, 0.2, 0], [0.08, 0.5, 0], [0.34, 0.5, 0]], [0.18, 0.12, 0.13], { mat: MAT.chitin, k: 0.05 });
   s.ball([0.44, 0.49, 0], 0.09, { mat: MAT.black, sub: true });
+  for (const z of [0.1, -0.1]) spike(s, [[0.3, 0.56, z], [0.5, 0.62, z * 1.3], [0.62, 0.48, z * 0.6]], 0.05);
   for (const z of [0.13, -0.13]) s.tube([[-0.34, 0.06, z * 2], [-0.1, 0.56, z * 1.4], [0.3, 0.6, z]], [0.07, 0.045, 0.03], { mat: MAT.membrane, mat2: MAT.bone, sides: 6, seg: 9 });
   s.tube([[-0.52, 0.09, 0], [-0.2, 0.12, 0]], [0.14, 0.15], { mat: MAT.fleshT, sides: 9, seg: 6, rib: 0.14 });
   return s.build({ tris: 1800 });

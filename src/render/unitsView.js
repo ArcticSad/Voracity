@@ -12,6 +12,8 @@ export function createUnitsView(ctx, world) {
   const scene = ctx.scene, local = ctx.localTeam ?? 0;
   const time = { value: 0 };
   const colors = teamColors(world);
+  // ground discs use a punchier version of the team colour so sides read in a melee
+  const discColors = colors.map((c, i) => i === 2 ? c : c.clone().offsetHSL(0, 0.25, i === local ? 0.04 : 0.1));
   const pools = new Map(), state = new Map(), corpses = [];
   const overlay = createOverlay(scene);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3();
@@ -74,6 +76,7 @@ export function createUnitsView(ctx, world) {
       pool.push(st.matrix, colors[u.team], st.phase, st.move, u.atk || 0, st.flash, 0);
 
       const selected = selection?.has(u.id), hostile = u.team !== local;
+      if (u.team !== 2) overlay.disc(x, ground, y, radius * 1.25 + 0.14, discColors[u.team], qTilt);
       if (selected) overlay.ring(x, ground, y, radius * 1.35 + 0.12, hostile);
       if (selected || u.hp < u.maxHp - 0.5) overlay.bar(x, p.y + model.height + 0.18, y, radius * 1.6 + 0.2, u.hp / u.maxHp, hostile);
       st.drawn = frame;
