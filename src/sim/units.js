@@ -2,7 +2,7 @@
 import { UNITS, NEUTRAL_AGGRO, NEUTRAL_LEASH } from '../config/units.js';
 import { has } from './mods.js';
 import { emit } from './util.js';
-import { syncGrid, navState, resetBudget, getField, walkLine, nearestOpen, solidAt, rebuildHash, queryUnits } from './pathing.js';
+import { syncGrid, navState, resetBudget, getField, walkLine, nearestOpen, solidAt, rebuildHash, queryUnits, blocksAt, solidTeam } from './pathing.js';
 import {
   prepareCombat, stats, findTarget, lookup, alive, isBuilding, isTurret, canSee, edgeDist, damageUnit, damageBuilding, splash,
 } from './combat.js';
@@ -169,7 +169,7 @@ function steer(world, nav, u, def, dx, dy, gx, gy, dt, speed) {
     const r = bodyR(def.radius) * 0.85;
     u.losT -= dt;
     if (u.losT <= 0 || Math.abs(u.losX - dx) + Math.abs(u.losY - dy) > 0.8) {
-      u.los = walkLine(nav, u.x, u.y, dx, dy, r);
+      u.los = walkLine(nav, u.x, u.y, dx, dy, r, u.team);
       u.losT = 0.2;
       u.losX = dx; u.losY = dy;
     }
@@ -187,13 +187,13 @@ function steer(world, nav, u, def, dx, dy, gx, gy, dt, speed) {
           if (node < 0) break;
           const nx = (node % W) + 0.5, ny = ((node / W) | 0) + 0.5;
           const v = nav.solid[node];
-          if (v >= 2 && v - 2 !== u.team) {
+          if (v >= 2 && solidTeam(v) !== u.team) {
             // sealed in: chew through
             if (i === 0) u.blockId = world.occ[node];
             if (i === 0) { tx = nx; ty = ny; }
             break;
           }
-          if (i > 0 && !walkLine(nav, u.x, u.y, nx, ny, r)) break;
+          if (i > 0 && !walkLine(nav, u.x, u.y, nx, ny, r, u.team)) break;
           tx = nx; ty = ny;
         }
       }
@@ -491,20 +491,21 @@ function separate(world, list) {
   }
 }
 
-function collide(world, nav, u, def) {
+function collide(world, nav, u, def, dt) {
   u.x = Math.max(def.radius, Math.min(world.W - def.radius, u.x));
   u.y = Math.max(def.radius, Math.min(world.H - def.radius, u.y));
   if (def.fly) return;
-  if (solidAt(nav, u.x, u.y)) {
-    // never rest inside rock or an organ
-    if (!solidAt(nav, u.px, u.py)) { u.x = u.px; u.y = u.py; }
+  if (blocksAt(nav, u.x, u.y, u.team)) {
+    // never rest inside rock, a wall or a foreign organ
+    if (!blocksAt(nav, u.px, u.py, u.team)) { u.x = u.px; u.y = u.py; }
     else ({ x: u.x, y: u.y } = nearestOpen(nav, u.x, u.y));
   }
   const r = bodyR(def.radius);
+  const okX = u.x, okY = u.y;
   const tx = Math.floor(u.x), ty = Math.floor(u.y);
   for (let cy = ty - 1; cy <= ty + 1; cy++) {
     for (let cx = tx - 1; cx <= tx + 1; cx++) {
-      if ((cx === tx && cy === ty) || !solidAt(nav, cx + 0.5, cy + 0.5)) continue;
+      if ((cx === tx && cy === ty) || !blocksAt(nav, cx + 0.5, cy + 0.5, u.team)) continue;
       const nx = Math.max(cx, Math.min(cx + 1, u.x)), ny = Math.max(cy, Math.min(cy + 1, u.y));
       const dx = u.x - nx, dy = u.y - ny, d = Math.hypot(dx, dy);
       if (d >= r || d < 1e-6) continue;
@@ -512,6 +513,20 @@ function collide(world, nav, u, def) {
       u.y = ny + (dy / d) * r;
     }
   }
+  // crossing own flesh is fine, stopping there is not: ease the body out
+  if (!u.wx && !u.wy && solidAt(nav, u.x, u.y)) {
+    const out = nearestOpen(nav, u.x, u.y);
+    const dx = out.x - u.x, dy = out.y - u.y, d = Math.hypot(dx, dy);
+    if (d > 1e-4) {
+      const step = Math.min(d, 2.5 * dt);
+      // straight out, or round by one axis if the diagonal would clip something shut
+      const sx = (dx / d) * step, sy = (dy / d) * step;
+      if (!blocksAt(nav, u.x + sx, u.y + sy, u.team)) { u.x += sx; u.y += sy; }
+      else if (sx && !blocksAt(nav, u.x + sx, u.y, u.team)) u.x += sx;
+      else if (sy && !blocksAt(nav, u.x, u.y + sy, u.team)) u.y += sy;
+    }
+  }
+  if (blocksAt(nav, u.x, u.y, u.team)) { u.x = okX; u.y = okY; }
 }
 
 export function stepUnits(world, dt) {
@@ -573,7 +588,7 @@ export function stepUnits(world, dt) {
   for (const u of list) {
     if (u.dead) continue;
     const def = UNITS[u.kind];
-    collide(world, nav, u, def);
+    collide(world, nav, u, def, dt);
     const moved = Math.hypot(u.x - u.px, u.y - u.py) / dt;
     u.moving = moved > 0.4;
     // shoved idle units stay where they were put

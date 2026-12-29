@@ -38,6 +38,9 @@ export function recompute(world, teamId) {
 
   for (const id of team.affixes ?? []) if (AFFIX_BY_ID[id]) apply(AFFIX_BY_ID[id]);
 
+  // a gentle rival (difficulty below 1) is grown from softer flesh
+  if (team.soft < 1) mods.mul['build.hp'] = (mods.mul['build.hp'] ?? 1) * team.soft;
+
   team.mods = mods;
   team.flags = flags;
   const old = team.powers ?? [];

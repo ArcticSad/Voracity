@@ -69,7 +69,8 @@ function invariants(w, where) {
     if (!(u.x >= 0 && u.y >= 0 && u.x < w.W && u.y < w.H)) bad.push(`${u.kind} at ${u.x},${u.y}`);
     else if (!UNITS[u.kind].fly) {
       const i = Math.floor(u.y) * w.W + Math.floor(u.x), b = w.buildings.get(w.occ[i]);
-      if (w.map.tile[i] || (b && BUILDINGS[b.kind].cat !== 'logistics')) bad.push(`${u.kind} inside ${b?.kind ?? 'rock'}`);
+      // the brood crosses its own living organs; rock, walls and foreign organs stay shut
+      if (w.map.tile[i] || (b && BUILDINGS[b.kind].cat !== 'logistics' && (b.team !== u.team || b.kind === 'carapace'))) bad.push(`${u.kind} inside ${b?.kind ?? 'rock'}`);
     }
   }
   stepPsyche(w);

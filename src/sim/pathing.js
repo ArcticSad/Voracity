@@ -6,6 +6,8 @@ const MAX_FIELDS = 64;
 const FIELDS_PER_TICK = 2; // one whole-map Dijkstra is a few ms
 const ORGAN_COST = 60; // extra cost for chewing through an enemy organ tile
 const CELL = 2;
+const OWN_COST = 3;    // the brood slips through its own living flesh, but prefers open ground
+const WALL = 8;        // solid code of a wall: it stops its own side too
 
 function state(world) {
   let s = states.get(world);
@@ -13,7 +15,7 @@ function state(world) {
     const n = world.W * world.H;
     s = {
       W: world.W, H: world.H,
-      solid: new Uint8Array(n), // 0 open, 1 terrain, 2+team organ
+      solid: new Uint8Array(n), // 0 open, 1 terrain, 2+team organ, WALL+team wall
       occCopy: new Int32Array(n).fill(-1),
       version: 0, fields: new Map(), budget: FIELDS_PER_TICK,
       want: new Set(), // fields asked for when the budget was gone, first come first served
@@ -39,7 +41,7 @@ export function syncGrid(world) {
     let v = tile[i] !== 0 ? 1 : 0;
     if (!v && id) {
       const b = world.buildings.get(id);
-      if (b && (BUILDINGS[b.kind]?.cat !== 'logistics' || b.kind === 'ventricle')) v = 2 + b.team;
+      if (b && (BUILDINGS[b.kind]?.cat !== 'logistics' || b.kind === 'ventricle')) v = (b.kind === 'carapace' ? WALL : 2) + b.team;
     }
     if (v !== s.solid[i]) { s.solid[i] = v; changed = true; }
   }
@@ -76,15 +78,21 @@ export function solidAt(s, x, y) {
   return s.solid[ty * s.W + tx];
 }
 
-/** Can a body of radius r walk the straight segment? */
-export function walkLine(s, x0, y0, x1, y1, r = 0.3) {
+/** Team that owns the organ behind a solid code. */
+export const solidTeam = (v) => (v >= WALL ? v - WALL : v - 2);
+const stops = (v, team) => v !== 0 && v !== 2 + team;
+/** Does the tile under (x,y) stop a body of this team? Own organs (not walls) let it through. */
+export function blocksAt(s, x, y, team) { return stops(solidAt(s, x, y), team); }
+
+/** Can a body of radius r walk the straight segment? Without a team every organ is in the way. */
+export function walkLine(s, x0, y0, x1, y1, r = 0.3, team = -9) {
   const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
-  if (d < 1e-6) return !solidAt(s, x1, y1);
+  if (d < 1e-6) return !blocksAt(s, x1, y1, team);
   const n = Math.ceil(d / 0.35);
   const ox = (-dy / d) * r, oy = (dx / d) * r;
   for (let i = 1; i <= n; i++) {
     const x = x0 + (dx * i) / n, y = y0 + (dy * i) / n;
-    if (solidAt(s, x + ox, y + oy) || solidAt(s, x - ox, y - oy)) return false;
+    if (blocksAt(s, x + ox, y + oy, team) || blocksAt(s, x - ox, y - oy, team)) return false;
   }
   return true;
 }
@@ -143,14 +151,15 @@ function compute(s, goal, team) {
     if (key > dist[node]) continue;
     const x = node % W, y = (node / W) | 0;
     // stepping from a neighbour INTO this node pays this node's organ cost
-    const extra = solid[node] >= 2 ? ORGAN_COST : 0;
+    const at = solid[node];
+    const extra = at < 2 ? 0 : solidTeam(at) === team ? (at >= WALL ? 0 : OWN_COST) : ORGAN_COST;
     for (let d = 0; d < 8; d++) {
       const ax = x + NX[d], ay = y + NY[d];
       if (ax < 0 || ay < 0 || ax >= W || ay >= H) continue;
       const m = ay * W + ax;
       const v = solid[m];
-      if (v === 1 || (v >= 2 && (team > 1 || v - 2 === team))) continue;
-      if (d >= 4 && (solid[y * W + ax] || solid[ay * W + x])) continue; // no corner cutting
+      if (v === 1 || (v >= 2 && (team > 1 || v === WALL + team))) continue;
+      if (d >= 4 && (stops(solid[y * W + ax], team) || stops(solid[ay * W + x], team))) continue; // no corner cutting
       const nd = key + (d < 4 ? 10 : 14) + extra;
       if (nd < dist[m]) { dist[m] = nd; next[m] = node; push(m, nd); }
     }

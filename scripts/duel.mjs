@@ -1,16 +1,20 @@
 // Headless bot-vs-bot battles: the balance harness.
 // node scripts/duel.mjs --seeds 1-4 --biome dunes --size 112 --a choir --b rot --diff 1 --minutes 20 [--json]
 // --diffA / --diffB give one side its own difficulty.
+// --proxy makes side A a stand-in for a mid-skill human (slow, no scouting or flanking); --boons N
+// gives it N random evolutions; --boss makes side B the boss fight.
 // --rush makes side A a scripted early rusher: tier 1 only, everything at the Heart from 3:30.
 import { fileURLToPath } from 'node:url';
 import { World, DT } from '../src/sim/world.js';
 import { createAI } from '../src/sim/ai/ai.js';
+import { rollBoons } from '../src/config/boons.js';
+import { mulberry32 } from '../src/sim/util.js';
 
 function parseArgs(argv) {
-  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false, rush: false };
+  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false, rush: false, proxy: false, boss: false, boons: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i].replace(/^--/, '');
-    if (k === 'json' || k === 'rush') o[k] = true;
+    if (k === 'json' || k === 'rush' || k === 'proxy' || k === 'boss') o[k] = true;
     else if (k in o) o[k] = typeof o[k] === 'number' ? Number(argv[++i]) : argv[++i];
   }
   const [lo, hi] = String(o.seeds).split('-').map(Number);
@@ -18,11 +22,12 @@ function parseArgs(argv) {
   return o;
 }
 
-export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false } = {}) {
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0 } = {}) {
   const skill = [diffA || diff, diffB || diff];
   const ais = [];
-  const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0 }); ais[id] = ai; return ai; };
-  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: diff, aiFactory, start: { biomass: 220, calcite: 80 } });
+  const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill, aiFactory, boss,
+    boons: [boons ? rollBoons(mulberry32(seed * 31 + 5), { boons: [] }, boons) : [], []], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
   const aiMs = [0, 0];

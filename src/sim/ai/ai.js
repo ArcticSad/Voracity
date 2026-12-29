@@ -21,11 +21,14 @@ export function createAI(world, teamId, opts = {}) {
   const layout = new Layout(world, teamId);
   const army = new Army(world, teamId, params, rng, difficulty);
   army.rushAt = opts.rush ?? 0;
+  army.proxy = !!opts.proxy;
+  const slow = opts.proxy ? 2.5 : 1;
+  const gentle = army.gentle;
   const projects = [];
   const bad = new Map();      // extractor spots that could not be routed
   const cooldown = new Map(); // goal id -> time it may be tried again
   const heading = new Map(), headingAt = new Map(); // resource -> patch the polyp chain is growing toward
-  const thinkEvery = 0.6 / Math.max(0.3, difficulty);
+  const thinkEvery = (opts.proxy ? 2.5 : 1) * 0.6 / Math.max(0.3, difficulty);
   let thinkT = 0.3 + teamId * 0.25, armyT = 0.2 + teamId * 0.15;
   let pauseUntil = 0, pauseReady = 0;
   let cramped = -1e9;         // last time an organ found no room
@@ -120,6 +123,8 @@ export function createAI(world, teamId, opts = {}) {
   // ---------------- expansion ----------------
 
   function* expand(res, reserved) {
+    // gentle minds are late to spread beyond their doorstep
+    if (world.time < 330 * gentle && res !== 'biomass' && res !== 'calcite') return 'skip';
     const h = layout.heart, foe = world.map.starts[1 - teamId];
     const mine = teamId + 1;
     if (projects.some((p) => p.kind === 'polyp' && organOf(p) && organOf(p).progress < 1)) return 'wait';
@@ -274,7 +279,7 @@ export function createAI(world, teamId, opts = {}) {
     const apex = done('cortex') && done('bilevat') && t > (difficulty < 1 ? 840 : techT(420));
     if (bri >= 1 && ich >= 1 && vat < 1) add(83, 'bilevat', consumerGoal('bilevat', ['brimstone', 'ichor']), true);
     if (giz >= 1 && dens >= 1 && giz < 2 && t > 270) add(68, 'gizzard2', consumerGoal('gizzard', ['calcite', 'biomass']), true);
-    if (pits >= 1 && pits < 2 && t > (difficulty < 1 ? 270 : 210 - params.aggression * 60)) {
+    if (pits >= 1 && pits < 2 && gentle < 1 && t > (difficulty < 1 ? 270 : 210 - params.aggression * 60)) {
       add(66, 'pit2', hatchGoal('broodpit', 'quill'));
     }
     // banked meat means too few throats to feed
@@ -333,6 +338,9 @@ export function createAI(world, teamId, opts = {}) {
     let fry = 0;
     for (const u of army.mine) if (u.kind === 'skitter' || u.kind === 'quill') fry++;
     const crowded = !army.threat && t > 540 && fry > team.psycheCap * 0.4 && done('warden') > 0;
+    // a gentle rival keeps its mind small: 22 psyche of bodies early, 40 later
+    const room = t < 480 ? 22 : t < 780 ? 40 : 60;
+    const full = gentle > 0 && (world.used?.[teamId] ?? team.psyche) >= room + (1 - gentle) * 60;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
@@ -347,6 +355,7 @@ export function createAI(world, teamId, opts = {}) {
       if (want === 'skitter' && pool('calcite') > 500 && pool('biomass') < 250) want = 'quill';
       if ((brutes || crowded) && p.kind === 'broodpit') want = null;
       if (want && owed && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
+      if (full) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
     }
     // calcite is what every new siphon costs: shut the calcite taps while it is being saved
@@ -415,7 +424,7 @@ export function createAI(world, teamId, opts = {}) {
       thinkT -= dt;
       let spent = 0;
       if (armyT <= 0) {
-        armyT = Math.max(0.4, 0.5 / difficulty);
+        armyT = slow * Math.max(0.4, 0.5 / difficulty);
         army.step();
         spent = 1.5;
       }

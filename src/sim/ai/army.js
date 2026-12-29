@@ -59,6 +59,10 @@ export class Army {
     this.final = false;
     this.allIn = false;
     this.packAt = 0;
+    // 1 for a rival at 0.8 or below, fading out by 1.0
+    this.gentle = Math.max(0, Math.min(1, (1 - difficulty) / 0.2));
+    this.proxy = false; // stand-in for a mid-skill human: no scout, no flank, slow to react
+    this.threatSince = null;
     this.rushAt = 0; // scripted opponent: nothing moves before this, then everything, for ever
   }
 
@@ -205,6 +209,10 @@ export class Army {
     const { world } = this, t = world.time;
     this.observe();
     this.findThreat();
+    if (this.proxy) {
+      if (!this.threat) this.threatSince = null;
+      else if (t - (this.threatSince ??= t) < 8) this.threat = null;
+    }
     const alive = new Map(this.mine.map((u) => [u.id, u]));
     const group = (set) => {
       const out = [];
@@ -226,7 +234,7 @@ export class Army {
     }
 
     // scouting
-    if (!this.scout && t >= this.scoutAt) {
+    if (!this.proxy && !this.scout && t >= this.scoutAt) {
       const s = home.find((u) => u.kind === 'skitter' || u.kind === 'stinger');
       if (s) {
         this.scout = s.id;
@@ -248,7 +256,7 @@ export class Army {
     // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
     const pace = Math.min(1, this.difficulty);
     this.escalation = Math.max(0, Math.min(1, (t * pace - 720) / 180));
-    this.allIn = !this.rushAt && t * pace > 900;
+    this.allIn = !this.rushAt && !this.gentle && t * pace > 900;
 
     // defence first
     if (this.threat && !this.allIn) {
@@ -294,7 +302,7 @@ export class Army {
   stepWave(home, wave, rally) {
     const { world, params } = this, t = world.time;
     const esc = this.escalation;
-    this.final = t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720);
+    this.final = !this.gentle && (t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720));
     const rushing = this.rushAt > 0 && t >= this.rushAt;
     if (rushing) this.final = true;
     if (this.allIn || rushing) {
@@ -325,7 +333,7 @@ export class Army {
       const need = Math.min(900, 220 + this.waves * 180 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
       const ratio = (1.55 - params.aggression * 0.35) * (1 - 0.45 * esc);
-      const eager = !this.rushAt && t >= first && ready.length >= 6
+      const eager = !this.rushAt && t >= first && ready.length >= 6 && t - this.lastWave >= 150 * this.gentle
         && (readyStr >= Math.max(need, known * ratio)
           || (capped && readyStr > need * 0.5)
           || (t - this.lastWave > 150 && readyStr >= need * 0.8 && readyStr > known * 0.7)
@@ -345,9 +353,11 @@ export class Army {
         // early waves leave a few bodies at home against a rush
         const keep = t < 480 && !this.final ? Math.floor(ready.length * 0.25) : 0;
         if (keep) ready.splice(0, keep);
+        // gentle minds send a little at a time
+        if (this.gentle) ready.length = Math.min(ready.length, Math.round(8 + this.waves * 2 + (1 - this.gentle) * 30));
         for (const u of ready) this.wave.add(u.id);
         this.waveStart = readyStr;
-        this.flank = this.chooseFlank();
+        this.flank = this.proxy ? null : this.chooseFlank();
         delete this.orderAt.wave;
         wave = ready;
       }
@@ -357,7 +367,7 @@ export class Army {
     const c = centroid(wave);
     const str = sumStr(wave);
     // reinforce with fresh batches
-    if (!this.threat && (this.final ? home.length >= 12 : home.length >= 10 && sumStr(home) > 260)) {
+    if (!this.threat && !this.gentle && (this.final ? home.length >= 12 : home.length >= 10 && sumStr(home) > 260)) {
       for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
     }
     if (this.flank && (dist(c.x, c.y, this.flank.x, this.flank.y) < 10 || dist(c.x, c.y, this.foe.x, this.foe.y) < 34)) this.flank = null;
@@ -397,7 +407,7 @@ export class Army {
       if (t > this.harassUntil) { this.harass.clear(); delete this.orderAt.harass; }
       return;
     }
-    if (this.rushAt || params.aggression < 0.6 || t < this.harassAt || this.threat) return;
+    if (this.rushAt || this.gentle || params.aggression < 0.6 || t < this.harassAt || this.threat) return;
     const raiders = home.filter((u) => (u.kind === 'skitter' || u.kind === 'stinger') && !this.wave.has(u.id) && !this.clearing.has(u.id));
     if (raiders.length < 9) return;
     const soft = [...this.seenOrgans.values()].filter((o) => (o.kind === 'gnawer' || o.kind === 'proboscis' || o.kind === 'polyp')

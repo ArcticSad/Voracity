@@ -77,6 +77,8 @@ export class World {
       team.strain = STRAINS[team.strain] ? team.strain : team.id === 0 ? 'choir' : 'rot';
       team.boons = [...(boons[team.id] ?? [])];
       team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
+      const skill = opts.skill?.[team.id] ?? difficulty;
+      team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 1 - (1 - skill) * 1.1)) : 1;
       recompute(this, team.id);
       // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
       if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
