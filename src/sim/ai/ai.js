@@ -317,6 +317,9 @@ export function createAI(world, teamId, opts = {}) {
       || (p.role === 'stinger' && pool('neurogel') > 60));
     const plate = pool('chitin');
     glut = plate > 140 || (glut && plate > 60);
+    // the apex organs: whatever would drink their price waits for them, however long it takes
+    const owed = !army.threat && done('cortex') && done('bilevat') && t > 420
+      ? (!count('crucible') ? BUILDINGS.crucible.cost : !count('helix') ? BUILDINGS.helix.cost : null) : null;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
@@ -326,6 +329,7 @@ export function createAI(world, teamId, opts = {}) {
       if (want === 'quill' && (pool('calcite') < 90 || glut)) want = 'skitter';
       if (lacking.some((r) => r in UNITS[want].cost)) want = want === 'quill' && !lacking.includes('biomass') ? 'skitter' : null;
       if (brutes && p.kind === 'broodpit') want = null;
+      if (want && owed && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
     }
     // calcite is what every new siphon costs: shut the calcite taps while it is being saved
