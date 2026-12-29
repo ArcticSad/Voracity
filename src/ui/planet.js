@@ -98,6 +98,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
     }
 
     let descend = (n) => game.enterRegion(n.id);
+    let keyed = false;
     const buttons = new Map();
     for (const n of run.nodes) {
       const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
@@ -108,8 +109,10 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
       b.addEventListener('mouseleave', () => three?.view.hover(null));
       b.addEventListener('focus', () => {
         describe(n);
-        three?.view.hover(b.matches(':focus-visible') ? n.id : null);
-        if (b.matches(':focus-visible')) three?.view.focus(n.id);
+        // only a real key press turns the globe: the screen's own opening focus must not
+        const byKey = keyed && b.matches(':focus-visible');
+        three?.view.hover(byKey ? n.id : null);
+        if (byKey) three?.view.focus(n.id);
       });
       buttons.set(n.id, b);
       atlas.append(b);
@@ -118,6 +121,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
 
     // arrows walk the graph: left and right between fronts, up and down within one
     root.addEventListener('keydown', (e) => {
+      keyed = true;
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!d) return;
       e.preventDefault();

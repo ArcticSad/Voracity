@@ -10,10 +10,12 @@ import { Army } from './army.js';
 
 const DEFAULT_PARAMS = { aggression: 0.5, expand: 0.5, tech: 0.5, air: 0.3, turtle: 0.3 };
 const HATCH = new Set(['broodpit', 'warden', 'crucible']);
+// balance-harness corrections to the strain leanings: barbs and wings break on plated organs
+const TUNE = { glass: { air: 0.35, tech: 0.55 } };
 
 export function createAI(world, teamId, opts = {}) {
   const team = world.teams[teamId];
-  const params = { ...DEFAULT_PARAMS, ...STRAINS[team.strain]?.ai, ...opts.params };
+  const params = { ...DEFAULT_PARAMS, ...STRAINS[team.strain]?.ai, ...TUNE[team.strain], ...opts.params };
   const difficulty = opts.difficulty ?? world.difficulty ?? 1;
   const rng = mulberry32((world.seed * 7919 + teamId * 104729 + 17) >>> 0);
   const layout = new Layout(world, teamId);

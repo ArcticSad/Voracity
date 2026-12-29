@@ -78,14 +78,15 @@ export function createBuildingsView(ctx, world) {
       float blot = sin(vLump.x * 7.0 + vLump.z * 3.0) * sin(vLump.y * 8.0 - vLump.x * 4.0) * sin(vLump.z * 7.0 + 1.0);
       vec3 base = diffuseColor.rgb;
       diffuseColor.rgb = base * mix(0.55 + 0.45 * edge, 0.25, smoothstep(0.1, 0.45, blot));
-      totalEmissiveRadiance += base * (0.07 + edge * edge * 0.65);`);
+      totalEmissiveRadiance += base * (0.05 + edge * edge * 0.3);`);
   };
   const globs = new THREE.InstancedMesh(globGeo, globMat, GLOBS);
   globs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GLOBS * 3), 3);
   globs.frustumCulled = false; globs.receiveShadow = true; globs.count = 0;
   scene.add(globs);
   // muted a little so the matter reads as wet tissue rather than candy
-  const resColors = RES.map(id => new THREE.Color(RES_INFO[id].color).offsetHSL(0, -0.1, -0.04));
+  // calcite is a dull bone-grey stone: at its catalogue colour it reads as popcorn
+  const resColors = RES.map(id => id === 'calcite' ? new THREE.Color('#8e877a') : new THREE.Color(RES_INFO[id].color).offsetHSL(0, -0.1, -0.04));
   const itemMemo = new WeakMap();
   let nGlob = 0;
 
@@ -129,21 +130,25 @@ export function createBuildingsView(ctx, world) {
     for (const item of b.items) {
       if (nGlob >= GLOBS) return;
       const t = itemT(item, alpha), rec = itemMemo.get(item);
-      let h = 0.15;
+      // a lump rides half sunk in whatever carries it: h is that skin's height over the organ's own footing
+      let h, base = heightAt(b.cx, b.cy);
       if (link) {
         gp.x = b.cx + (link.cx - b.cx) * t; gp.z = b.cy + (link.cy - b.cy) * t;
-        h = 0.3 + Math.sin(t * Math.PI) * 0.55;
+        h = 0.4 + Math.sin(t * Math.PI) * 0.55;
+        base += (heightAt(link.cx, link.cy) - base) * t;
         gq.setFromAxisAngle(UP, -Math.atan2(link.cy - b.cy, link.cx - b.cx));
       } else {
         itemPoint(b, item, t, gp);
         const dir = t < 0.5 || b.kind === 'crossvein' ? item.from : b.rot;
         gq.setFromEuler(ge.set(rec.spin, -dir * Math.PI / 2, rec.spin * 0.3 + t * 2, 'YXZ'));
-        if (b.kind === 'crossvein' && item.from % 2) h = 0.14 + Math.sin(t * Math.PI) * 0.26;
-        else if (b.kind !== 'vein' && b.kind !== 'crossvein') h = 0.2 + Math.sin(t * Math.PI) * 0.16;
+        // the vein tube tops out at 0.22, plus the peristaltic swelling under each lump
+        if (b.kind === 'vein') h = 0.27;
+        else if (b.kind === 'crossvein') h = item.from % 2 !== (b.rot | 0) % 2 ? 0.2 + Math.sin(t * Math.PI) ** 2 * 0.27 : 0.235;
+        else h = 0.23 + Math.sin(t * Math.PI) * 0.12;
       }
-      gp.y = heightAt(gp.x, gp.z) + h;
-      const wob = Math.sin(time.value * 9 + rec.spin) * 0.12;
-      gs.set(0.215 * (1 + wob), 0.165 * (1 - wob), 0.178);
+      gp.y = base + h;
+      const wob = Math.sin(time.value * 9 + rec.spin) * 0.08;
+      gs.set(0.14 * (1 + wob), 0.115 * (1 - wob), 0.125); // one size for every kind of matter
       m.compose(gp, gq, gs);
       globs.setMatrixAt(nGlob, m);
       globs.setColorAt(nGlob++, resColors[item.r] || resColors[0]);

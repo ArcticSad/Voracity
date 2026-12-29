@@ -12,7 +12,7 @@ void main(){
   // the next step swells with a travelling pulse
   float pulse = uState == 1.0 ? pow(max(0.0, sin((aT*uLen*26.0 - uTime*3.2))), 8.0) : 0.0;
   vec3 p = d * (1.0 + (h - ${SEA}) * ${AMP} + aLift) + aOff * (1.0 + pulse*0.75) * uThin;
-  vNrm = normalize(aOff); vPos = p; vT = aT;
+  vNrm = normalize(normal); vPos = p; vT = aT;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -51,34 +51,42 @@ export function createArteries(run, at, maps, sunUniforms) {
     const axis = new THREE.Vector3().crossVectors(A, B).normalize();
     const centre = (t) => {
       // meander off the great circle like something that grew there
-      const wob = Math.sin(t * Math.PI) * (Math.sin(t * 9.4 + k * 2.1) * 0.012 + Math.sin(t * 23 + k) * 0.004);
+      const wob = Math.sin(t * Math.PI) * (Math.sin(t * 9.4 + k * 2.1) * 0.021 + Math.sin(t * 23 + k) * 0.008 + Math.sin(t * 47 + k * 3) * 0.003);
       return A.clone().applyAxisAngle(axis, angle * t).addScaledVector(axis, wob).normalize();
     };
     const lift = (t) => 0.0035 + Math.pow(Math.sin(t * Math.PI), 0.8) * 0.03 * Math.min(1.4, angle / 0.5);
-    const pos = [], off = [], ts = [], lifts = [], index = [];
-    for (let i = 0; i <= SEG; i++) {
+    const pos = [], nrm = [], off = [], ts = [], lifts = [], index = [];
+    // the trunk, then a thin runner that winds about it and strays
+    for (const runner of [false, true]) for (let i = 0; i <= SEG; i++) {
       const t = i / SEG, c = centre(t);
+      const twist = t * angle * 42 + k * 1.7;
       const next = centre(Math.min(1, t + 0.01)), prev = centre(Math.max(0, t - 0.01));
       const tan = next.multiplyScalar(1 + lift(Math.min(1, t + 0.01))).sub(prev.multiplyScalar(1 + lift(Math.max(0, t - 0.01)))).normalize();
       const side = new THREE.Vector3().crossVectors(tan, c).normalize();
       const up = new THREE.Vector3().crossVectors(side, tan).normalize();
       const flare = Math.pow(Math.abs(t - 0.5) * 2, 6);
-      const r = 1 + flare * 1.3 + Math.sin(t * 41 + k) * 0.16 + Math.sin(t * 97) * 0.08;
+      const r = runner ? 0.34 + Math.sin(t * 31 + k) * 0.08 + flare * 0.3 : 1 + flare * 1.6 + Math.sin(t * 41 + k) * 0.24 + Math.sin(t * 97) * 0.12;
+      // how far the runner strays from the trunk, in trunk widths
+      const stray = runner ? (1.25 + Math.sin(t * 13 + k) * 0.7) * Math.sin(t * Math.PI) + flare * 2 : 0;
+      const sx = Math.cos(twist) * stray * 1.5, sy = Math.sin(twist) * stray * 0.6;
       for (let j = 0; j < SIDES; j++) {
         const q = (j / SIDES) * Math.PI * 2;
-        const o = side.clone().multiplyScalar(Math.cos(q) * r).addScaledVector(up, Math.sin(q) * r);
+        const o = side.clone().multiplyScalar(Math.cos(q) * r + sx).addScaledVector(up, Math.sin(q) * r + sy);
         pos.push(c.x, c.y, c.z);
         off.push(o.x, o.y, o.z);
+        nrm.push(side.x * Math.cos(q) + up.x * Math.sin(q), side.y * Math.cos(q) + up.y * Math.sin(q), side.z * Math.cos(q) + up.z * Math.sin(q));
         ts.push(t);
         lifts.push(lift(t));
         if (i < SEG) {
-          const p = i * SIDES + j, n = i * SIDES + ((j + 1) % SIDES);
+          const row = (runner ? SEG + 1 : 0) + i;
+          const p = row * SIDES + j, n = row * SIDES + ((j + 1) % SIDES);
           index.push(p, n, p + SIDES, n, n + SIDES, p + SIDES);
         }
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     g.setAttribute('aOff', new THREE.Float32BufferAttribute(off, 3));
     g.setAttribute('aT', new THREE.Float32BufferAttribute(ts, 1));
     g.setAttribute('aLift', new THREE.Float32BufferAttribute(lifts, 1));

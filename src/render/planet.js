@@ -15,7 +15,7 @@ import { createStars, createMoon } from './planet/sky.js';
 
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 const FOV = 28;
-const FACE = new THREE.Vector3(-0.17, 0.03, 1).normalize(); // where a focused region is turned to: lit, a little left
+const FACE = new THREE.Vector3(-0.1, 0.03, 1).normalize(); // where a focused region is turned to: lit, a little left
 const ease = (t) => t * t * (3 - 2 * t);
 const clamp = THREE.MathUtils.clamp;
 
@@ -31,7 +31,7 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
   const arteries = createArteries(run, at, maps, surface.uniforms);
   planet.add(surface.group, arteries.group);
   const stars = createStars();
-  const sun = new THREE.Vector3(-0.68, 0.4, 0.6).normalize();
+  const sun = new THREE.Vector3(-0.6, 0.38, 0.7).normalize();
   const moon = createMoon(sun);
   scene.add(planet, stars.points, moon.group);
 
@@ -44,7 +44,7 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
   const mine = new THREE.Color(STRAINS[run.strain].color);
   const growing = grow && taken.has(grow) ? { id: grow, t: reduced ? 9 : 0 } : null;
   const reachOf = (n) => {
-    if (taken.has(n.id)) return 0.18;
+    if (taken.has(n.id)) return 0.21;
     if (n.type === 'boss') return 0;
     return FIGHT.has(n.type) ? (n.type === 'elite' ? 0.11 : 0.085) : 0;
   };
@@ -67,7 +67,7 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
     const next = e.a === run.current && open.has(e.b);
     e.uniforms.uState.value = walked ? 2 : next ? 1 : 0;
     e.uniforms.uColor.value.copy(mine);
-    e.radius(walked ? 0.0058 : next ? 0.005 : 0.0031);
+    e.radius(walked ? 0.0074 : next ? 0.0064 : 0.0044);
   }
 
   // ---------- orientation ----------
@@ -86,13 +86,21 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
     vel.yaw = vel.pitch = 0;
     if (snap) { cur.yaw = aim.yaw; cur.pitch = aim.pitch; }
   }
+  // on opening: every open region and the front beyond it, with the ground just taken at the edge
   const home = () => {
-    const c = new THREE.Vector3();
-    const list = open.size ? [...open] : [boss?.id];
-    for (const id of list) if (at.has(id)) c.add(at.get(id).dir);
-    // look back a little so the ground already taken stays in sight
-    if (run.current && at.has(run.current)) c.addScaledVector(at.get(run.current).dir, list.length * 0.35);
-    return c.lengthSq() ? c.normalize() : FACE.clone();
+    const mean = (ids) => {
+      const c = new THREE.Vector3();
+      for (const id of ids) if (at.has(id)) c.add(at.get(id).dir);
+      return c.lengthSq() ? c.normalize() : null;
+    };
+    const now = mean(open.size ? open : [boss?.id]);
+    const next = mean(run.edges.filter(([a]) => open.has(a)).map(([, b]) => b));
+    const behind = mean(run.current ? [run.current] : []);
+    const c = (now || FACE).clone();
+    if (next) c.addScaledVector(next, 0.75);
+    // a victory being watched pulls the eye back toward the ground it won
+    if (behind) c.addScaledVector(behind, grow ? 0.9 : next ? 0.15 : 0.7);
+    return c.normalize();
   };
   setAim(home(), true);
   if (!reduced && !growing) cur.yaw += 0.35; // settle in from a turn away
@@ -172,7 +180,7 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
       growing.t += dt;
       const g = ease(clamp((growing.t - 0.5) / 3.4, 0, 1));
       const i = index.get(growing.id);
-      if (i !== undefined) u.uSeeds.value[i].w = THREE.MathUtils.lerp(0.012, 0.18, g);
+      if (i !== undefined) u.uSeeds.value[i].w = THREE.MathUtils.lerp(0.012, 0.21, g);
       // the artery arrives first, then the ground takes
       for (const e of arteries.edges) if (e.b === growing.id && taken.has(e.a)) e.uniforms.uGrow.value = clamp(growing.t / 1.1, 0, 1);
     }
@@ -222,6 +230,8 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
     get diving() { return !!dive; },
     get landed() { return !!dive && dive.k >= 1; },
     get settled() { return !growing || growing.t > 4; },
+    /** how squarely every open region faces the eye, for tests */
+    facing: (id) => project(id).facing,
     hover(id) { u.uHover.value = id != null && index.has(id) ? index.get(id) : -1; },
     drag(on) { dragging = on; if (on) { vel.yaw = vel.pitch = 0; aim.yaw = cur.yaw; aim.pitch = cur.pitch; } },
     /** dx, dy in CSS px of pointer travel */

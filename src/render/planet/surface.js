@@ -73,7 +73,7 @@ void main(){
     if (cover <= 0.0) continue;
     vec3 tint = uTint[i].rgb;
     float cord = smoothstep(0.25, 0.75, vein);
-    vec3 flesh = mix(tint*(0.16 + mine*0.14) + vec3(0.012, 0.004, 0.003), tint*(0.62 + mine*0.8) + mine*0.025, cord);
+    vec3 flesh = mix(tint*(0.16 - mine*0.04) + vec3(0.012, 0.004, 0.003), tint*(0.62 + mine*0.8) + mine*0.025, cord);
     flesh *= 0.8 + 0.4*smoothstep(0.2, 0.8, land.g*3.0);
     float k = cover * (mix(0.72, 0.95, mine) + cord*0.05);
     albedo = mix(albedo, flesh, k);
@@ -82,6 +82,10 @@ void main(){
     // the leading edge is raw
     float front = smoothstep(0.02, 0.0, abs(d + ragged - vein*reach*0.35 - reach*0.95)) * mine;
     albedo += tint * front * 0.12;
+    // while it is still spreading the edge burns bright and throws runners ahead
+    float surge = mine * clamp((0.205 - reach) * 14.0, 0.0, 1.0);
+    float runners = smoothstep(0.55, 0.9, vein) * (1.0 - smoothstep(reach, reach*2.3, d + ragged));
+    glow += tint * surge * (front*1.1 + runners*0.55);
     float beat = 0.6 + 0.4*sin(uTime*1.6 - d*46.0);
     glow += tint * cord * cover * (0.012 + mine*0.09*beat);
   }

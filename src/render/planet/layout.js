@@ -14,9 +14,10 @@ export const dirOf = (lon, lat) => new THREE.Vector3(Math.cos(lat) * Math.sin(lo
 export function layout(run) {
   const at = new Map();
   for (const n of run.nodes) {
-    const lon = (n.x - 0.5) * 2.75;
+    const lon = (n.x - 0.5) * 2.7;
     // a slow S so the front does not read as a ruled line
-    const lat = (0.5 - n.y) * 1.45 + Math.sin(n.x * 6.0 + (run.seed % 7)) * 0.07;
+    // held within 32 degrees of the equator, so a whole front sits on the face of the globe
+    const lat = THREE.MathUtils.clamp((0.5 - n.y) * 1.32 + Math.sin(n.x * 6.0 + (run.seed % 7)) * 0.06, -0.55, 0.55);
     at.set(n.id, { dir: dirOf(lon, lat), lon, lat });
   }
   return at;
