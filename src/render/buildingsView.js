@@ -24,7 +24,7 @@ export function createBuildingsView(ctx, world) {
   const veinMat = createCreatureMaterial({ organ: true, vein: true, time });
   applyFogOfWar(veinMat.material, ctx.fogUniforms || ctx.terrain?.fogUniforms);
   const pools = new Map(), state = new Map(), collapsing = [], shedding = [];
-  const overlay = createOverlay(scene);
+  const overlay = createOverlay(scene, 1200, 0.962);
   const heightAt = (x, y) => ctx.heightAt ? ctx.heightAt(x, y) : 0;
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
   let frame = 0;
@@ -44,7 +44,11 @@ export function createBuildingsView(ctx, world) {
   const headPool = kind => pool(headNames[kind] ||= kind + ':head', () => getBuildingModel(kind).head, 8);
   const veinShapes = ['straight', 'corner', 'stub', 'plug'];
   const veinPools = () => veinShapes.map(shape => pool('vein:' + shape, () => getVeinGeometries()[shape], 256, veinMat.material, veinMat.depth));
-  const sacPool = () => pool('sac', getSacGeometry, 8);
+  const sacPool = () => {
+    const e = pool('sac', getSacGeometry, 8);
+    e.mesh.receiveShadow = false; // the thin skins shadow themselves into noise
+    return e;
+  };
   const linkPool = () => pool('link', () => {
     // arched sinew between a tendon and its partner, unit length along +X
     const curve = new THREE.CatmullRomCurve3([0, 0.2, 0.5, 0.8, 1].map(t => new THREE.Vector3(t, 0.3 + Math.sin(t * Math.PI) * 0.55, 0)));
@@ -139,7 +143,7 @@ export function createBuildingsView(ctx, world) {
       }
       gp.y = heightAt(gp.x, gp.z) + h;
       const wob = Math.sin(time.value * 9 + rec.spin) * 0.12;
-      gs.set(0.2 * (1 + wob), 0.155 * (1 - wob), 0.165);
+      gs.set(0.215 * (1 + wob), 0.165 * (1 - wob), 0.178);
       m.compose(gp, gq, gs);
       globs.setMatrixAt(nGlob, m);
       globs.setColorAt(nGlob++, resColors[item.r] || resColors[0]);

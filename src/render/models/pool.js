@@ -85,8 +85,8 @@ export const cull = {
 };
 
 /** flat selection rings and camera-facing health bars */
-export function createOverlay(scene, capacity = 1200) {
-  const ringGeo = new THREE.RingGeometry(0.93, 1, 48).rotateX(-Math.PI / 2);
+export function createOverlay(scene, capacity = 1200, ringInner = 0.92) {
+  const ringGeo = new THREE.RingGeometry(ringInner, 1, 48).rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
   const rings = new THREE.InstancedMesh(ringGeo, ringMat, capacity);
   rings.frustumCulled = false; rings.renderOrder = 4; rings.count = 0;

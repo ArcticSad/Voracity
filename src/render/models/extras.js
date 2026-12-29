@@ -17,8 +17,8 @@ export function sacGeometry() {
         const a = mid + u * Math.PI * 2 / PETALS * (1 + 0.02 * t);
         const el = t * Math.PI * 0.5;
         const lump = 1 + (noise3(Math.cos(a) * 2.3 + 5, t * 4, Math.sin(a) * 2.3) - 0.5) * 0.34;
-        const r = Math.cos(el) * (1 + 0.2 * Math.sin(t * Math.PI)) * lump * (layer ? 0.9 : 1);
-        position.push(Math.cos(a) * r, Math.sin(el) * 1.25 * (layer ? 0.9 : 1) + Math.max(0, t - 0.85) * 1.2 - 0.04, Math.sin(a) * r);
+        const r = Math.cos(el) * (1 + 0.2 * Math.sin(t * Math.PI)) * lump * (layer ? 0.86 : 1);
+        position.push(Math.cos(a) * r, Math.sin(el) * 1.25 * (layer ? 0.86 : 1) + Math.max(0, t - 0.85) * 1.2 - 0.04, Math.sin(a) * r);
         const v = noise3(Math.cos(a) * 6, t * 9, Math.sin(a) * 6);
         if (layer) c.copy(inner).lerp(pale, t * 0.25);
         else {
@@ -29,8 +29,8 @@ export function sacGeometry() {
         }
         color.push(c.r, c.g, c.b);
         anim.push(mid, -1, t, 0);
-        surf.push(layer ? 0.12 : 0.2, layer ? 0.1 : 0);
-        reg.push(0, 0, layer ? 0 : 0.55);
+        surf.push(layer ? 0.75 : 0.4, 0);
+        reg.push(0, 0, layer ? 0 : 0.2);
       }
       for (let j = 0; j < EL; j++) for (let i = 0; i < AZ; i++) {
         const q = base + j * (AZ + 1) + i, n = q + AZ + 1;
@@ -94,7 +94,7 @@ export function dressVein(g, shape) {
 
 // thin tapered roots, appended to both levels' index ranges (they only exist in the near one)
 function addRootlets(g, shape, sOf) {
-  const roots = shape === 'stub' ? [[-0.3, 1]] : [[-0.26, 1], [0.06, -1], [0.28, 1]];
+  const roots = shape === 'stub' ? [[-0.3, 1]] : [[-0.22, 1], [0.2, -1]];
   const s = new Sculpt();
   for (const [x, side] of roots) {
     let bx = x, bz = 0, nx = 0, nz = side;
@@ -104,7 +104,7 @@ function addRootlets(g, shape, sOf) {
       nx = Math.sin(a) * side; nz = -Math.cos(a) * side;
     }
     const at = (d, y, skew) => [bx + nx * d - nz * skew, y, bz + nz * d + nx * skew];
-    s.tube([at(0.1, 0.09, 0), at(0.22, 0.07, 0.04), at(0.31, 0.015, -0.02), at(0.39, -0.03, 0.05)], [0.045, 0.028, 0.016, 0.003], { mat: MAT.flesh, mat2: MAT.chitin, sides: 4, seg: 6 });
+    s.tube([at(0.08, 0.05, 0), at(0.2, 0.012, 0.09), at(0.32, -0.002, 0.04), at(0.46, -0.035, 0.16)], [0.055, 0.032, 0.02, 0.004], { mat: MAT.flesh, mat2: MAT.chitin, sides: 4, seg: 6 });
   }
   const extra = s.build({});
   along(extra, sOf);

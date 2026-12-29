@@ -79,7 +79,7 @@ float dust = 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey) * vec3(0.82, 0.8, 0.82), vFx.z * 0.75);
   #ifdef VEIN
     // dark wet hose
-    diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.56, 0.36, 0.36), diffuseColor.rgb * vec3(0.95, 0.55, 0.45), vGlow);
+    diffuseColor.rgb *= mix(vec3(0.46, 0.3, 0.3), vec3(0.85, 0.52, 0.44), vGlow);
     dust = 0.0;
   #endif
 #else
@@ -291,12 +291,12 @@ export function createCreatureMaterial({ organ = false, vein = false, gait = [0.
     sh.uniforms.uTime = uTime;
     sh.uniforms.uGait = uGait;
     sh.uniforms.uNeck = uNeck;
-    sh.vertexShader = PARS + VARY + sh.vertexShader.replace('#include <begin_vertex>', MOVE + '\n#ifdef ORGAN\nvFx = vec4(iFx, iState.w, iPose.y, iState.x);\n#else\nvFx = vec4(iFx, iState.w, iPose.z, iState.x);\n#endif\n vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;');
+    sh.vertexShader = PARS + VARY + sh.vertexShader.replace('#include <begin_vertex>', MOVE + '\n#ifdef VEIN\nvFx = vec4(iFx, iState.w, 0.0, iState.x);\n#elif defined(ORGAN)\nvFx = vec4(iFx, iState.w, iPose.y, iState.x);\n#else\nvFx = vec4(iFx, iState.w, iPose.z, iState.x);\n#endif\n vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;');
   };
   material.onBeforeCompile = sh => {
     vert(sh);
     sh.uniforms.uDetail = { value: detailTexture() };
-    sh.fragmentShader = VARY + (organ ? '#define HURT 0.16\n' : '#define HURT 0.6\n') + 'uniform float uTime;\nuniform sampler2D uDetail;\n'
+    sh.fragmentShader = VARY + (organ ? '#define HURT 0.16\n' : '#define HURT 0.26\n') + 'uniform float uTime;\nuniform sampler2D uDetail;\n'
       + 'float fxHash(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,37.719))) * 43758.5453); }\n'
       + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
