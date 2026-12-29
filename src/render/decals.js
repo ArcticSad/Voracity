@@ -31,7 +31,7 @@ void main(){
     a = max(a, max(spray*0.8, drops));
     a *= 0.6 + 0.4 * fb(p*4.0 - seed);
     col = k == 0 ? mix(vec3(0.16,0.012,0.006), vec3(0.075,0.006,0.004), fb(p*3.0+seed))
-                 : mix(vec3(0.20,0.24,0.035), vec3(0.09,0.12,0.02), fb(p*3.0+seed));
+                 : mix(vec3(0.13,0.11,0.018), vec3(0.055,0.05,0.01), fb(p*3.0+seed));
     a *= 0.92;
   } else if (k == 1) {
     float rays = fb(vec2(ang*4.0 + seed, 1.0));
@@ -57,7 +57,7 @@ void main(){
 export class Decals {
   constructor(renderer, W = 112, H = 112, size = 2048) {
     this.renderer = renderer;
-    this.target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
+    this.target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, type: THREE.HalfFloatType });
     this.target.texture.anisotropy = 4;
     this.scene = new THREE.Scene();
     this.cam = new THREE.Camera();
@@ -79,16 +79,20 @@ export class Decals {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     this.scene.add(mesh);
-    // fade: subtract one 8-bit step from all channels now and then
+    // fade: scale a little and subtract a sliver now and then, so stains keep their colour
+    // and are gone after two to three minutes
     this.fadeScene = new THREE.Scene();
-    const fm = new THREE.ShaderMaterial({
+    const fadeMat = (fs, extra) => new THREE.ShaderMaterial({
       vertexShader: 'void main(){ gl_Position = vec4(position.xy,0.0,1.0); }',
-      fragmentShader: 'void main(){ gl_FragColor = vec4(1.0/255.0); }',
-      depthTest: false, depthWrite: false, transparent: true,
-      blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation,
-      blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      fragmentShader: fs, depthTest: false, depthWrite: false, transparent: true,
+      blending: THREE.CustomBlending, ...extra,
     });
-    this.fadeScene.add(new THREE.Mesh(plane, fm));
+    const scale = new THREE.Mesh(plane, fadeMat('void main(){ gl_FragColor = vec4(0.991); }',
+      { blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor }));
+    const trim = new THREE.Mesh(plane, fadeMat('void main(){ gl_FragColor = vec4(0.0012); }',
+      { blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
+    scale.renderOrder = 0; trim.renderOrder = 1;
+    this.fadeScene.add(scale, trim);
     this.count = 0;
     this.seed = 1;
     this.cleared = false;

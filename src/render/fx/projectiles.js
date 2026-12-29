@@ -33,14 +33,17 @@ export function createProjectileDrawer({ P, ground, lights }) {
       const head = [x, y, z];
       let acc = (trail.get(p) || 0) + dt;
       if (p.kind === 'bile' || p.kind === 'mortar') {
-        const s = p.kind === 'mortar' || p.aoe > 1.7 ? 0.24 : 0.17;
-        dot(x, y, z, s * 2.6, c3(0.25, 0.5, 0.03), 0.8, F.GLOW, 0.5);
-        dot(x, y, z, s, c3(0.55, 0.85, 0.06), 0, F.DROP, 1, 0.6);
-        seg(back(s * 3), head, s * 0.7, c3(0.22, 0.36, 0.02), 0, 0.9);
-        while (acc > 0.014) {
-          acc -= 0.014;
-          spawn({ x: x + R(-0.08, 0.08), y: y + R(-0.08, 0.08), z: z + R(-0.08, 0.08), vy: R(-0.2, 0.3), grav: 2.5, drag: 1.5, frame: Math.random() < 0.5 ? F.DROP : F.SMOKE + 1,
-            s0: s * R(0.15, 0.45), s1: Math.random() < 0.35 ? s * 1.4 : 0.02, life: R(0.2, 0.7), a: 0.55, ground: ground(x, z), ...c3(0.24, 0.38, 0.04) });
+        // a heavy translucent slug of murk with a sagging tail and a thin vapour trail
+        const s = p.kind === 'mortar' || p.aoe > 1.7 ? 0.26 : 0.18;
+        seg(back(s * 3.6), back(s * 0.4), s * 0.55, c3(0.11, 0.085, 0.012), 0, 0.55, F.DROP);
+        seg(back(s * 1.5), [x + dx * s, y + dy * s, z + dz * s], s * 0.95, c3(0.21, 0.16, 0.018), 0, 0.82, F.DROP);
+        dot(x - dx * s * 0.2, y - dy * s * 0.2, z - dz * s * 0.2, s * 0.55, c3(0.08, 0.055, 0.006), 0, F.DROP, 0.85);
+        dot(x + dx * s * 0.3, y + s * 0.4, z + dz * s * 0.3, s * 0.2, c3(0.75, 0.66, 0.26), 0, F.DROP, 0.8);
+        while (acc > 0.03) {
+          acc -= 0.03;
+          spawn({ x: x - dx * s * 2 + R(-0.05, 0.05), y: y - dy * s * 2, z: z - dz * s * 2 + R(-0.05, 0.05), vy: R(0.05, 0.3), drag: 1, curl: 0.3, wind: 0.4, frame: Math.random() < 0.5 ? F.WISP : F.SMOKE + 1,
+            s0: s * 0.35, s1: s * R(1, 1.7), rot: R(-3, 3), life: R(0.6, 1.1), a: 0.3, ground: ground(x, z), ...c3(0.34, 0.33, 0.2) });
+          if (Math.random() < 0.25) spawn({ x, y, z, vy: R(-0.5, 0.3), grav: 8, frame: F.DROP, s0: s * 0.22, s1: s * 0.1, life: R(0.25, 0.5), a: 0.8, ground: ground(x, z), ...c3(0.16, 0.12, 0.012) });
         }
       } else if (p.kind === 'sting') {
         seg(back(0.45), head, 0.07, c3(0.5, 2.2, 2.4), 1);

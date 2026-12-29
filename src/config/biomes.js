@@ -13,8 +13,8 @@ export const BIOMES = {
   },
   redmarsh: {
     id: 'redmarsh', name: 'The Red Marsh', desc: 'Dark blood-mud broken by still pools.',
-    ground: ['#5e2e26', '#763a2c', '#3c1f1c'], rock: '#4a3a34', creepTint: '#8a2638',
-    sun: { color: '#ffb487', intensity: 2.8, elev: 20, azim: 150 }, sky: '#8a5a4c', fog: '#6e463c',
+    ground: ['#51402a', '#5c4c33', '#302820'], rock: '#4c4a3c', creepTint: '#8a2638',
+    sun: { color: '#ffd4a4', intensity: 3.1, elev: 22, azim: 150 }, sky: '#93a29a', fog: '#616a58',
     oreMul: 1.1, rockDensity: 0.55, wet: true, poolMul: 2.2, props: ['deadtree', 'thornbush', 'fungus', 'tuft', 'skull', 'boulder'],
   },
   fungal: {

@@ -176,6 +176,11 @@ export class Army {
   }
 
   pickTarget(from) {
+    // in the last push nothing matters but the Heart
+    if (this.final && dist(from.x, from.y, this.foe.x, this.foe.y) < 30) {
+      const h = [...this.seenOrgans.values()].find((o) => o.kind === 'heart');
+      if (h) return { x: h.x, y: h.y, id: h.id };
+    }
     // nearest known turret or hatchery near the enemy base, else the Heart itself
     let best = null, bd = Infinity;
     for (const o of this.seenOrgans.values()) {
@@ -295,7 +300,7 @@ export class Army {
           this.state = 'gather';
           delete this.orderAt.wave;
         } else this.order('wave', wave, 'move', rally.x, rally.y, 4);
-      } else if (eager || (this.final && ready.length >= 3)) {
+      } else if (eager || (this.final && ready.length >= 6 && (capped || readyStr >= need || t - this.lastWave > 80))) {
         this.state = 'attack';
         this.waves++;
         this.lastWave = t;
@@ -312,7 +317,7 @@ export class Army {
     const c = centroid(wave);
     const str = sumStr(wave);
     // reinforce with fresh batches
-    if (!this.threat && (this.final ? home.length >= 3 : home.length >= 10 && sumStr(home) > 260)) {
+    if (!this.threat && (this.final ? home.length >= 12 : home.length >= 10 && sumStr(home) > 260)) {
       for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
     }
     if (this.flank && (dist(c.x, c.y, this.flank.x, this.flank.y) < 10 || dist(c.x, c.y, this.foe.x, this.foe.y) < 34)) this.flank = null;

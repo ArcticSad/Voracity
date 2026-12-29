@@ -126,16 +126,14 @@ export function createAI(world, teamId, opts = {}) {
         spots ??= layout.extractorSpots(res);
         if (!spots.some((s) => dist(s.x, s.y, n.x, n.y) < n.r + 3 && !bad.has(s.kind + s.x + ',' + s.y))) continue;
       }
-      const guard = (x, y, r) => army.nests.find((m) => m.alive && dist(m.x, m.y, x, y) < r);
-      const nest = guard(n.x, n.y, 12);
-      if (nest) { army.wantNest = nest; continue; }
+      // guarded patches are worked from the far side; the army clears the nest when it can
+      const nest = army.nests.find((m) => m.alive && dist(m.x, m.y, n.x, n.y) < 12);
+      if (nest && !army.wantNest?.alive) army.wantNest = nest;
       const cost = layout.cost('polyp');
       if (!affords(cost, reserved)) return 'save';
       cooldown.set('polyp', world.time + 7);
       const plan = layout.planPolyp(layout.distanceField(n.x, n.y), 3);
       if (!plan) continue;
-      const near = guard(plan.organ.x, plan.organ.y, 9);
-      if (near) { army.wantNest = near; continue; }
       execute(plan, { role: 'to ' + res });
       return 'built';
     }
@@ -183,7 +181,7 @@ export function createAI(world, teamId, opts = {}) {
       if (!affords(cost, reserved)) return ['save', cost];
       if (world.time < (cooldown.get(kind) ?? 0)) return ['skip'];
       const at = where();
-      const plan = layout.planNear(kind, at.x, at.y);
+      const plan = layout.planNear(kind, at.x, at.y, 14, kind === 'synapse' ? 6 : 3);
       if (!plan) { cooldown.set(kind, world.time + 12); return ['skip']; }
       execute(plan, {});
       return ['built'];
@@ -209,7 +207,7 @@ export function createAI(world, teamId, opts = {}) {
     if (giz >= 1 && dens < 1) add(86, 'warden', hatchGoal('warden', 'ravager'), true);
 
     const cap = team.psycheCap;
-    if (cap < 160 && cap - team.psyche < 7 && pits + dens > 0 && count('synapse') < 11
+    if (cap < 160 && (cap - team.psyche < 7 || (pool('biomass') > 300 && team.psyche > cap * 0.65)) && pits + dens > 0 && count('synapse') < 11
       && projects.every((p) => p.kind !== 'synapse' || !organOf(p) || organOf(p).progress >= 1)) {
       add(84, 'synapse', nearGoal('synapse', () => ({ x: layout.heart.cx, y: layout.heart.cy })));
     }
@@ -280,7 +278,8 @@ export function createAI(world, teamId, opts = {}) {
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
     }
     // calcite is what every new siphon costs: shut the calcite taps while it is being saved
-    const shut = lacking.includes('calcite');
+    // (even under attack: without that trickle no polyp or siphon is ever paid for again)
+    const shut = lacking.includes('calcite') || (!!saving?.calcite && pool('calcite') < saving.calcite && t % 45 < 30);
     for (const b of world.lists.siphon) {
       if (b.team !== teamId) continue;
       if (shut && b.res === 'calcite') { layout.resOf.set(b.id, b.res); issue({ t: 'config', id: b.id, res: null }); }
@@ -297,6 +296,7 @@ export function createAI(world, teamId, opts = {}) {
   }
 
   function think() {
+    layout.danger = army.nests.filter((n) => n.alive);
     layout.analyze();
     if (!layout.heart) return;
     const reserved = {};

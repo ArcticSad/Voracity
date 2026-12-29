@@ -15,7 +15,8 @@ function singleFile() {
         if (item.type === 'chunk') {
           const tag = new RegExp(`<script[^>]*src="[^"]*${ref}"[^>]*></script>`);
           if (!tag.test(out)) continue;
-          const code = item.code.replace(/<\/script/gi, '<\\/script');
+          // lazy imports leave a preload marker that is only filled in for separate chunks
+          const code = item.code.replace(/__VITE_PRELOAD__[0-9a-z_]*/g, 'void 0').replace(/<\/script/gi, '<\\/script');
           out = out.replace(tag, '');
           out = out.replace('</body>', () => `<script type="module">${code}</script>\n</body>`);
           delete bundle[name];

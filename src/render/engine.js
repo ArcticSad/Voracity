@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { getNoiseTextures } from './noiseTex.js';
 
 const biomeMods = import.meta.glob('../config/biomes.js', { eager: true });
 
 const FALLBACK = {
   dunes: { ground: ['#b98a50', '#d2a768', '#96683c'], rock: '#8c6444', sun: { color: '#ffd6a0', intensity: 3.4, elev: 30, azim: 130 }, sky: '#9fb4cc', fog: '#c9a77a' },
   boneflats: { ground: ['#b8ad98', '#cfc6b2', '#8f8270'], rock: '#8d8272', sun: { color: '#ffe2bc', intensity: 3.0, elev: 32, azim: 140 }, sky: '#a8b8c8', fog: '#c8bfae' },
-  redmarsh: { ground: ['#5a2e22', '#743a28', '#3b2019'], rock: '#5a4038', sun: { color: '#ffc28a', intensity: 3.4, elev: 27, azim: 120 }, sky: '#8a8a9a', fog: '#7a4a38' },
+  redmarsh: { ground: ['#51402a', '#5c4c33', '#302820'], rock: '#4c4a3c', sun: { color: '#ffc28a', intensity: 3.4, elev: 27, azim: 120 }, sky: '#8a8a9a', fog: '#7a4a38' },
   fungal: { ground: ['#6e6434', '#8a7a3c', '#474422'], rock: '#645a44', sun: { color: '#ffdc9c', intensity: 3.2, elev: 31, azim: 135 }, sky: '#90a89c', fog: '#8a8a58' },
   caldera: { ground: ['#2c2724', '#3d3530', '#191615'], rock: '#3a3230', sun: { color: '#ffb676', intensity: 3.8, elev: 26, azim: 125 }, sky: '#8088a0', fog: '#4a3a34' },
 };
@@ -76,14 +77,37 @@ void main(){
   gl_FragColor = vec4(sum / w, c.g, 0.0, 1.0);
 }`;
 
+// AO, then atmosphere in world space: drifting cloud shadows, heat shimmer, low mist
 const COMP_FRAG = `
-uniform sampler2D tColor, tAO; uniform float uAO; varying vec2 vUv;
+uniform sampler2D tColor, tAO, tDepth, tNoise; uniform mat4 uInvViewProj;
+uniform float uAO, uTime, uCloud, uShimmer, uMist; uniform vec3 uMistCol; varying vec2 vUv;
 void main(){
-  vec3 c = texture2D(tColor, vUv).rgb;
-  float ao = texture2D(tAO, vUv).r;
+  vec2 uv = vUv;
+  if (uShimmer > 0.0) {
+    float far = smoothstep(0.3, 1.0, uv.y);
+    uv.x += sin(uv.y * 190.0 - uTime * 5.0 + sin(uv.x * 23.0 + uTime) * 2.0) * 0.00065 * far * uShimmer;
+  }
+  vec3 c = texture2D(tColor, uv).rgb;
+  float ao = texture2D(tAO, uv).r;
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   ao = mix(1.0, ao, uAO * (1.0 - 0.45 * smoothstep(0.15, 1.2, lum)));
-  gl_FragColor = vec4(c * ao, 1.0);
+  c *= ao;
+  float d = texture2D(tDepth, uv).x;
+  if (d < 0.99999) {
+    vec4 h = uInvViewProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    vec3 w = h.xyz / h.w;
+    vec2 p = w.xz - uTime * vec2(1.1, -0.55);
+    float n = texture2D(tNoise, p / 95.0).r * 0.75 + texture2D(tNoise, p / 37.0 + 0.3).r * 0.25;
+    float cloud = smoothstep(0.47, 0.62, n) * uCloud;
+    c *= mix(vec3(1.0), vec3(0.62, 0.67, 0.78), cloud);
+    if (uMist > 0.0) {
+      vec2 q = w.xz - uTime * vec2(0.45, -0.2);
+      float m = texture2D(tNoise, q / 29.0 + 0.7).r * 0.7 + texture2D(tNoise, q / 11.0 - uTime * 0.004).r * 0.3;
+      m = smoothstep(0.47, 0.72, m) * (1.0 - smoothstep(0.1, 1.3, w.y)) * uMist;
+      c = mix(c, uMistCol, m * smoothstep(0.004, 0.06, lum));
+    }
+  }
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
 const GRADE_FRAG = `
@@ -175,14 +199,18 @@ export function createEngine(canvas, opts = {}) {
     uRadius: { value: 1.1 }, uSamples: { value: 12 },
   });
   const blurMat = pass(BLUR_FRAG, { tAO: { value: null }, uDir: { value: new THREE.Vector2() } });
-  const compMat = pass(COMP_FRAG, { tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, uAO: { value: 0.95 } });
+  const compMat = pass(COMP_FRAG, {
+    tColor: { value: rtScene.texture }, tAO: { value: rtAO.texture }, uAO: { value: 0.95 },
+    tDepth: { value: rtScene.depthTexture }, tNoise: { value: getNoiseTextures().detail }, uInvViewProj: { value: new THREE.Matrix4() },
+    uTime: { value: 0 }, uCloud: { value: 0.6 }, uShimmer: { value: 0 }, uMist: { value: 0 }, uMistCol: { value: new THREE.Color(0.3, 0.36, 0.33) },
+  });
   const gradeMat = pass(GRADE_FRAG, {
     tColor: { value: rtComp.texture }, uExposure: { value: 1.12 }, uTime: { value: 0 }, uGrain: { value: 0.022 },
     uShadowTint: { value: new THREE.Vector3(-0.002, 0.002, 0.012) },
   });
   const copyMat = pass('uniform sampler2D tColor; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: rtLDR.texture } });
   const quad = new FullScreenQuad(gradeMat);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.4, 2.4);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.18, 0.35, 2.7);
   const smaa = new SMAAPass();
   smaa.renderToScreen = true;
 
@@ -276,6 +304,9 @@ export function createEngine(canvas, opts = {}) {
     // dark ground gets a longer exposure so ash and mud stay readable
     const lum = ground.r * 0.2126 + ground.g * 0.7152 + ground.b * 0.0722;
     gradeMat.uniforms.uExposure.value = 1.22 * THREE.MathUtils.clamp(Math.pow(0.24 / lum, 0.22), 0.8, 1.35);
+    compMat.uniforms.uCloud.value = { dunes: 0.6, boneflats: 0.55, redmarsh: 0.5, fungal: 0.6, caldera: 0.45 }[bi.id] ?? 0.55;
+    compMat.uniforms.uShimmer.value = bi.id === 'dunes' ? 1 : 0;
+    compMat.uniforms.uMist.value = bi.id === 'redmarsh' ? 0.34 : 0;
     scene.background.copy(new THREE.Color(bi.fog ?? '#b7946a')).multiplyScalar(0.55);
     return bi;
   }
@@ -307,6 +338,8 @@ export function createEngine(canvas, opts = {}) {
       blurMat.uniforms.tAO.value = rtAO2.texture; blurMat.uniforms.uDir.value.set(0, 1 / rtAO.height); blit(blurMat, rtAO);
     }
     compMat.uniforms.uAO.value = q.ao ? 0.8 : 0;
+    compMat.uniforms.uTime.value = time;
+    compMat.uniforms.uInvViewProj.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     blit(compMat, rtComp);
     if (q.bloom) {
       const ac = renderer.autoClear;

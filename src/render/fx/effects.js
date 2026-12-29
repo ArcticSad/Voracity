@@ -20,7 +20,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     const l = Math.hypot(ox, oy, oz) || 1;
     const s = sun.value;
     const k = Math.min(1, l / (rad || 1));
-    const shade = 1 + k * ((ox * s.x + oy * s.y + oz * s.z) / l) * 0.75;
+    const shade = Math.max(0.35, 1 + k * ((ox * s.x + oy * s.y + oz * s.z) / l) * 0.85) * (0.75 + 0.45 * Math.max(0, Math.min(1, oy / (rad || 1))));
     const c = o.col, c1 = o.col1 || o.col;
     delete o.col; delete o.col1;
     return spawn({
@@ -63,7 +63,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       debris.spawn({
         x: x + Math.cos(a) * 0.2, y: y + R(0, 0.3), z: z + Math.sin(a) * 0.2,
         vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(0.6, 1.7) * speed,
-        size: size * R(0.45, 1.5), color, shape: Math.random() < 0.3 ? 1 : 0, life: R(5, 10), ...o,
+        size: size * R(0.45, 1.5), color, shape: Math.random() < 0.3 ? 1 : 0, life: size < 0.2 ? R(20, 24) : R(14, 20), ...o,
       });
     }
   }
@@ -97,7 +97,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
   // the core heavy blast: fireball, roiling smoke, dust skirt, dirt spouts, sparks
   function blast(x, z, radius, o = {}) {
     const {
-      smoke = [0.03, 0.022, 0.018], smoke1 = [0.085, 0.068, 0.055], dust = [0.5, 0.35, 0.2], fireAmt = 1, height = 0.35,
+      smoke = [0.04, 0.03, 0.025], smoke1 = [0.14, 0.115, 0.095], dust = [0.5, 0.35, 0.2], fireAmt = 1, height = 0.35,
       sparkCol = [5, 2.2, 0.5], flashCol = [2.6, 1.3, 0.45], dirt = 0x3a2a1c,
     } = o;
     const g = ground(x, z), y = g + radius * height;
@@ -147,26 +147,42 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     chunks(x, g + 0.2, z, Math.round(10 * q), 3.6 * Math.sqrt(radius), dirt, 0.09 * Math.sqrt(radius));
   }
 
-  // rolling dark column that keeps rising for `dur` seconds
-  function column(x, z, size, dur, col = [0.02, 0.016, 0.014], fire = true) {
+  // rolling dark column that keeps rising and leaning downwind for `dur` seconds
+  function column(x, z, size, dur, col = [0.022, 0.018, 0.016], fire = true) {
     const g = ground(x, z);
-    emitters.add(x, z, dur, 17, k => {
-      const w = size * 0.2 * (1 - k * 0.4);
-      puffAt(x, g + size * 0.2, z, R(-w, w), R(0, w), R(-w, w), w, {
-        col, col1: [0.065, 0.056, 0.052], vx: R(0.5, 0.95), vy: R(2, 3) * (1 - k * 0.3), vz: R(-0.35, -0.1), drag: 0.28, curl: 0.5,
-        s0: size * 0.2 * (1 - k * 0.3), s1: size * R(0.5, 0.8) * (1 - k * 0.25), life: R(2.8, 4.4), a: 0.92 * (1 - k * 0.4),
-        heat: fire && Math.random() < 0.3 * (1 - k) ? 0.7 : 0, cool: 3, fadeIn: 0.08, hold: 0.4,
-      });
-      if (fire && Math.random() < 0.55 * (1 - k)) {
+    emitters.add(x, z, dur, 13, k => {
+      const w = size * 0.24 * (1 - k * 0.4), fade = 1 - k * k;
+      for (let i = 0; i < 2; i++) {
+        const ox = R(-w, w), oz = R(-w, w);
+        puffAt(x, g + size * 0.25, z, ox, R(0, w), oz, w * 1.4, {
+          col, col1: [0.11, 0.095, 0.085], vx: ox * 0.4, vy: R(1.7, 2.7) * (1 - k * 0.35), vz: oz * 0.4, drag: 0.22, curl: 0.45, wind: 1,
+          s0: size * 0.22 * (1 - k * 0.3), s1: size * R(0.6, 0.95) * (1 - k * 0.2), life: R(3.6, 5.6), a: 0.9 * fade + 0.05,
+          heat: fire && i === 0 && Math.random() < 0.25 * (1 - k) ? 0.65 : 0, cool: 2.5, fadeIn: 0.07, hold: 0.45,
+        });
+      }
+      if (fire && Math.random() < 0.6 * (1 - k)) {
         spawn({
           x: x + R(-w, w) * 1.6, y: g + 0.15, z: z + R(-w, w) * 1.6, vy: R(0.5, 1.6), drag: 1, curl: 1.2,
-          frame: frameOf(F.FIRE, F.FIRE_N), s0: size * 0.14, s1: size * 0.05, life: R(0.35, 0.7), add: 0.7,
+          frame: frameOf(F.FIRE, F.FIRE_N), s0: size * 0.16, s1: size * 0.05, life: R(0.35, 0.7), add: 0.7,
           lit: 0, heat: 1.05, cool: 1.5, r: 0, g: 0, b: 0, r1: 0, g1: 0, b1: 0, ground: g, rot: R(0, TAU),
         });
         if (Math.random() < 0.4) sparks(x, g + 0.4, z, 1, 3, [4, 1.6, 0.3], 0.035, 1.4);
       }
     });
     if (fire) lights.flash(x, g + 0.8, z, [2.5, 0.9, 0.25], 14 * size, size * 4, Math.min(dur * 0.6, 4));
+  }
+
+  // a flat ring of dust racing out along the ground
+  function shockwave(x, z, radius, col = [0.55, 0.42, 0.28]) {
+    const g = ground(x, z), n = Math.round(28 + radius * 12);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + R(-0.06, 0.06), v = radius * R(9, 11);
+      spawn({
+        x: x + Math.cos(a) * radius * 0.4, y: g + 0.25, z: z + Math.sin(a) * radius * 0.4, vx: Math.cos(a) * v, vz: Math.sin(a) * v, drag: 3.2,
+        frame: frameOf(F.DUST, F.DUST_N), s0: radius * 0.14, s1: radius * R(0.34, 0.5), life: R(0.8, 1.5), a: R(0.6, 0.85), rot: R(-0.5, 0.5),
+        ground: g, hold: 0.2, ...rgb(col, R(0.85, 1.15)),
+      });
+    }
   }
 
   function hit(x, z, team, e) {
@@ -197,7 +213,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     if (s > 0.8) { decal('crack', x, z, s * 1.6); shake(0.3 * s, x, z); decal('blood', x + R(-1, 1), z + R(-1, 1), s); }
   }
 
-  function organ(x, z, size, team) {
+  function organ(x, z, size, team, heart = false) {
     const col = lin(team), g = ground(x, z);
     const radius = 0.5 + size * 0.48;
     if (size <= 1) {
@@ -205,11 +221,17 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       dustSkirt(x, z, 0.7, [0.34, 0.24, 0.15], 8);
       return;
     }
-    blast(x, z, radius, { fireAmt: 0.8, smoke: [0.035, 0.016, 0.014] });
-    droplets(x, g + size * 0.3, z, 14 * size, 2 + size, col, 0.11);
-    chunks(x, g + size * 0.25, z, 8 * size, 2.5 + size * 0.7, team, 0.07 + size * 0.028, { trail: null });
-    chunks(x, g + size * 0.3, z, size + 1, 3 + size * 0.6, 0xc9b892, 0.1 + size * 0.02, { shape: 1 });
-    chunks(x, g + size * 0.3, z, size, 3 + size * 0.7, 0x241712, 0.09 + size * 0.02, { trail: smokeTrail([0.07, 0.055, 0.045]) });
+    const gore = (ox, oz, k) => {
+      const y = ground(ox, oz);
+      droplets(ox, y + size * 0.3, oz, Math.round(14 * size * k), 2 + size, col, 0.11);
+      chunks(ox, y + size * 0.25, oz, Math.round(8 * size * k), 2.5 + size * 0.7, team, 0.07 + size * 0.028);
+      chunks(ox, y + size * 0.3, oz, Math.round((size + 1) * k), 3 + size * 0.6, 0xc9b892, 0.1 + size * 0.02, { shape: 1 });
+      chunks(ox, y + size * 0.3, oz, Math.round(size * k), 3 + size * 0.7, 0x241712, 0.09 + size * 0.02, { trail: smokeTrail([0.07, 0.055, 0.045]) });
+    };
+    // stage 1: the shell bursts
+    blast(x, z, radius, { fireAmt: 0.8, smoke: [0.04, 0.018, 0.015] });
+    shockwave(x, z, radius);
+    gore(x, z, 1);
     for (let i = 0; i < size * 4; i++) {
       const a = R(0, TAU);
       spawn({
@@ -218,52 +240,73 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
         rot: R(0, TAU), ground: g, a: 0.9, ...rgb(col, R(0.3, 0.8)),
       });
     }
-    // secondary ruptures
-    for (let i = 1; i < size - 1; i++) {
-      emitters.later(i * R(0.18, 0.35), () => {
+    // stage 2: secondary ruptures
+    let t = 0;
+    for (let i = 1; i < size; i++) {
+      t += R(0.18, 0.35);
+      emitters.later(t, () => {
         const ox = x + R(-0.4, 0.4) * size, oz = z + R(-0.4, 0.4) * size;
         blast(ox, oz, radius * R(0.38, 0.55), { fireAmt: 1, smoke: [0.06, 0.035, 0.03] });
         droplets(ox, ground(ox, oz) + 0.6, oz, 20, 3.5, col, 0.09);
+        shake(0.06 * size, x, z);
       });
     }
-    column(x, z, 0.8 + size * 0.45, 6 + Math.min(4, size));
-    decal('scorch', x, z, size * 0.95);
-    decal('crack', x, z, size * 1.15);
+    // stage 3: the core goes, then the pyre smokes downwind
+    emitters.later(t + 0.35, () => {
+      blast(x, z, radius * (heart ? 1.35 : 0.8), { height: 0.6, smoke: [0.035, 0.022, 0.018] });
+      shockwave(x, z, radius * (heart ? 1.5 : 0.9), [0.5, 0.36, 0.24]);
+      lights.flash(x, g + size * 0.6, z, [3, 1.5, 0.5], 12 * size * size, size * 6, 0.9);
+      gore(x, z, heart ? 0.8 : 0.3);
+      shake(heart ? 2.6 : 0.16 * size, x, z);
+    });
+    column(x, z, 0.8 + size * 0.45, heart ? 13 : 8 + Math.min(3, size));
+    if (heart) {
+      for (let i = 0; i < 4; i++) emitters.later(2.1 + i * R(0.4, 0.7), () => {
+        const a = R(0, TAU), ox = x + Math.cos(a) * size * 0.6, oz = z + Math.sin(a) * size * 0.6;
+        blast(ox, oz, radius * 0.45);
+        column(ox, oz, 1.2, R(5, 9));
+        shake(0.5, x, z);
+      });
+    }
+    decal('scorch', x, z, size * (heart ? 1.5 : 0.95));
+    decal('crack', x, z, size * (heart ? 1.6 : 1.15));
     decal('blood', x, z, size * 0.8);
-    for (let i = 0; i < size; i++) {
-      const a = R(0, TAU), d = R(0.5, 0.9) * size;
+    for (let i = 0; i < size * 2; i++) {
+      const a = R(0, TAU), d = R(0.5, 1.2) * size;
       decal(i % 2 ? 'blood' : 'scorch', x + Math.cos(a) * d, z + Math.sin(a) * d, R(0.2, 0.5) * size * 0.6);
     }
     shake(0.18 * size, x, z);
   }
 
+  // splash, steam, stain
   function bile(x, z, r = 1.6) {
     const g = ground(x, z);
-    const acid = [0.2, 0.36, 0.025], yellow = [0.55, 0.52, 0.05];
-    flash(x, g + 0.5, z, r * 0.9, [0.9, 1.6, 0.2], 0.6);
-    for (let i = 0; i < 150 * Math.min(1.5, r); i++) {
-      const a = R(0, TAU), v = Math.random() ** 2 * 2.4 * r;
+    const murk = [0.17, 0.13, 0.014], pale = [0.42, 0.36, 0.09];
+    for (let i = 0; i < 80 * Math.min(1.5, r); i++) {
+      const a = R(0, TAU), v = Math.sqrt(Math.random()) * 2.2 * r;
       spawn({
-        x, y: g + 0.2, z, vx: Math.cos(a) * v, vy: R(2, 8) * Math.sqrt(r / 1.6), vz: Math.sin(a) * v, grav: 14, drag: 0.6,
-        frame: F.DROP, s0: R(0.06, 0.18), s1: 0.04, life: R(0.6, 1.3), stretch: 0.035, ground: g, hold: 0.7,
-        ...rgb(Math.random() < 0.3 ? yellow : acid, R(0.8, 1.3)),
+        x, y: g + 0.2, z, vx: Math.cos(a) * v, vy: R(1.5, 6) * Math.sqrt(r / 1.6), vz: Math.sin(a) * v, grav: 14, drag: 0.6,
+        frame: F.DROP, s0: R(0.05, 0.15), s1: 0.04, life: R(0.5, 1.1), stretch: 0.045, a: 0.9, ground: g, hold: 0.7,
+        ...rgb(Math.random() < 0.2 ? pale : murk, R(0.7, 1.3)),
       });
     }
-    for (let i = 0; i < 26; i++) {
-      const a = R(0, TAU), v = R(0.4, 3.2) * r;
-      puffAt(x, g + 0.3, z, Math.cos(a) * r * 0.2, R(0, r * 0.3), Math.sin(a) * r * 0.2, r * 0.3, {
-        col: Math.random() < 0.35 ? yellow : acid, col1: [0.2, 0.24, 0.12], frame: Math.random() < 0.6 ? frameOf(F.DUST, F.DUST_N) : frameOf(F.SMOKE, F.SMOKE_N), vx: Math.cos(a) * v, vy: R(0.2, 2.2), vz: Math.sin(a) * v,
-        drag: 3, curl: 0.5, s0: r * 0.15, s1: r * R(0.3, 0.6), life: R(1, 2.4), a: R(0.4, 0.75), age: -R(0, 0.1),
+    spawn({ x, y: g + 0.3, z, frame: F.SPLAT, s0: r * 0.3, s1: r * 1.1, life: 0.3, rot: R(0, TAU), ground: g, a: 0.9, ...rgb(murk) });
+    for (let i = 0, n = Math.round(30 * Math.min(1.4, r)); i < n; i++) {
+      const a = R(0, TAU), e = Math.asin(Math.random()), d = Math.cbrt(Math.random()) * r * 0.5;
+      const ox = Math.cos(a) * Math.cos(e) * d, oy = Math.sin(e) * d, oz = Math.sin(a) * Math.cos(e) * d;
+      puffAt(x, g + r * 0.2, z, ox, oy, oz, r * 0.5, {
+        col: [0.1, 0.085, 0.035], col1: [0.25, 0.23, 0.14], vx: ox * R(1.5, 3.5), vy: oy * R(1, 2.5) + R(0.2, 0.9), vz: oz * R(1.5, 3.5),
+        drag: 2.4, curl: 0.45, wind: 0.5, s0: r * 0.18, s1: r * R(0.34, 0.62), life: R(1.8, 3.4), a: R(0.7, 0.95), age: -R(0, 0.12), hold: 0.3,
       });
     }
-    emitters.add(x, z, 2.8, 14, k => {
+    emitters.add(x, z, 3.2, 12, k => {
       const a = R(0, TAU), d = Math.sqrt(Math.random()) * r * 0.8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       spawn({
-        x: px, y: ground(px, pz) + 0.1, z: pz, vy: R(0.5, 1.2), vx: R(-0.1, 0.3), drag: 0.6, curl: 0.6, frame: F.WISP,
-        s0: 0.15, s1: R(0.45, 0.8), life: R(0.9, 1.8), a: 0.5 * (1 - k), rot: R(0, TAU), vrot: R(-0.5, 0.5), ground: ground(px, pz), ...rgb([0.55, 0.65, 0.4]),
+        x: px, y: ground(px, pz) + 0.1, z: pz, vy: R(0.5, 1.2), vx: R(-0.1, 0.3), drag: 0.6, curl: 0.6, wind: 0.6, frame: F.WISP,
+        s0: 0.15, s1: R(0.5, 0.9), life: R(1, 2), a: 0.45 * (1 - k), rot: R(0, TAU), vrot: R(-0.5, 0.5), ground: ground(px, pz), ...rgb([0.62, 0.6, 0.46]),
       });
     });
-    dustSkirt(x, z, r * 0.6, [0.24, 0.24, 0.1], 10);
+    dustSkirt(x, z, r * 0.6, [0.3, 0.23, 0.12], 10);
     decal('acid', x, z, r * 1.15);
     shake(0.12, x, z);
   }
@@ -307,10 +350,10 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
 
   function heal(x, z, r = 0.4) {
     const g = ground(x, z);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       spawn({
-        x: x + R(-r, r), y: g + R(0.1, 0.6), z: z + R(-r, r), vy: R(0.5, 1.1), drag: 0.6, curl: 1, frame: F.GLOW,
-        s0: 0.17, s1: 0.08, life: R(0.7, 1.3), add: 1, lit: 0, a: 0.85, fadeIn: 0.2, ground: g, ...rgb([0.5, 1.8, 0.9]),
+        x: x + R(-r, r), y: g + R(0.1, 0.6), z: z + R(-r, r), vy: R(0.4, 0.8), drag: 0.6, curl: 1, frame: F.DOT,
+        s0: 0.028, s1: 0.012, life: R(0.6, 1.1), add: 0.5, lit: 0, a: 0.6, fadeIn: 0.2, ground: g, soft: 0, ...rgb([0.3, 0.75, 0.45]),
       });
     }
   }

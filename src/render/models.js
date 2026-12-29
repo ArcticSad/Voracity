@@ -7,17 +7,17 @@ import { createCreatureMaterial, instanced, flush } from './models/material.js';
 
 // drawn size multiplier over the sculpt, and shader gait [stride, lift, lunge, flap]
 export const UNIT_LOOK = {
-  skitter: { scale: 0.95, gait: [0.13, 0.11, 0.16, 0] },
-  quill: { scale: 1.0, gait: [0.12, 0.09, 0.1, 0] },
-  ravager: { scale: 0.95, gait: [0.13, 0.11, 0.18, 0] },
-  bombard: { scale: 1.0, gait: [0.09, 0.07, -0.1, 0] },
-  stinger: { scale: 0.95, gait: [0, 0, 0.14, 0.2], fly: true },
-  weaver: { scale: 0.95, gait: [0.16, 0.12, 0.06, 0] },
-  behemoth: { scale: 1.0, gait: [0.24, 0.2, 0.3, 0] },
-  mindreaver: { scale: 1.0, gait: [0.1, 0.1, 0.22, 0] },
-  prowler: { scale: 0.95, gait: [0.14, 0.11, 0.16, 0] },
-  spitjaw: { scale: 0.95, gait: [0.14, 0.11, 0.12, 0] },
-  alpha: { scale: 0.92, gait: [0.22, 0.18, 0.3, 0] },
+  skitter: { scale: 0.95, gait: [0.169, 0.127, 0.232, 0] },
+  quill: { scale: 1.0, gait: [0.156, 0.103, 0.145, 0] },
+  ravager: { scale: 0.95, gait: [0.169, 0.127, 0.261, 0] },
+  bombard: { scale: 1.0, gait: [0.117, 0.081, -0.145, 0] },
+  stinger: { scale: 0.95, gait: [0, 0, 0.203, 0.2], fly: true },
+  weaver: { scale: 0.95, gait: [0.208, 0.138, 0.087, 0] },
+  behemoth: { scale: 1.0, gait: [0.312, 0.23, 0.435, 0] },
+  mindreaver: { scale: 1.0, gait: [0.13, 0.115, 0.319, 0] },
+  prowler: { scale: 0.95, gait: [0.182, 0.127, 0.232, 0] },
+  spitjaw: { scale: 0.95, gait: [0.182, 0.127, 0.174, 0] },
+  alpha: { scale: 0.92, gait: [0.286, 0.207, 0.435, 0] },
 };
 export const UNIT_KINDS = Object.keys(UNIT_BUILDERS);
 export const BUILDING_KINDS = Object.keys(ORGAN_BUILDERS);
@@ -120,7 +120,7 @@ export function getPortrait(kind) {
   }
   scene.add(group);
   const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-  const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(12)) * 0.86;
+  const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(12)) * (isUnit ? 0.86 : 0.7);
   camera.position.copy(sphere.center).add(new THREE.Vector3(0.72, 0.56, 0.62).normalize().multiplyScalar(dist));
   camera.lookAt(sphere.center);
   renderer.render(scene, camera);

@@ -198,7 +198,7 @@ function buildGround(map, W, H) {
 const GROUND_PARS = `
 uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals;
 uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uTeam0, uTeam1, uTeam2;
-uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss;
+uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss, uIron;
 uniform vec3 uHaze;
 varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
 float gRough; vec3 gNormalW; vec3 gEmit;
@@ -239,6 +239,12 @@ const GROUND_MAIN = `
   float cr = max(d1.g, d1.a * 0.7) * uCrack * hard;
   col *= 1.0 - cr * 0.32;
   col = mix(col, col * 0.93 + 0.012, hard * uCrack);
+
+  // ---- sparse rusty iron seeps in marsh mud
+  if (uIron > 0.0) {
+    float st = smoothstep(0.64, 0.76, texture2D(uDetail, P / 31.0 + 0.71).r + (d1.r - 0.5) * 0.45 + (d2.r - 0.5) * 0.15) * flatG * uIron;
+    col = mix(col, vec3(0.17, 0.045, 0.018) * (0.6 + 0.8 * d2.r), st * 0.65);
+  }
 
   // ---- wind ripples in drifts, each drift with its own direction
   if (uRipple > 0.0) {
@@ -404,26 +410,49 @@ const GROUND_MAIN = `
     vec3 meat = mix(vec3(0.036, 0.006, 0.004), vec3(0.135, 0.028, 0.018), smoothstep(0.3, 0.7, mac2.r + f2.g * 0.45 - 0.2));
     meat = mix(meat, vec3(0.062, 0.014, 0.018), smoothstep(0.45, 0.62, f3.g * 0.4 + d1.r * 0.6));
     meat *= 0.6 + 0.55 * f2.g + 0.35 * d1.r;
+    // each hive's flesh takes its own hue, so borders between minds read at a glance
+    vec3 sat = max(mix(vec3(tl), tint, 1.25), vec3(0.002));
+    vec3 hue = sat / max(tl, 0.04) * (0.02 + 0.085 * tl);
+    meat = mix(meat, hue * (meat.r / 0.075), 0.75);
     // pale stretched membranes and dark crevices between them
     float memb = smoothstep(0.5, 0.66, texture2D(uDetail, P / 6.3 + 0.27).r + (f3.g - 0.5) * 0.25);
-    meat = mix(meat, vec3(0.23, 0.075, 0.048), memb * 0.6);
+    meat = mix(meat, mix(tn, vec3(0.45, 0.24, 0.17), 0.45) * 0.3, memb * 0.6);
     float crev = smoothstep(0.55, 0.95, f3.r) * (1.0 - memb * 0.7);
     meat *= 1.0 - crev * 0.7;
     float vein = max(f1.r * smoothstep(0.3, 0.75, d1.r + f2.g * 0.4), f2.r * 0.55);
-    meat = mix(meat, tn * 0.2 + vec3(0.05, 0.006, 0.004), vein * (0.7 + 0.2 * pulse));
+    meat = mix(meat, tn * 0.24 + vec3(0.012, 0.004, 0.003), vein * (0.7 + 0.2 * pulse));
+    // ---- relief between the veins: folds, pustule beds, bone nubs
+    float open = body * (1.0 - smoothstep(0.1, 0.45, vein));
+    float zoneA = texture2D(uDetail, P / 9.0 + 0.63).r, zoneB = texture2D(uDetail, rot2(P) / 14.0 + 0.11).r;
+    vec2 fdir = normalize(vec2(mac2.r - 0.5, mac.r - 0.5) + vec2(0.02, 0.01));
+    float ph = dot(P, vec2(5.2, 3.1)) + zoneB * 34.0 + d1.r * 6.0;
+    float foldW = open * smoothstep(0.46, 0.6, zoneB) * clamp(1.5 - fwidth(ph), 0.0, 1.0);
+    meat *= 1.0 - (0.5 - 0.5 * sin(ph)) * foldW * 0.5;
+    vec2 foldN = normalize(vec2(5.2, 3.1)) * cos(ph) * foldW * 0.55;
+    vec2 pu = P / 4.1 + 0.37;
+    float h0 = texture2D(uFlesh, pu).g;
+    float pusW = open * smoothstep(0.48, 0.62, zoneA);
+    float pus = smoothstep(0.6, 0.95, h0) * pusW;
+    vec2 pusN = vec2(h0 - texture2D(uFlesh, pu + vec2(0.006, 0.0)).g, h0 - texture2D(uFlesh, pu + vec2(0.0, 0.006)).g) * pusW * 2.6;
+    meat *= 1.0 - smoothstep(0.6, 0.25, h0) * pusW * 0.45;
+    meat = mix(meat, mix(tn, vec3(0.6, 0.36, 0.2), 0.55) * 0.34, pus * smoothstep(0.35, 0.65, d2.r + 0.1));
+    float nub = smoothstep(0.7, 0.9, texture2D(uDetail, P / 7.3 + 0.19).b) * smoothstep(0.66, 0.74, 1.0 - zoneA) * body;
+    meat = mix(meat, vec3(0.36, 0.28, 0.17) * (0.6 + 0.8 * d2.r), nub * 0.9);
     float lip = body * (1.0 - smoothstep(0.52, 0.74, e));
-    meat = mix(meat, mix(tn, vec3(0.5, 0.26, 0.18), 0.6) * 0.42, lip * (0.55 + 0.45 * f2.g));
+    meat = mix(meat, mix(tn, vec3(0.5, 0.26, 0.18), 0.15) * 0.55, lip * (0.6 + 0.4 * f2.g));
     float tendril = fringe * smoothstep(0.25, 0.75, f2.r + f1.r * 0.5);
     float film = fringe * smoothstep(0.2, 0.4, e);
     col = mix(col, col * vec3(0.62, 0.38, 0.38), film * 0.8);
     col = mix(col, tn * 0.1 + vec3(0.07, 0.025, 0.024), tendril * 0.9);
-    col *= 1.0 - 0.35 * smoothstep(0.1, 0.4, e) * (1.0 - body);
+    col *= 1.0 - 0.5 * smoothstep(0.08, 0.4, e) * (1.0 - body);
+    meat *= 0.62 + 0.38 * smoothstep(0.5, 0.78, e);
     col = mix(col, meat, body);
     float cov = clamp(body + tendril * 0.8 + film * 0.4, 0.0, 1.0);
     float sheen = smoothstep(0.35, 0.8, f2.g * 0.6 + memb * 0.5);
-    gRough = mix(gRough, mix(0.5, 0.22, sheen) + crev * 0.3, cov);
+    float far = smoothstep(24.0, 60.0, distance(cameraPosition, vWPos));
+    gRough = mix(gRough, mix(mix(0.62, 0.4, sheen) + crev * 0.25, 0.72, far), cov);
     vec2 fb = (f1.ba * 2.0 - 1.0) * 0.8 + unrot2(f2.ba * 2.0 - 1.0) * 0.4 + (f3.ba * 2.0 - 1.0) * 0.3;
-    bump = mix(bump, fb * (1.0 - memb * 0.5), body);
+    bump = mix(bump, (fb * (1.0 - memb * 0.5) * (1.0 - pus) + foldN + pusN) * (1.0 - far * 0.45), body);
     bump += fb * tendril * 0.5;
     gEmit += tn * (vein * pulse * 0.014 + lip * 0.004) * body;
     rk *= 1.0 - body * 0.8;
@@ -444,6 +473,8 @@ const GROUND_MAIN = `
   vec3 nw = N + vec3(bump.x, 0.0, bump.y) * (0.55 + 0.45 * N.y);
   nw += rn * 0.8 * rk;
   gNormalW = normalize(nw);
+  // specular anti-aliasing: roughen where the normal changes faster than a pixel
+  gRough = clamp(gRough + min(0.3, length(fwidth(gNormalW)) * 0.45), 0.05, 1.0);
   diffuseColor.rgb = col;
 }`;
 
@@ -458,6 +489,7 @@ function groundMaterial(uniforms) {
       .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${FOG_GLSL}`)
       .replace('#include <map_fragment>', GROUND_MAIN)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.22));')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormalW, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -652,13 +684,13 @@ export function createTerrain(ctx, world) {
   };
   const g = biome.ground;
   // marsh stays a darker brown mud so it reads wet, not pink
-  const mud = (c) => (biome.id === 'redmarsh' ? c.multiply(new THREE.Color().setRGB(0.6, 0.66, 0.62))
+  const mud = (c) => (biome.id === 'redmarsh' ? c.multiply(new THREE.Color().setRGB(0.62, 0.68, 0.66))
     : biome.id === 'boneflats' ? c.multiply(new THREE.Color().setRGB(0.77, 0.74, 0.69)) : c);
   const uniforms = {
     uDetail: { value: tex.detail }, uNormals: { value: tex.normals }, uFlesh: { value: tex.flesh },
     uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
     uSky: { value: color(biome.sky) }, uC1: { value: mud(lift(color(g[0]))) }, uC2: { value: mud(lift(color(g[1]))) }, uC3: { value: mud(lift(color(g[2]))) }, uRockCol: { value: lift(color(biome.rock)) },
-    uLiquid: { value: color({ redmarsh: '#4a1c16', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
+    uLiquid: { value: color({ redmarsh: '#35524f', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
     uTeam0: { value: teamCol(0) }, uTeam1: { value: teamCol(1) }, uTeam2: { value: teamCol(2) },
     uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },
     uRipple: { value: biome.ripples || biome.id === 'dunes' ? 1 : biome.id === 'caldera' ? 0.3 : 0 },
@@ -667,6 +699,7 @@ export function createTerrain(ctx, world) {
     uBasalt: { value: biome.id === 'caldera' ? 1 : 0 },
     uMoss: { value: biome.id === 'fungal' ? 1 : 0 },
     uHaze: { value: color(biome.fog).multiplyScalar(0.55) },
+    uIron: { value: biome.id === 'redmarsh' ? 1 : 0 },
     uCrack: { value: { boneflats: 0.8, caldera: 0.7, dunes: 0.8, redmarsh: 0.4, fungal: 0.2 }[biome.id] ?? 0.6 },
     uWet: { value: biome.wet || biome.id === 'redmarsh' ? 1 : 0 },
     ...sharedFogUniforms,

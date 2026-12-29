@@ -156,7 +156,7 @@ export function createCreatureMaterial({ organ = false, gait = [0.12, 0.09, 0.14
   material.onBeforeCompile = sh => {
     vert(sh);
     sh.uniforms.uDetail = { value: detailTexture() };
-    sh.fragmentShader = VARY + 'uniform float uTime;\nuniform sampler2D uDetail;\n'
+    sh.fragmentShader = VARY + (organ ? '#define HURT 0.16\n' : '#define HURT 0.6\n') + 'uniform float uTime;\nuniform sampler2D uDetail;\n'
       + 'float fxHash(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9898,78.233,37.719))) * 43758.5453); }\n'
       + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
@@ -177,7 +177,7 @@ export function createCreatureMaterial({ organ = false, gait = [0.12, 0.09, 0.14
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * vSurf.y * (0.75 + 0.25 * sin(uTime * 3.0 + vFx.w * 7.0 + vObj.y * 5.0));
-        totalEmissiveRadiance += vec3(0.9, 0.35, 0.25) * vFx.y * 0.65;
+        totalEmissiveRadiance += vec3(0.9, 0.35, 0.25) * vFx.y * HURT;
         float rim = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 3.0);
         // light bleeding through thin skin at grazing angles
         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, 0.75, 0.5) * wM * (0.07 + pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.0) * 0.9);

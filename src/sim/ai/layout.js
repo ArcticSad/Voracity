@@ -29,10 +29,13 @@ export class Layout {
     this.stamp = new Int32Array(n * 4);
     this.gen = 0;
     this.heart = null;
+    this.danger = [];         // wild nests still alive: stay out of their reach
     this.resOf = new Map();   // siphons the planner has switched off keep their resource
   }
 
   heartB() { return this.world.buildings.get(this.world.teams[this.team].heartId); }
+
+  nearNest(x, y, r = 10) { return this.danger.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < r * r); }
 
   inside(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
 
@@ -278,7 +281,7 @@ export class Layout {
         if (cross.length && isGoal(nx, ny, e)) continue;
         if (taken.has(ni) || this.blocked[ni] || world.occ[ni] || !ok(ni, false)) continue;
         // turning on a cell right before a crossing is fine; the crossing itself is straight
-        let step = 1 + turn + cross.length * 4 + (world.map.ore[ni] ? 3 : 0);
+        let step = 1 + turn + cross.length * 4 + (world.map.ore[ni] ? 3 : 0) + (this.nearNest(nx, ny, 9) ? 8 : 0);
         relax(nx, ny, e, g + step, s, cross.length ? cross : null);
       }
     }
@@ -369,7 +372,7 @@ export class Layout {
         const v = this.at[ty * W + tx];
         if (v && v.kind === 'vein' && v.rot !== (d + 2) % 4) feeding++;
       });
-      if (feeding >= 2) continue;
+      if (feeding >= 3) continue;
       this.rim(sp.x, sp.y, 1, (tx, ty, d) => starts.push({ x: tx, y: ty, dir: d, cost: 0, src: null }));
     }
     for (const sp of this.siphonSpots(r, taken)) {
@@ -416,15 +419,21 @@ export class Layout {
       else if (!taken.has(i) && !this.world.occ[i] && !this.blocked[i]) starts.push({ x: tx, y: ty, dir: d, cost: this.world.map.ore[i] ? 3 : 0 });
     });
     if (direct) return [];
+    // the Heart rim is where siphons go: after a few trunks, everything else has to merge into one
+    let entries = 0;
+    this.rim(h.x, h.y, h.size, (tx, ty) => { if (this.cls[ty * W + tx] === OUT) entries++; });
+    const crowded = entries >= 4;
+    const byHeart = (tx, ty) => (tx >= h.x && tx < h.x + h.size && (ty === h.y - 1 || ty === h.y + h.size))
+      || (ty >= h.y && ty < h.y + h.size && (tx === h.x - 1 || tx === h.x + h.size));
     const found = this.route(
       starts,
       (tx, ty, dir) => {
-        if (inHeart(tx, ty)) return true;
+        if (inHeart(tx, ty)) return !crowded;
         const i = ty * W + tx;
         const v = this.at[i];
         return this.cls[i] === OUT && v.kind === 'vein' && v.rot !== (dir + 2) % 4;
       },
-      (i) => !this.sipAdj[i] && !sipNear(i % W, (i / W) | 0) && !this.blocked[i] && !this.world.occ[i],
+      (i) => !this.sipAdj[i] && !sipNear(i % W, (i / W) | 0) && !this.blocked[i] && !this.world.occ[i] && !(crowded && byHeart(i % W, (i / W) | 0)),
       h.x + 2, h.y + 2, taken,
     );
     if (!found) return null;
@@ -469,7 +478,7 @@ export class Layout {
     cands.sort((a, b) => a.d - b.d);
     let best = null, good = 0, tries = 0;
     for (const c of cands) {
-      if (tries++ > 40 || good >= 5 || (best && c.d > best.score)) break;
+      if (tries++ > (best ? 40 : 90) || good >= 5 || (best && c.d > best.score)) break;
       const organ = { kind, x: c.x, y: c.y, size: s, rot: 0 };
       const taken = new Set();
       for (let y = c.y; y < c.y + s; y++) for (let x = c.x; x < c.x + s; x++) taken.add(y * this.W + x);
@@ -508,7 +517,7 @@ export class Layout {
           const key = y * W + x;
           if (seen.has(key) || !this.inside(x, y)) continue;
           seen.add(key);
-          if (!this.footprintOk(kind, x, y)) continue;
+          if (!this.footprintOk(kind, x, y) || this.nearNest(x + 1, y + 1, 9.5)) continue;
           let n = 0, other = 0;
           for (let j = 0; j < 4; j++) {
             const o = world.map.ore[(y + (j >> 1)) * W + x + (j & 1)];
@@ -600,7 +609,7 @@ export class Layout {
     for (let y = 1; y < H - 1; y++) {
       for (let x = 1; x < W - 1; x++) {
         const i = y * W + x;
-        if (field[i] >= bd || field[i] > have - 1 || this.blocked[i] || world.occ[i] || world.map.ore[i]) continue;
+        if (field[i] >= bd || field[i] > have - 1 || this.blocked[i] || world.occ[i] || world.map.ore[i] || this.nearNest(x + 0.5, y + 0.5)) continue;
         if (!this.creepWithin(x, y, 3)) continue;
         best = { x, y };
         bd = field[i];

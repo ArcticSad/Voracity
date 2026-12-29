@@ -4,8 +4,9 @@ import { createAtlas } from './atlas.js';
 
 const KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'drag', 'grav', 'curl', 'age', 'life', 's0', 's1', 'rot', 'vrot', 'frame',
   'r', 'g', 'b', 'r1', 'g1', 'b1', 'a', 'fadeIn', 'heat', 'cool', 'add', 'lit', 'stretch', 'ground', 'once', 'len',
-  'ax', 'ay', 'az', 'soft', 'hold'];
+  'ax', 'ay', 'az', 'soft', 'hold', 'wind'];
 const S = KEYS.length;
+export const WIND = { x: 1.1, z: -0.55 };
 const K = Object.fromEntries(KEYS.map((k, i) => [k, i]));
 const DEF = KEYS.map(k => ({ life: 1, s0: 0.5, s1: 0.5, r: 1, g: 1, b: 1, a: 1, lit: 1, fadeIn: 0.02, soft: 1, hold: 0.4 }[k] ?? 0));
 const STRIDE = 17, BUCKETS = 512;
@@ -69,7 +70,8 @@ void main(){
   if (vLit > 0.001) {
     float w = clamp(dot(n, vSun) * 0.72 + 0.3, 0.0, 1.0);
     float sky = clamp(dot(n, vUp) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 light = uSkyColor * (0.18 + 0.82 * sky * sky) + uSunColor * w * w * 1.25;
+    vec3 light = uSkyColor * (0.14 + 0.86 * sky * sky) + uSunColor * w * w * 1.55;
+    light *= 0.45 + 0.55 * smoothstep(0.1, 0.65, sky); // dark undersides
     float det = 0.62 + 0.75 * t.b;
     col = mix(col, col * light * det, vLit);
   }
@@ -84,7 +86,7 @@ void main(){
   gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1.0 - vAdd));
 }`;
 
-export function createParticles(scene, cap = 8000) {
+export function createParticles(scene, cap = 10000) {
   const data = new Float32Array(cap * S);
   let n = 0;
   const geo = new THREE.InstancedBufferGeometry();
@@ -146,6 +148,8 @@ export function createParticles(scene, cap = 8000) {
         data[o + K.vz] += Math.cos(x * 1.9 - time * 1.1 + y * 1.3) * c * dt;
         data[o + K.vy] += Math.sin(x * 1.3 + z * 1.6 + time) * c * 0.4 * dt;
       }
+      const w = data[o + K.wind];
+      if (w) { data[o + K.vx] += (WIND.x * w - data[o + K.vx]) * 0.35 * dt; data[o + K.vz] += (WIND.z * w - data[o + K.vz]) * 0.35 * dt; }
       data[o + K.x] += data[o + K.vx] * dt;
       data[o + K.y] += data[o + K.vy] * dt;
       data[o + K.z] += data[o + K.vz] * dt;

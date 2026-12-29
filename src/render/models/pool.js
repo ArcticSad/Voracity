@@ -58,7 +58,7 @@ export function createOverlay(scene, capacity = 1200) {
     vertexShader: `varying vec2 vUv; varying vec3 vC; void main(){ vUv = uv * 2.0 - 1.0; vC = instanceColor;
       gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
     fragmentShader: `varying vec2 vUv; varying vec3 vC; void main(){ float r = length(vUv);
-      float a = (1.0 - smoothstep(0.86, 1.0, r)) * (0.22 + 0.55 * smoothstep(0.55, 0.85, r));
+      float a = (1.0 - smoothstep(0.86, 1.0, r)) * (0.12 + 0.46 * smoothstep(0.6, 0.85, r));
       if (a < 0.01) discard; gl_FragColor = vec4(vC, a);
       #include <colorspace_fragment>
     }`,
@@ -126,4 +126,5 @@ export function createOverlay(scene, capacity = 1200) {
   };
 }
 
-export const selectionOf = ctx => ctx.selection || ctx.game?.selection || null;
+// game.js does not put the selection on ctx, so fall back to its global handle
+export const selectionOf = ctx => ctx.selection || ctx.game?.selection || globalThis.__game?.game?.selection || null;

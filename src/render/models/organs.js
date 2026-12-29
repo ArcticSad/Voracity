@@ -380,7 +380,7 @@ function crossvein() {
 // half-buried ribbed artery. Straight runs W->E; corner joins the W edge to the S (+z) edge; stub is W edge->centre.
 function veinShape(pts, seg) {
   const s = new Sculpt();
-  s.tube(pts, [0.17, 0.17], { mat: MAT.fleshT, sides: 10, seg, rib: 0.09 });
+  s.tube(pts, [0.17, 0.17], { mat: MAT.pale, sides: 10, seg, rib: 0.09 });
   const g = s.build({});
   g.computeBoundingSphere();
   return g;

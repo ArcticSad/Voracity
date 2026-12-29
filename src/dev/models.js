@@ -181,7 +181,7 @@ async function buildMotionScene() {
       add(kind, (team ? 0.6 : -0.6) + Math.sin(i * 7.7) * 4.5 + 32, Math.cos(i * 3.1) * 3.4 + 32, team, team ? Math.PI : 0, false, true);
     }
   } else kinds.forEach((k, i) => {
-    const x = 32 - 5 + (i % 3) * 4, y = 32 - 2.2 + Math.floor(i / 3) * 3.2;
+    const x = 32 - (kinds.length > 3 ? 5 : 3) + (i % 3) * (kinds.length > 3 ? 4 : 3), y = kinds.length > 3 ? 29.8 + Math.floor(i / 3) * 3.2 : 32;
     add(k, x, y, 0, 0, !q.get('atk'), !!q.get('atk'));
   });
   const view = { position: new THREE.Vector3() };

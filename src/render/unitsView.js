@@ -13,7 +13,7 @@ export function createUnitsView(ctx, world) {
   const time = { value: 0 };
   const colors = teamColors(world);
   // ground discs use a punchier version of the team colour so sides read in a melee
-  const discColors = colors.map((c, i) => i === 2 ? c : c.clone().offsetHSL(0, 0.25, i === local ? 0.04 : 0.1));
+  const discColors = colors.map((c, i) => i === 2 ? c : c.clone().offsetHSL(0, 0.25, i === local ? 0.2 : 0.1));
   const pools = new Map(), state = new Map(), corpses = [];
   const overlay = createOverlay(scene);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3();
@@ -49,7 +49,8 @@ export function createUnitsView(ctx, world) {
       const dist = Math.hypot(x - st.x, y - st.y);
       st.x = x; st.y = y;
       const radius = UNITS[u.kind]?.radius ?? 0.5;
-      st.phase = (st.phase + dist * 0.55 / Math.sqrt(radius)) % 1000;
+      // one gait cycle per body-length of foot travel, so planted feet barely slide
+      st.phase = (st.phase + dist / (Math.max(0.08, model.gait[0]) * model.scale * 3.8)) % 1000;
       st.move += ((u.moving ? 1 : 0) - st.move) * damp;
       let da = (u.a || 0) - st.yaw;
       da = Math.atan2(Math.sin(da), Math.cos(da));

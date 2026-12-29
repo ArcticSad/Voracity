@@ -63,7 +63,7 @@ export function createFx(ctx) {
   let time = 0, ambientAcc = 0, moteAcc = 0;
   const ground = (x, z) => ctx.heightAt?.(x, z) ?? 0;
   const P = createParticles(scene);
-  const debris = createDebris(scene, ground);
+  const debris = createDebris(scene, ground, 1400);
   const lights = createLights(scene);
   const emitters = createEmitters();
   const focus = new THREE.Vector3(), fwd = new THREE.Vector3();
@@ -116,7 +116,7 @@ export function createFx(ctx) {
     switch (e.type) {
       case 'hit': fx.hit(x, z, fleshOf(e.targetTeam ?? e.team), e); break;
       case 'death': fx.death(x, z, fleshOf(e.team), RADIUS[e.kind] ?? 0.4); break;
-      case 'destroyed': fx.organ(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team)); break;
+      case 'destroyed': fx.organ(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team), e.kind === 'heart'); break;
       case 'demolished': fx.place(x, z, e.size ?? SIZE[e.kind] ?? 2, fleshOf(e.team)); break;
       case 'explode':
         if (e.kind === 'bile') fx.bile(x, z, e.r || 1.6);
@@ -162,7 +162,7 @@ export function createFx(ctx) {
           fx.flash(hx, ground(hx, hz) + 2, hz, 3, [2.4, 0.9, 1.4]);
           emitters.add(hx, hz, 2, 60, k => {
             const a = k * 20 + R(0, 1), d = 3 * (1 - k * 0.5);
-            P.spawn({ x: hx + Math.cos(a) * d, y: ground(hx, hz) + 0.2 + k * 3, z: hz + Math.sin(a) * d, vy: R(0.5, 1.4), frame: F.GLOW, s0: 0.16, s1: 0.04, life: R(0.6, 1.2), add: 1, lit: 0, ground: 0, soft: 0, ...fx.rgb([2.8, 1, 1.6]) });
+            P.spawn({ x: hx + Math.cos(a) * d, y: ground(hx, hz) + 0.2 + k * 3, z: hz + Math.sin(a) * d, vy: R(0.5, 1.4), frame: F.GLOW, s0: 0.09, s1: 0.03, life: R(0.6, 1.2), add: 1, lit: 0, ground: 0, soft: 0, ...fx.rgb([2.8, 1, 1.6]) });
           });
         }
         break;
@@ -193,25 +193,43 @@ export function createFx(ctx) {
       if (world.creep) for (let i = 0; i < 14; i++) {
         const [x, z] = near(16);
         const tx = x | 0, tz = z | 0;
-        if (tx < 0 || tz < 0 || tx >= world.W || tz >= world.H || !world.creep[tz * world.W + tx] || !visible(x, z) || Math.random() > 0.3) continue;
-        const g = ground(x, z), col = fx.rgb([0.55, 0.3, 0.18]);
-        P.spawn({ x, y: g + 0.1, z, vy: R(0.15, 0.4), vx: R(0, 0.25), curl: 0.5, frame: F.DOT, s0: 0.022, s1: 0.016, life: R(2, 4), fadeIn: 0.2, ground: g, soft: 0, ...col });
+        if (tx < 0 || tz < 0 || tx >= world.W || tz >= world.H || !world.creep[tz * world.W + tx] || !visible(x, z) || Math.random() > 0.15) continue;
+        const g = ground(x, z), col = fx.rgb([0.3, 0.17, 0.1]);
+        P.spawn({ x, y: g + 0.1, z, vy: R(0.15, 0.4), vx: R(0, 0.25), curl: 0.5, frame: F.DOT, s0: 0.015, s1: 0.01, life: R(2, 4), fadeIn: 0.2, a: 0.6, ground: g, soft: 0, ...col });
       }
     }
     const biome = typeof world.biome === 'string' ? world.biome : world.biome?.id;
-    moteAcc += dt * (biome === 'caldera' ? 16 : biome === 'fungal' ? 12 : 7);
+    moteAcc += dt * (biome === 'caldera' ? 60 : biome === 'dunes' ? 7 : 6);
     while (moteAcc >= 1) {
       moteAcc--;
-      const [x, z] = near(20);
+      const [x, z] = near(22);
       if (!visible(x, z)) continue;
       const g = ground(x, z);
-      const ember = biome === 'caldera';
-      const spore = biome === 'fungal' || biome === 'redmarsh';
-      P.spawn({
-        x, y: g + R(0.1, ember ? 0.5 : 2), z, vx: R(0.2, 0.9), vy: ember ? R(0.4, 1.2) : R(-0.05, 0.15), curl: ember ? 1.4 : 0.6,
-        frame: F.DOT, s0: ember ? 0.03 : 0.018, s1: 0.012, life: R(2.5, 5), fadeIn: 0.2, lit: ember ? 0 : 0.6, add: ember ? 1 : 0.2, a: ember ? 1 : 0.6, ground: g, soft: 0,
-        ...fx.rgb(ember ? [4, 1.2, 0.15] : spore ? [0.6, 0.65, 0.25] : [0.8, 0.65, 0.45]),
-      });
+      const mote = (o) => P.spawn({ x, z, ground: g, soft: 0, frame: F.DOT, fadeIn: 0.2, ...o });
+      if (biome === 'caldera') {
+        const ember = Math.random() < 0.08;
+        if (ember) mote({ y: g + R(0.1, 0.5), vx: R(0.2, 0.9), vy: R(0.4, 1.1), curl: 1.4, s0: 0.022, s1: 0.01, life: R(2, 4), lit: 0, add: 1, ...fx.rgb([2.2, 0.7, 0.1]) });
+        else mote({ y: g + R(2, 6), vx: R(0.2, 0.7), vy: R(-0.8, -0.4), curl: 0.5, s0: R(0.018, 0.035), s1: 0.018, life: R(3.5, 6), lit: 0.6, a: 0.7, ...fx.rgb([0.3, 0.28, 0.27]) });
+      } else if (biome === 'dunes' || biome === 'boneflats') {
+        // thin dust wisps skating downwind
+        mote({ y: g + R(0.1, 0.3), frame: F.WISP, soft: 1, vx: R(1.4, 2.6), vz: R(-1, -0.4), curl: 0.3, s0: 0.3, s1: R(0.8, 1.6), rot: R(-0.3, 0.3), life: R(2, 4), fadeIn: 0.35, a: R(0.1, 0.22), ...fx.rgb([0.75, 0.56, 0.34]) });
+      } else {
+        mote({ y: g + R(0.2, 1.6), vx: R(0.1, 0.5), vy: R(-0.03, 0.1), curl: 0.6, s0: 0.014, s1: 0.01, life: R(2.5, 5), lit: 0.8, a: 0.4, ...fx.rgb([0.55, 0.55, 0.3]) });
+      }
+    }
+  }
+
+  // moving bodies leave prints
+  let trackClock = 0;
+  function tracks(dt) {
+    trackClock += dt;
+    if (trackClock < 0.3 || !ctx.decals || !world?.units) return;
+    trackClock = 0;
+    for (const u of world.units.values()) {
+      if (!u.moving || u.flying || !visible(u.x, u.y)) continue;
+      const r = RADIUS[u.kind] ?? 0.4;
+      if (u.kind === 'stinger' || (r < 0.4 && Math.random() > 0.3)) continue;
+      ctx.decals.add('track', u.x, u.y, r * 0.75, Math.atan2(u.y - u.py, u.x - u.px));
     }
   }
 
@@ -232,7 +250,7 @@ export function createFx(ctx) {
       dt = Math.min(dt || 0, 0.1);
       time += dt;
       syncSun();
-      if (dt > 0) ambient(dt);
+      if (dt > 0) { ambient(dt); tracks(dt); }
       emitters.update(dt);
       // one-frame particles from last frame are dropped by step before new ones are added
       P.step(dt, time);

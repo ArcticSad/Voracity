@@ -61,7 +61,7 @@ function fallbackProp(type, biome) {
   switch (type) {
     case 'boulder': return rockGeo(0.6, 3, 3, new THREE.Color(biome.rock).multiplyScalar(0.55), biome.rock);
     case 'spire': { const g = rockGeo(0.5, 3, 5, new THREE.Color(biome.rock).multiplyScalar(0.5), biome.rock); g.scale(0.7, 3.4, 0.7); return g; }
-    case 'tuft': return tuftGeo(22, 0.42, 0.2, '#4a3818', '#c2a152', 4);
+    case 'tuft': return biome.id === 'redmarsh' ? tuftGeo(26, 0.72, 0.18, '#55563a', '#ddd6a8', 4) : tuftGeo(22, 0.42, 0.2, '#4a3818', '#c2a152', 4);
     case 'thornbush': return tuftGeo(46, 0.62, 0.22, '#1c130c', '#6a4a2c', 8);
     case 'deadtree': {
       const parts = [new THREE.CylinderGeometry(0.05, 0.14, 1.4, 6).translate(0, 0.7, 0)];
@@ -111,6 +111,15 @@ function propMaterial(type, src, time) {
     };
     mat.customProgramCacheKey = () => `wind-${type}`;
   }
+  if (type === 'fungus') {
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      prev.call(mat, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, 0.5);`);
+    };
+    mat.customProgramCacheKey = () => 'wind-fungus-muted';
+  }
   return applyFogOfWar(mat);
 }
 
@@ -136,7 +145,12 @@ export function createProps(ctx, world) {
       mesh.setMatrixAt(i, m4);
     };
     list.forEach((_, i) => write(i));
-    if (list[0]?.tint != null) {
+    if (type === 'fungus') {
+      // muted, varied caps: moss, bruise, bone, slate, rust
+      const tones = [[0.5, 0.62, 0.5], [0.5, 0.42, 0.55], [0.8, 0.8, 0.72], [0.4, 0.52, 0.55], [0.62, 0.42, 0.36], [0.55, 0.55, 0.42]];
+      const c = new THREE.Color();
+      list.forEach((p, i) => mesh.setColorAt(i, c.setRGB(...tones[(rnd(p.x, p.y, 7) * 97 | 0) % tones.length]).multiplyScalar(0.8 + rnd(p.x, p.y, 8) * 0.35)));
+    } else if (list[0]?.tint != null) {
       const c = new THREE.Color();
       list.forEach((p, i) => mesh.setColorAt(i, c.setScalar(p.tint)));
     }
@@ -177,7 +191,7 @@ export function createProps(ctx, world) {
     pebble: { geo: rockGeo(0.14, 0, 11, rock.clone().multiplyScalar(0.45), rock.clone().lerp(ground, 0.2)), list: [], shadow: true },
     stone: { geo: rockGeo(0.3, 1, 17, rock.clone().multiplyScalar(0.35), rock.clone().lerp(ground, 0.15)), list: [], shadow: true },
     grass: {
-      geo: { fungal: () => tuftGeo(11, 0.3, 0.13, '#2c3010', '#b0a84a', 6), caldera: () => tuftGeo(9, 0.24, 0.1, '#0e0a08', '#4a3a30', 6), redmarsh: () => tuftGeo(12, 0.34, 0.12, '#2a0e08', '#a0563a', 6) }[biome.id]?.()
+      geo: { fungal: () => tuftGeo(11, 0.3, 0.13, '#2c3010', '#b0a84a', 6), caldera: () => tuftGeo(9, 0.24, 0.1, '#0e0a08', '#4a3a30', 6), redmarsh: () => tuftGeo(16, 0.6, 0.11, '#55563a', '#ddd6a8', 6) }[biome.id]?.()
         || tuftGeo(14, 0.36, 0.14, '#3c2c12', '#c4a45c', 6), list: [], shadow: true,
     },
     bone: { geo: boneGeo('#8a7a5c', '#d8ccae'), list: [], shadow: true },
