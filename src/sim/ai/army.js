@@ -59,6 +59,7 @@ export class Army {
     this.final = false;
     this.allIn = false;
     this.packAt = 0;
+    this.rushAt = 0; // scripted opponent: nothing moves before this, then everything, for ever
   }
 
   issue(cmd) { this.world.issue(this.team, cmd); }
@@ -192,7 +193,7 @@ export class Army {
     let best = null, bd = Infinity;
     for (const o of this.seenOrgans.values()) {
       const cat = BUILDINGS[o.kind].cat;
-      const w = o.kind === 'heart' ? 0.7 : cat === 'hatch' ? 0.85 : cat === 'defend' ? 1 : 0;
+      const w = o.kind === 'heart' ? 0.7 : cat === 'hatch' ? 0.85 : cat === 'defend' ? 1 : this.rushAt && cat === 'extract' ? 0.9 : 0;
       if (!w) continue;
       const d = dist(o.x, o.y, from.x, from.y) * w;
       if (d < bd) { bd = d; best = o; }
@@ -247,7 +248,7 @@ export class Army {
     // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
     const pace = Math.min(1, this.difficulty);
     this.escalation = Math.max(0, Math.min(1, (t * pace - 780) / 240));
-    this.allIn = t * pace > 1020;
+    this.allIn = !this.rushAt && t * pace > 1020;
 
     // defence first
     if (this.threat && !this.allIn) {
@@ -294,11 +295,13 @@ export class Army {
     const { world, params } = this, t = world.time;
     const esc = this.escalation;
     this.final = t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720);
-    if (this.allIn) {
+    const rushing = this.rushAt > 0 && t >= this.rushAt;
+    if (rushing) this.final = true;
+    if (this.allIn || rushing) {
       this.clearing.clear();
       this.clearNest = null;
       // fresh bodies march in packs, not one by one into the turrets
-      if (home.length >= 10 || t - this.packAt > 35) {
+      if (home.length >= (rushing && this.state !== 'attack' ? 6 : 10) || t - this.packAt > 35) {
         this.packAt = t;
         for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
       }
@@ -322,7 +325,7 @@ export class Army {
       const need = Math.min(800, 150 + this.waves * 160 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
       const ratio = (1.55 - params.aggression * 0.35) * (1 - 0.45 * esc);
-      const eager = t >= first && ready.length >= 6
+      const eager = !this.rushAt && t >= first && ready.length >= 6
         && (readyStr >= Math.max(need, known * ratio)
           || (capped && readyStr > need * 0.5)
           || (t - this.lastWave > 150 && readyStr >= need * 0.8 && readyStr > known * 0.7)
@@ -391,7 +394,7 @@ export class Army {
       if (t > this.harassUntil) { this.harass.clear(); delete this.orderAt.harass; }
       return;
     }
-    if (params.aggression < 0.6 || t < this.harassAt || this.threat) return;
+    if (this.rushAt || params.aggression < 0.6 || t < this.harassAt || this.threat) return;
     const raiders = home.filter((u) => (u.kind === 'skitter' || u.kind === 'stinger') && !this.wave.has(u.id) && !this.clearing.has(u.id));
     if (raiders.length < 9) return;
     const soft = [...this.seenOrgans.values()].filter((o) => (o.kind === 'gnawer' || o.kind === 'proboscis' || o.kind === 'polyp')

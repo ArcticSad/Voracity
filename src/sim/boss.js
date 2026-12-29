@@ -167,6 +167,7 @@ function stepTendrils(world, heart) {
     for (const p of b.pending.pts) {
       const o = placeNear(world, RIVAL, 'spine', p.x, p.y);
       if (!o) continue;
+      o.hpMul = 220 / o.maxHp; // survives the rescale when a roar grants an evolution
       o.hp = o.maxHp = 220;
       o.tendril = true;
       b.tendrils.push({ id: o.id, x: o.cx, y: o.cy, until: now + BOSS.tendrilLife });

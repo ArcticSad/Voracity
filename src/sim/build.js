@@ -6,6 +6,8 @@ import { DX, DY, emit, buildingAt } from './util.js';
 import { mul, has } from './mods.js';
 
 const REFUND = 0.6;
+const quarter = (rot) => ((Math.round(rot) % 4) + 4) % 4 || 0; // NaN and garbage become east
+const idList = (ids) => (Array.isArray(ids) || ids instanceof Set ? ids : []);
 
 export const isLogistics = (kind) => BUILDINGS[kind]?.cat === 'logistics';
 /** Logistics organs that carry items (the siphon only emits). */
@@ -15,6 +17,7 @@ export const isAcceptorKind = (kind) => {
 };
 
 export function costOf(world, teamId, kind) {
+  if (world.teams[teamId].free?.[kind] > 0) return {};
   const m = mul(world.teams[teamId], 'build.cost');
   const out = {};
   for (const [r, n] of Object.entries(BUILDINGS[kind].cost)) out[r] = Math.ceil(n * m - 1e-9);
@@ -42,7 +45,7 @@ function replaceTarget(world, teamId, kind, x, y, rot) {
 }
 
 export function canPlace(world, teamId, kind, x, y, rot = 0, opts = {}) {
-  const def = BUILDINGS[kind];
+  const def = Object.hasOwn(BUILDINGS, kind) ? BUILDINGS[kind] : null;
   const no = (reason) => ({ ok: false, reason });
   if (!def || kind === 'heart') return no('Cannot be grown');
   const s = def.size;
@@ -133,7 +136,8 @@ export function removeBuilding(world, b) {
 
 /** Validate, charge and place. Returns the organ, or null (with a reject event). */
 export function place(world, teamId, kind, x, y, rot = 0, res = null, { quiet = false } = {}) {
-  rot = ((rot % 4) + 4) % 4;
+  rot = quarter(rot);
+  if (!RES.includes(res)) res = null;
   const check = canPlace(world, teamId, kind, x, y, rot);
   if (!check.ok) {
     if (!quiet) emit(world, 'reject', { reason: check.reason, team: teamId, x, y });
@@ -148,6 +152,7 @@ export function place(world, teamId, kind, x, y, rot = 0, res = null, { quiet = 
   }
   const cost = costOf(world, teamId, real);
   pay(team, cost);
+  if (team.free?.[real] > 0) team.free[real]--;
   let carried = null;
   if (rep) {
     if (rep.b.kind === 'vein') carried = rep.b.items;
@@ -216,8 +221,11 @@ function endDir(world, teamId, x, y, dir, prev) {
 }
 
 export function veinPath(world, teamId, rawCells) {
-  if (!rawCells?.length) return 0;
-  const cells = connect(rawCells);
+  if (!Array.isArray(rawCells)) return 0;
+  // connect() walks tile by tile: a fractional, NaN or far-off cell would never be reached
+  const valid = rawCells.filter((c) => Number.isInteger(c?.[0]) && Number.isInteger(c[1]) && c[0] >= 0 && c[1] >= 0 && c[0] < world.W && c[1] < world.H);
+  if (!valid.length) return 0;
+  const cells = connect(valid);
   let placed = 0;
   for (let i = 0; i < cells.length; i++) {
     const [x, y] = cells[i];
@@ -255,11 +263,11 @@ const owned = (world, teamId, id) => {
 /** Turn a friendly vein, valve or tendon to face another way. */
 export function reaim(world, teamId, id, rot) {
   const b = owned(world, teamId, id);
-  if (b && (b.kind === 'vein' || b.kind === 'valve')) aim(world, b, ((rot % 4) + 4) % 4);
+  if (b && (b.kind === 'vein' || b.kind === 'valve')) aim(world, b, quarter(rot));
 }
 
 export function demolish(world, teamId, ids) {
-  for (const id of ids ?? []) {
+  for (const id of idList(ids)) {
     const b = owned(world, teamId, id);
     if (!b || b.kind === 'heart') continue;
     refund(world.teams[teamId], b.paid, REFUND);
@@ -269,7 +277,8 @@ export function demolish(world, teamId, ids) {
 }
 
 export function setRally(world, teamId, ids, x, y) {
-  for (const id of ids ?? []) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  for (const id of idList(ids)) {
     const b = owned(world, teamId, id);
     if (b) b.rally = { x, y };
   }
@@ -280,6 +289,10 @@ export function setMake(world, teamId, id, unit) {
   if (!b || !BUILDINGS[b.kind].makes) return;
   if (unit != null && !BUILDINGS[b.kind].makes.includes(unit)) return;
   if (b.make === unit) return;
+  // matter already taken for a half-grown body goes back to the store
+  if (b.crafting && b.make) {
+    for (const [r, n] of Object.entries(UNITS[b.make].cost)) world.teams[teamId].pool[RI[r]] += n;
+  }
   b.make = unit;
   b.craft = 0;
   b.crafting = false;
@@ -296,7 +309,7 @@ export function setMake(world, teamId, id, unit) {
 
 export function setConfig(world, teamId, id, res) {
   const b = owned(world, teamId, id);
-  if (b) b.res = res ?? null;
+  if (b && (res == null || RES.includes(res))) b.res = res ?? null;
 }
 
 /** Growth of unfinished organs. */
@@ -323,6 +336,19 @@ export function stepGrowth(world, dt) {
   if (finished) world.topo++;
 }
 
+/** Claim the ruin outright: deep in enemy ground there is no neighbouring creep to spread from. */
+function seedCreep(world, team, b) {
+  world.creepSeeds.push({ team, x: b.cx, y: b.cy, r: b.size + 2 });
+  for (let ty = b.y; ty < b.y + b.size; ty++) {
+    for (let tx = b.x; tx < b.x + b.size; tx++) {
+      const i = ty * world.W + tx;
+      if (world.map.tile[i] !== 0) continue;
+      world.creep[i] = team + 1;
+      world.creepAmt[i] = 1;
+    }
+  }
+}
+
 /** An organ has been destroyed. Called by combat. */
 export function killBuilding(world, b, killerTeam = -1) {
   if (!b || b.dead) return;
@@ -340,7 +366,7 @@ export function killBuilding(world, b, killerTeam = -1) {
   if (killer) {
     killer.stats.organsKilled++;
     if (has(killer, 'scavenger')) refund(killer, BUILDINGS[b.kind].cost, 0.5);
-    if (has(killer, 'overgrowth')) world.creepSeeds.push({ team: killerTeam, x: b.cx, y: b.cy, r: b.size + 2 });
+    if (has(killer, 'overgrowth')) seedCreep(world, killerTeam, b);
   }
   if (b.kind === 'heart') world.endGame(1 - b.team);
 }

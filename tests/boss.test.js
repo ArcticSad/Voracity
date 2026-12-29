@@ -15,7 +15,7 @@ describe('the First Hunger', () => {
   it('starts with a bigger Heart, creep, defences and an escort', () => {
     const w = bossWorld(), heart = heartOf(w, 1);
     expect(heart.maxHp).toBeCloseTo(BUILDINGS.heart.hp * BOSS.heartHp);
-    expect(w.lists.spine.filter((b) => b.team === 1).length).toBe(2);
+    expect(w.lists.spine.filter((b) => b.team === 1).length).toBe(3); // two of its own and the guard every Heart starts with
     expect(w.lists.mortar.filter((b) => b.team === 1).length).toBe(1);
     expect(w.lists.polyp.filter((b) => b.team === 1).length).toBeGreaterThanOrEqual(2);
     expect(units(w, 1).length).toBeGreaterThanOrEqual(10);
@@ -61,7 +61,7 @@ describe('elite affixes', () => {
       w.grantBoon(1, 'quick_clutch');
       for (const f of a.flags) expect(w.teams[1].flags.has(f)).toBe(true);
       for (const k of Object.keys(a.mods)) expect(w.teams[1].mods.mul[k]).toBeDefined();
-      for (const [kind, n] of Object.entries(a.organs)) expect(w.lists[kind].filter((b) => b.team === 1).length).toBe(n);
+      for (const [kind, n] of Object.entries(a.organs)) expect(w.lists[kind].filter((b) => b.team === 1).length).toBe(n + (kind === 'spine' ? 1 : 0));
       if (Object.keys(a.units).length) expect(units(w, 1).length).toBeGreaterThan(units(base, 1).length);
       expect([...w.teams[0].flags]).toEqual([...base.teams[0].flags]);
     }

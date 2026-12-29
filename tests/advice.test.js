@@ -53,7 +53,7 @@ describe('chronicle', () => {
   it('totals the battles of a run', () => {
     const log = { samples: [] };
     sample(log, make(), true);
-    expect(log.samples[0].organs).toEqual([1, 1]);
+    expect(log.samples[0].organs).toEqual([2, 2]); // each side also has its starting Spine Cluster
     const s = runSummary({ history: [{ name: 'A', stats: { kills: 3, time: 10 } }], fallen: { name: 'B', stats: { kills: 2 } } });
     expect(s.total.kills).toBe(5);
     expect(s.rows[1].lost).toBe(true);

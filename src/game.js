@@ -18,8 +18,9 @@ import { createAudio } from './audio/audio.js';
 import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward } from './meta/run.js';
-import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun } from './meta/save.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve } from './meta/run.js';
+import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
+import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
 
 const FIGHT = new Set(['battle', 'elite', 'boss']);
@@ -125,7 +126,7 @@ export class Game {
 
   // ---------- run flow ----------
   startRun(strain) {
-    this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain);
+    this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain, loadMeta().memory);
     saveRun(this.run);
     this.ui.show('planet', { run: this.run });
   }
@@ -160,7 +161,8 @@ export class Game {
     const node = this.run?.nodes.find((n) => n.id === this.run.pending);
     if (!node) return null;
     const out = resolveEvent(this.run, node, i);
-    saveRun(this.run);
+    if (!this.run.quick) bankEssence(this.run);
+    if (!this.run.quick) saveRun(this.run);
     this.ui.show('planet', { run: this.run });
     return out;
   }
@@ -182,6 +184,7 @@ export class Game {
     this.placement = null;
     this.lastAlert = null;
     this.selection.clear();
+    this.controls?.reset();
 
     const [mine, theirs] = [0, 1].map((t) => world.buildings.get(world.teams[t].heartId));
     this.session.hearts = [mine, theirs].map((h) => ({ x: h.cx, y: h.cy }));
@@ -245,6 +248,7 @@ export class Game {
     this.world = null;
     this.buildingsView = null;
     this.selection.clear();
+    this.controls?.reset();
     for (const k of ['hazards', 'fx', 'buildings', 'units', 'props', 'terrain']) guard(`dispose ${k}`, () => s[k].dispose());
     this.ctx.world = null;
     this.ctx.terrain = null;
@@ -266,16 +270,30 @@ export class Game {
     };
     const run = this.run;
     const record = { ...s.result.stats, time: world.time };
+    run.banished = [...(team.banished ?? [])];
+    // essence: milestones count whether or not the battle was won
+    const reached = team.milestones.done.size;
+    const earned = [[`${reached} milestone${reached === 1 ? '' : 's'}`, milestoneEssence(reached)]];
+    run.essence += earned[0][1];
     if (won) {
+      const before = run.essence;
       completeRegion(run, { boons: team.boons, stats: record });
-      if (!run.quick) { recordRegion(run); if (run.won) { recordRun(run, true); clearRun(); } else saveRun(run); }
+      earned.unshift([{ elite: 'Entrenched rival', boss: 'The First Hunger' }[s.node.type] ?? 'Region taken', run.essence - before]);
+      if (!run.quick) { recordRegion(run); if (run.won) { recordRun(run, true); clearRun(); } else { bankEssence(run); saveRun(run); } }
     } else {
-      run.fallen = { name: s.node.name, type: s.node.type, stats: record };
-      run.boons = [...team.boons];
-      if (!run.quick) { recordRun(run, false); clearRun(); }
+      s.result.reprieve = run.quick ? null : reprieve(run);
+      if (s.result.reprieve) { bankEssence(run); saveRun(run); }
+      else {
+        run.fallen = { name: s.node.name, type: s.node.type, stats: record };
+        run.boons = [...team.boons];
+        if (!run.quick) { recordRun(run, false); clearRun(); }
+      }
     }
+    s.result.essence = earned.filter((e) => e[1]);
+    s.result.essenceTotal = loadMeta().essence;
     this.controls.cancel();
     this.selection.clear();
+    this.controls?.reset();
     this.setPaused(false);
     const heart = s.hearts[won ? 1 : 0];
     this.rig.focus(heart.x, heart.y);
@@ -287,8 +305,10 @@ export class Game {
     const s = this.session;
     const won = s?.result?.won;
     const run = this.run;
+    const spared = !!s?.result?.reprieve;
     this.disposeSession();
-    if (won && run.reward) this.ui.show('event', run.reward);
+    if (spared) this.ui.show('planet', { run });
+    else if (won && run.reward) this.ui.show('event', run.reward);
     else if (won && !run.won) this.ui.show('planet', { run });
     else this.ui.show('runEnd', { run, won: !!won });
   }
@@ -314,6 +334,8 @@ export class Game {
     // applied at once: the sim is paused while the choice is open
     this.world?.runCommand(this.local, { t: 'pick', boon: id });
   }
+  rerollBoons() { this.world?.runCommand(this.local, { t: 'reroll' }); }
+  banishBoon(id) { this.world?.runCommand(this.local, { t: 'banish', boon: id }); }
   portrait(kind) {
     try { return getPortrait(kind); } catch (e) { guard('portrait', () => { throw e; }); return null; }
   }
@@ -434,6 +456,7 @@ export class Game {
     this.rig.update(real);
     s.combat *= Math.exp(-real * 0.25);
     this.audio.setMood(Math.min(1, 0.15 + s.combat));
+    this.audio.ambience(world, this.rig);
     const dt = this.paused ? 0 : real * (world.over ? 0.6 : this.speed);
     this.draw(s, real, dt);
   }
@@ -486,7 +509,7 @@ export class Game {
       const seen = e.x === undefined || e.team === this.local || vis[Math.floor(e.y) * world.W + Math.floor(e.x)] === 2;
       if (seen) {
         guard('audio.handle', () => this.audio.handle(e, listener));
-        if (e.type === 'hit' || e.type === 'explode' || e.type === 'death') s.combat = Math.min(1, s.combat + (e.type === 'hit' ? 0.006 : 0.04));
+        if (e.type === 'hit' || e.type === 'explode' || e.type === 'death') s.combat = Math.min(1, s.combat + (e.type === 'hit' ? 0.006 : 0.04) * (0.2 + 0.8 / (1 + (Math.hypot(e.x - listener.x, e.y - listener.y) / 24) ** 2)));
       }
       guard('ui.event', () => this.ui.event?.(e));
     }
@@ -504,8 +527,8 @@ export class Game {
   }
 
   // ---------- debug / test helpers ----------
-  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty } = {}) {
-    const run = newRun(seed, strain);
+  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory } = {}) {
+    const run = newRun(seed, strain, memory);
     run.quick = true;
     const node = run.nodes[0];
     Object.assign(node, { biome, rival, seed, type: 'battle', size: 96, rivalBoons: [] });

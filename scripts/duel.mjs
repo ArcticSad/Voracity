@@ -1,15 +1,16 @@
 // Headless bot-vs-bot battles: the balance harness.
 // node scripts/duel.mjs --seeds 1-4 --biome dunes --size 112 --a choir --b rot --diff 1 --minutes 20 [--json]
 // --diffA / --diffB give one side its own difficulty.
+// --rush makes side A a scripted early rusher: tier 1 only, everything at the Heart from 3:30.
 import { fileURLToPath } from 'node:url';
 import { World, DT } from '../src/sim/world.js';
 import { createAI } from '../src/sim/ai/ai.js';
 
 function parseArgs(argv) {
-  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false };
+  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false, rush: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i].replace(/^--/, '');
-    if (k === 'json') o.json = true;
+    if (k === 'json' || k === 'rush') o[k] = true;
     else if (k in o) o[k] = typeof o[k] === 'number' ? Number(argv[++i]) : argv[++i];
   }
   const [lo, hi] = String(o.seeds).split('-').map(Number);
@@ -17,17 +18,18 @@ function parseArgs(argv) {
   return o;
 }
 
-export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20 } = {}) {
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false } = {}) {
   const skill = [diffA || diff, diffB || diff];
   const ais = [];
-  const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id] }); ais[id] = ai; return ai; };
+  const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0 }); ais[id] = ai; return ai; };
   const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: diff, aiFactory, start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
   const aiMs = [0, 0];
   let aiMax = 0, slow = 0;
   const tier3 = [null, null];
-  let psy9 = null;
+  let psy9 = null, at7 = null;
+  const hearts = [Infinity, Infinity];
   for (const [i, ai] of ais.entries()) {
     const step = ai.step;
     ai.step = (dt) => {
@@ -81,6 +83,8 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
       } else if (e.type === 'reject') rejects++;
     }
     world.events.length = 0;
+    if (world.tick % 20 === 0) for (const id of [0, 1]) hearts[id] = Math.min(hearts[id], world.buildings.get(world.teams[id].heartId)?.hp ?? 0);
+    if (world.tick === Math.round(420 / DT)) at7 = [0, 1].map((id) => Object.values(organsLost[id]).reduce((a, b) => a + b, 0));
     if (world.tick === Math.round(540 / DT)) psy9 = [0, 1].map((id) => +(world.teams[id].psyche / world.teams[id].psycheCap).toFixed(2));
     if (world.tick % Math.round(120 / DT) === 0) snapshot();
   }
@@ -93,7 +97,8 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
     duration: +(world.time / 60).toFixed(1),
     firstWave: ais.map((x) => x.debug.army.log.firstWave && Math.round(x.debug.army.log.firstWave)),
     waves: ais.map((x) => x.debug.army.waves),
-    tier3, psy9, slow, marks, made, lost, organsLost, series, rejects,
+    tier3, psy9, slow,
+    heartLow: hearts.map((v) => Math.round(v)), organsAt7: at7, marks, made, lost, organsLost, series, rejects,
     tickMs: +((performance.now() - t0) / world.tick).toFixed(3),
     aiMs: aiMs.map((v) => +(v / world.tick).toFixed(3)),
     aiMaxMs: +aiMax.toFixed(1),

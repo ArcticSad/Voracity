@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { getNoiseTextures, vnoise } from './noiseTex.js';
 import { getBiome } from './engine.js';
 import { Decals } from './decals.js';
+import { getAnatomyTextures } from './anatomyTex.js';
 
 const strainMods = import.meta.glob('../config/strains.js', { eager: true });
 const STRAINS = Object.values(strainMods)[0]?.STRAINS || {};
@@ -196,20 +197,21 @@ function buildGround(map, W, H) {
 
 // ------------------------------------------------------------------ ground shader
 const GROUND_PARS = `
-uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals;
+uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals, uLobes, uMarks;
 uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uPal[15];
 uniform float uGloss[3];
 uniform vec4 uBlast;
 uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss, uIron;
 uniform vec3 uHaze;
 varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
-float gRough; vec3 gNormalW; vec3 gEmit;
+float gRough; vec3 gNormalW; vec3 gEmit; float gSpecCap;
 vec2 rot2(vec2 p){ return vec2(0.8*p.x - 0.6*p.y, 0.6*p.x + 0.8*p.y); }
 vec2 unrot2(vec2 p){ return vec2(0.8*p.x + 0.6*p.y, -0.6*p.x + 0.8*p.y); }
 `;
 const GROUND_MAIN = `
 {
   vec2 P = vWPos.xz;
+  gSpecCap = 0.22;
   vec3 N = normalize(vWNrm);
   vec4 d1 = texture2D(uDetail, P / 11.0);
   vec4 d2 = texture2D(uDetail, rot2(P) / 3.7 + 0.21);
@@ -313,13 +315,21 @@ const GROUND_MAIN = `
     vec2 ty = texture2D(uNormals, P / 4.6).ba * 2.0 - 1.0;
     rn = (vec3(0.0, tx.y, tx.x) * wx + vec3(tz.x, tz.y, 0.0) * wz + vec3(ty.x, 0.0, ty.y) * wy) / ws;
     float warp = (d1.r - 0.5) * 0.5 + (mac2.r - 0.5) * 0.9;
-    float s1 = texture2D(uDetail, vec2(vWPos.y * 0.21 + warp * 0.12, (P.x + P.y) * 0.006)).r;
-    float s2 = texture2D(uDetail, vec2(vWPos.y * 0.73 + warp * 0.1, (P.x - P.y) * 0.011 + 0.3)).r;
+    float s1 = texture2D(uDetail, vec2(vWPos.y * 0.21 + warp * 0.12, (P.x + P.y) * 0.035)).r;
+    float s2 = texture2D(uDetail, vec2(vWPos.y * 0.73 + warp * 0.1, (P.x - P.y) * 0.06 + 0.3)).r;
     float fr = texture2D(uDetail, mix(vec2(P.x + P.y, vWPos.y * 1.6), P, wy / ws) / 5.0).g * 0.8;
     vec3 rc = uRockCol * (0.35 + 1.15 * s1) * (0.6 + 0.85 * s2) * (0.7 + 0.6 * d2.r);
     rc = mix(rc, uC2 * 0.75, smoothstep(0.52, 0.66, s2) * 0.45);
     rc = mix(rc, uC2 * 0.8, smoothstep(0.72, 0.95, N.y) * smoothstep(0.4, 0.62, mac2.r) * 0.45);
     rc *= 1.0 - fr * 0.55;
+    // close-range grain: pitted facets and hairline fractures on all three planes
+    vec4 gx = texture2D(uDetail, vec2(P.y, vWPos.y) / 1.9), gz = texture2D(uDetail, vec2(P.x, vWPos.y) / 1.9 + 0.37), gy = texture2D(uDetail, P / 1.9 + 0.11);
+    vec4 gr = (gx * wx + gz * wz + gy * wy) / ws;
+    rc *= (0.72 + 0.56 * gr.r) * (1.0 - gr.a * 0.3) * (1.0 - gr.b * 0.22);
+    vec2 fx = texture2D(uNormals, vec2(P.y, vWPos.y) / 1.15).ba * 2.0 - 1.0;
+    vec2 fz = texture2D(uNormals, vec2(P.x, vWPos.y) / 1.15 + 0.6).ba * 2.0 - 1.0;
+    vec2 fy = texture2D(uNormals, rot2(P) / 1.3).ba * 2.0 - 1.0;
+    rn += (vec3(0.0, fx.y, fx.x) * wx + vec3(fz.x, fz.y, 0.0) * wz + vec3(fy.x, 0.0, fy.y) * wy) / ws * 0.6;
     rc = mix(rc, col * 0.9, smoothstep(0.78, 0.97, N.y) * smoothstep(0.45, 0.62, mac2.r + d1.r - 0.5));
     col = mix(col, rc, rk);
     gRough = mix(gRough, 0.82, rk);
@@ -422,15 +432,25 @@ const GROUND_MAIN = `
     meat *= 1.0 - trough * 0.55;
     float vein = max(trunk, branch * 0.7);
     meat = mix(meat, lig * (0.75 + 0.35 * d2.r + 0.15 * pulse), vein * 0.85);
-    // clusters of large pustules
-    vec2 pu = P / 11.0 + 0.37 + (d1.rr - 0.5) * 0.02;
-    float h0 = texture2D(uFlesh, pu).g;
-    float pusW = body * (1.0 - vein) * smoothstep(0.54, 0.64, texture2D(uDetail, P / 15.0 + 0.63).r);
-    pusW *= smoothstep(0.47, 0.57, d1.r);
-    float pus = smoothstep(0.66, 0.92, h0) * pusW;
-    meat *= 1.0 - smoothstep(0.35, 0.6, h0) * (1.0 - smoothstep(0.66, 0.8, h0)) * pusW * 0.5;
-    meat = mix(meat, pusC * (0.6 + 0.6 * smoothstep(0.8, 1.0, h0)), pus);
-    vec2 pusN = vec2(h0 - texture2D(uFlesh, pu + vec2(0.01, 0.0)).g, h0 - texture2D(uFlesh, pu + vec2(0.0, 0.01)).g) * pusW * 2.4;
+    // close-range anatomy: fat lobules, blisters and scar tissue in separate territories
+    vec4 lb = texture2D(uLobes, P / 4.6 + (d1.rr - 0.5) * 0.03);
+    vec4 mk = texture2D(uMarks, rot2(P) / 5.3 + (d1.r - 0.5) * 0.02);
+    float open_ = body * (1.0 - vein * 0.8);
+    float fatZ = smoothstep(0.56, 0.62, texture2D(uDetail, P / 15.0 + 0.63).r + (d2.r - 0.5) * 0.12) * open_;
+    float scarZ = smoothstep(0.55, 0.60, texture2D(uDetail, rot2(P) / 17.0 + 0.19).r + (d1.r - 0.5) * 0.2) * open_ * (1.0 - fatZ);
+    float blZ = smoothstep(0.46, 0.54, texture2D(uDetail, P / 9.0 + 0.83).r) * open_ * (1.0 - scarZ);
+    // leathery grain everywhere
+    meat *= 0.78 + 0.22 * smoothstep(0.0, 0.6, lb.b) + (lb.a - 0.5) * 0.12;
+    vec3 fatC = mix(lig, pusC, 0.3) * (0.55 + 0.7 * lb.a);
+    meat = mix(meat, mix(mix(meat, under, 0.5) * 0.7, fatC, smoothstep(0.1, 0.65, lb.b)), fatZ);
+    meat = mix(meat, mix(lig, rim, 0.6) * (0.45 + 0.75 * mk.b), scarZ * 0.8);
+    float blD = smoothstep(0.42, 0.58, mk.a) * blZ;
+    float blR = smoothstep(0.08, 0.22, mk.a) * (1.0 - smoothstep(0.34, 0.5, mk.a)) * blZ;
+    meat *= 1.0 - blR * 0.6;
+    meat = mix(meat, mix(under, pusC, smoothstep(0.7, 1.0, mk.a)) * 0.9, blD);
+    vec2 anN = (lb.rg * 2.0 - 1.0) * (0.28 + 0.75 * fatZ) * (1.0 - blD) * (1.0 - scarZ * 0.8)
+             + unrot2(mk.rg * 2.0 - 1.0) * max(scarZ * 0.7, max(blD, blR));
+    float anGloss = max(blD, fatZ * smoothstep(0.5, 0.9, lb.b));
     // torn membrane at the edge: a thin pale skirt full of holes
     float lip = body * (1.0 - smoothstep(0.55, 0.8, e));
     float torn = smoothstep(0.38, 0.55, texture2D(uDetail, P / 2.9 + 0.5).r);
@@ -444,15 +464,21 @@ const GROUND_MAIN = `
     if (onRock > 0.0) {
       float rope = texture2D(uFlesh, vec2((P.x - P.y) / 4.5 + (d1.r - 0.5) * 0.12, vWPos.y / 17.0 + (P.x + P.y) / 90.0)).r;
       float ten = smoothstep(0.5, 0.85, rope);
-      meat = mix(meat, mix(col * 0.75, lig * (0.7 + 0.5 * smoothstep(0.8, 1.0, rope)), ten), onRock);
+      vec4 fib = texture2D(uMarks, vec2(vWPos.y / 2.6, (P.x - P.y) / 3.1));
+      meat = mix(meat, mix(col * 0.75, lig * (0.45 + 0.55 * fib.b + 0.4 * smoothstep(0.8, 1.0, rope)), ten), onRock);
+      anN = mix(anN, (fib.rg * 2.0 - 1.0) * 0.5 * ten, onRock);
+      anGloss *= 1.0 - onRock;
     }
     col = mix(col, meat, body);
     float cov = clamp(body + tendril * 0.8, 0.0, 1.0) * (1.0 - onRock * 0.5);
     float slime = smoothstep(0.42, 0.62, texture2D(uDetail, rot2(P) / 8.0 + 0.2).r);
     float far = smoothstep(24.0, 60.0, distance(cameraPosition, vWPos));
-    gRough = mix(gRough, mix(mix(uGloss[ti] + 0.3, uGloss[ti], max(slime, pus)) + trough * 0.2, 0.74, far), cov);
+    float wetR = mix(uGloss[ti] + 0.38, uGloss[ti] + 0.16, slime) + trough * 0.2;
+    gRough = mix(gRough, mix(mix(wetR, uGloss[ti] * 0.6, anGloss), 0.76, far), cov);
+    gSpecCap = mix(gSpecCap, mix(0.09, 0.4, anGloss), cov);
     vec2 fb = (f1.ba * 2.0 - 1.0) * 1.25 + (f3.ba * 2.0 - 1.0) * 0.35;
-    bump = mix(bump, (fb * (0.35 + 0.65 * swell) + pusN + vec2(0.83, 0.55) * cos(ph) * foldW * 0.4) * (1.0 - far * 0.4), body * (1.0 - onRock));
+    bump = mix(bump, (fb * (0.3 + 0.55 * swell) + vec2(0.83, 0.55) * cos(ph) * foldW * 0.4) * (1.0 - far * 0.4), body * (1.0 - onRock));
+    bump += anN * body * (1.0 - far * 0.35);
     gEmit += lig * (vein * pulse * 0.035 + lip * torn * 0.06) * body;
     // the hive whose Heart just burst: its hide greys and shrivels outward from the wound
     if (uBlast.w == float(ti)) {
@@ -504,7 +530,7 @@ function groundMaterial(uniforms) {
       .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${FOG_GLSL}`)
       .replace('#include <map_fragment>', GROUND_MAIN)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.22));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(gSpecCap));')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormalW, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -712,7 +738,7 @@ export function createTerrain(ctx, world) {
     : biome.id === 'boneflats' ? c.multiply(new THREE.Color().setRGB(0.77, 0.74, 0.69)) : c);
   const uniforms = {
     uDetail: { value: tex.detail }, uNormals: { value: tex.normals }, uFlesh: { value: tex.flesh },
-    uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
+    uOre: { value: oreTex }, uCreep: { value: creepTex }, uLobes: { value: getAnatomyTextures().lobes }, uMarks: { value: getAnatomyTextures().marks }, uDecals: { value: ctx.decals.texture },
     uSky: { value: color(biome.sky) }, uC1: { value: mud(lift(color(g[0]))) }, uC2: { value: mud(lift(color(g[1]))) }, uC3: { value: mud(lift(color(g[2]))) }, uRockCol: { value: lift(color(biome.rock)) },
     uLiquid: { value: color({ redmarsh: '#35524f', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
     uPal: { value: [0, 1, 2].flatMap((i) => creepPal(i).slice(0, 5).map((c) => new THREE.Color().setRGB(...c))) },

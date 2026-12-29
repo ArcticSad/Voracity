@@ -16,7 +16,7 @@ import { initLogistics, stepLogistics } from './logistics.js';
 import { initProduction, stepProduction, stepPsyche } from './production.js';
 import { initCreep, stepCreep } from './creep.js';
 import { initFog, stepFog } from './fog.js';
-import { initMilestones, stepMilestones, pickBoon } from './milestones.js';
+import { initMilestones, stepMilestones, pickBoon, rerollOffer, banishOffer } from './milestones.js';
 
 export const DT = 1 / 20;
 export const EVENT_CAP = 4000;
@@ -78,6 +78,8 @@ export class World {
       team.boons = [...(boons[team.id] ?? [])];
       team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
       recompute(this, team.id);
+      // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
+      if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
       const pool = team.id === 0 && start ? start : DEFAULT_START;
       for (const [k, v] of Object.entries(pool)) team.pool[RI[k]] = v;
     }
@@ -90,6 +92,7 @@ export class World {
       const heart = build.addBuilding(this, team.id, 'heart', Math.floor(s.x) - half, Math.floor(s.y) - half, { done: true });
       team.heartId = heart.id;
     }
+    this.plantGuards();
     initCreep(this);
     initUnits(this);
     if (this.teams[1].heartId) {
@@ -104,11 +107,38 @@ export class World {
     if (aiFactory) for (const id of aiTeams) this.ais.push(aiFactory(this, id));
   }
 
+  /** Every Heart starts with one Spine Cluster on the side that faces the enemy. */
+  plantGuards() {
+    const { W, H, map, occ } = this, size = BUILDINGS.spine.size;
+    for (const id of [0, 1]) {
+      const heart = this.buildings.get(this.teams[id].heartId), foe = map.starts[1 - id];
+      if (!heart || !foe) continue;
+      const d = Math.hypot(foe.x - heart.cx, foe.y - heart.cy) || 1;
+      const tx = heart.cx + ((foe.x - heart.cx) / d) * 5.5 - size / 2, ty = heart.cy + ((foe.y - heart.cy) / d) * 5.5 - size / 2;
+      let best = null, bd = Infinity;
+      for (let y = Math.floor(ty) - 4; y <= ty + 4; y++) {
+        for (let x = Math.floor(tx) - 4; x <= tx + 4; x++) {
+          let free = x >= 0 && y >= 0 && x + size <= W && y + size <= H;
+          for (let k = 0; free && k < size * size; k++) {
+            const i = (y + ((k / size) | 0)) * W + x + (k % size);
+            free = map.tile[i] === 0 && !map.ore[i] && !occ[i];
+          }
+          // leave the Heart's rim to the siphons
+          if (!free || (x < heart.x + heart.size + 1 && x + size > heart.x - 1 && y < heart.y + heart.size + 1 && y + size > heart.y - 1)) continue;
+          const off = Math.hypot(x - tx, y - ty);
+          if (off < bd) { bd = off; best = { x, y }; }
+        }
+      }
+      if (best) build.addBuilding(this, id, 'spine', best.x, best.y, { done: true });
+    }
+  }
+
   issue(teamId, cmd) { this.cmds.push([teamId, cmd]); }
 
   canPlace(teamId, kind, x, y, rot = 0) { return build.canPlace(this, teamId, kind, x, y, rot); }
 
   runCommand(teamId, cmd) {
+    if ((teamId !== 0 && teamId !== 1) || !cmd) return; // neutrals and unknown teams take no orders
     switch (cmd.t) {
       case 'build': build.place(this, teamId, cmd.kind, cmd.x, cmd.y, cmd.rot ?? 0, cmd.res); break;
       case 'veinPath': build.veinPath(this, teamId, cmd.cells); break;
@@ -118,6 +148,8 @@ export class World {
       case 'make': build.setMake(this, teamId, cmd.id, cmd.unit); break;
       case 'config': build.setConfig(this, teamId, cmd.id, cmd.res); break;
       case 'pick': pickBoon(this, teamId, cmd.boon); break;
+      case 'reroll': rerollOffer(this, teamId); break;
+      case 'banish': banishOffer(this, teamId, cmd.boon); break;
       case 'power': usePower(this, teamId, cmd); break;
       case 'move': case 'amove': case 'attack': case 'stop': case 'hold':
         handleUnitCommand(this, teamId, cmd); break;

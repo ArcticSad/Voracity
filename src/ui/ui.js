@@ -214,6 +214,8 @@ export function createUI(game) {
     if (boons.open && screen === 'battle') {
       const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
       if (n) { e.preventDefault(); boons.pick(n[1] - 1); }
+      else if (e.code === 'KeyR') boons.reroll();
+      else if (e.code === 'KeyX') boons.banish();
       else if (esc) e.preventDefault();
       return;
     }
@@ -225,7 +227,7 @@ export function createUI(game) {
     if (screen === 'event' || screen === 'feast') {
       const n = /^Digit([1-3])$/.exec(e.code);
       if (n) { e.preventDefault(); screenRoot.querySelectorAll('.choice')[n[1] - 1]?.click(); }
-    } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains')) {
+    } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains' || screen === 'memory')) {
       e.preventDefault();
       screenRoot.querySelector('.back, .page-head .act, .plate .primary')?.click();
     }

@@ -126,7 +126,8 @@ export function formation(world, units, x, y) {
 
 export function handleUnitCommand(world, teamId, cmd) {
   const units = [];
-  for (const id of cmd.units ?? []) {
+  const ids = Array.isArray(cmd.units) || cmd.units instanceof Set ? new Set(cmd.units) : [];
+  for (const id of ids) {
     const u = world.units.get(id);
     if (u && !u.dead && u.team === teamId) units.push(u);
   }
@@ -134,8 +135,9 @@ export function handleUnitCommand(world, teamId, cmd) {
   const queued = !!cmd.queue;
   if (cmd.t === 'move' || cmd.t === 'amove') {
     if (!Number.isFinite(cmd.x) || !Number.isFinite(cmd.y)) return;
-    const slots = formation(world, units, cmd.x, cmd.y);
-    const goal = nearestOpen(navState(world), cmd.x, cmd.y);
+    const x = Math.max(0.5, Math.min(world.W - 0.5, cmd.x)), y = Math.max(0.5, Math.min(world.H - 0.5, cmd.y));
+    const slots = formation(world, units, x, y);
+    const goal = nearestOpen(navState(world), x, y);
     for (const u of units) {
       const s = slots.get(u.id);
       setOrder(u, { t: cmd.t, x: s.x, y: s.y, gx: goal.x, gy: goal.y }, queued);

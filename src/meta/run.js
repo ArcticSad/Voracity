@@ -3,6 +3,7 @@ import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS } from '../config/strains.js';
 import { AFFIXES } from '../config/affixes.js';
+import { memoryEffects } from '../config/memory.js';
 import { mulberry32 } from '../sim/util.js';
 
 export const LAYERS = 6;
@@ -69,7 +70,7 @@ export const EVENTS = [
   ] },
 ];
 
-const FEAST_BONUSES = [
+export const FEAST_BONUSES = [
   { text: 'Gorge: +200 biomass and +100 calcite at each battle start.', effect: { bonus: { biomass: 200, calcite: 100 } } },
   { text: 'Fatten: +350 biomass at each battle start.', effect: { bonus: { biomass: 350 } } },
   { text: 'Hoard plate: +60 chitin at each battle start.', effect: { bonus: { chitin: 60 } } },
@@ -96,7 +97,8 @@ function rollAffixes(seed, n) {
   return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
 }
 
-export function newRun(seed = Date.now() >>> 0, strainId = 'choir') {
+export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = []) {
+  const { unlocked } = memoryEffects(memory);
   const rng = mulberry32(seed);
   const layers = [];
   for (let l = 0; l < LAYERS; l++) {
@@ -156,7 +158,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir') {
     } else if (node.type === 'feast') {
       const a = Math.floor(rng() * FEAST_BONUSES.length);
       const b = (a + 1 + Math.floor(rng() * (FEAST_BONUSES.length - 1))) % FEAST_BONUSES.length;
-      const [id] = rollBoons(rng, { boons: [] }, 1);
+      const [id] = rollBoons(rng, { boons: [], unlocked }, 1);
       node.event = { id: 'feast', title: 'A Feast', text: 'No rival here, only meat. Choose what to carry forward.' };
       node.choices = [FEAST_BONUSES[a], FEAST_BONUSES[b],
         { text: `Evolve: ${BOON_BY_ID[id].name}. ${BOON_BY_ID[id].desc}`, effect: { boon: id } }];
@@ -166,8 +168,12 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir') {
   return {
     seed, strain: strainId, boons: [], layer: 0, nodes, edges, current: null, pending: null,
     history: [], essence: 0, startBonus: {}, rivalExtra: 0, difficultyBonus: 0, won: false,
+    memory: [...memory], banished: [],
   };
 }
+
+/** What the rolls need to know about this run. */
+const rollTeam = (run) => ({ boons: run.boons, unlocked: memoryEffects(run.memory).unlocked, banished: run.banished ?? [] });
 
 const nodeById = (run, id) => run.nodes.find((n) => n.id === id);
 
@@ -202,7 +208,7 @@ export function completeRegion(run, { boons, stats } = {}) {
 
 /** Elite victory: three rare-or-better evolutions, one of which must be taken before moving on. */
 function offerSpoils(run, node) {
-  const picks = rollBoons(mulberry32((node.seed ^ 0x53504f49) >>> 0), { boons: run.boons }, 3, (x) => x.rarity !== 'common');
+  const picks = rollBoons(mulberry32((node.seed ^ 0x53504f49) >>> 0), rollTeam(run), 3, (x) => x.rarity !== 'common');
   if (!picks.length) return;
   run.reward = {
     id: node.id, type: 'reward', name: node.name,
@@ -219,8 +225,20 @@ export function claimReward(run, choiceIndex) {
   return { text: choice.text, gained: [choice.effect.boon], lost: [] };
 }
 
+/** What Ancestral Memory gives a lost battle: the run goes on, one evolution poorer. Null if it cannot. */
+export function reprieve(run) {
+  if (run.reprieved || !memoryEffects(run.memory).secondChance) return null;
+  run.reprieved = true;
+  const rng = mulberry32((run.seed + run.history.length * 7919) >>> 0);
+  const [lost = null] = run.boons.length ? run.boons.splice(Math.floor(rng() * run.boons.length), 1) : [];
+  run.pending = null;
+  return { lost };
+}
+
 export function battleConfig(run, node) {
+  const fx = memoryEffects(run.memory);
   const start = { ...BASE_START };
+  for (const [k, v] of Object.entries(fx.start)) start[k] = (start[k] ?? 0) + v;
   for (const [k, v] of Object.entries(run.startBonus)) start[k] = Math.max(0, (start[k] ?? 0) + v);
   const extra = rivalBoons(mulberry32(node.seed ^ 0x9e3779b9), run.rivalExtra);
   return {
@@ -232,6 +250,7 @@ export function battleConfig(run, node) {
     boss: node.type === 'boss',
     difficulty: Math.round((node.difficulty + run.difficultyBonus) * 100) / 100,
     start,
+    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls, banishes: fx.banishes, free: fx.free },
   };
 }
 
@@ -247,7 +266,7 @@ export function resolveEvent(run, node, choiceIndex) {
     lost.push(...run.boons.splice(Math.floor(rng() * run.boons.length), 1));
   }
   const gain = (rarity) => {
-    const team = { boons: run.boons };
+    const team = rollTeam(run);
     const fresh = (x) => !lost.includes(x.id);
     let [id] = rollBoons(rng, team, 1, (x) => x.rarity === rarity && fresh(x));
     if (!id) [id] = rollBoons(rng, team, 1, fresh);

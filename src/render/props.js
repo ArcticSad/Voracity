@@ -3,10 +3,42 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { applyFogOfWar } from './terrain.js';
 import { getBiome } from './engine.js';
-import { vnoise } from './noiseTex.js';
+import { vnoise, getNoiseTextures } from './noiseTex.js';
 
 const models = import.meta.glob('./models.js');
 const SOFT = { tuft: 0.11, thornbush: 0.035, fungus: 0.018, deadtree: 0.012 };
+const STONE = new Set(['boulder', 'spire', 'stone', 'talus', 'pebble', 'rock']);
+
+// world-space triplanar grain so rocks stay sharp up close
+function stoneDetail(mat, type) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    const tex = getNoiseTextures();
+    sh.uniforms.uStoneD = { value: tex.detail };
+    sh.uniforms.uStoneN = { value: tex.normals };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vStP; varying vec3 vStN;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 sp = vec4(transformed, 1.0); vec3 sn = objectNormal;
+#ifdef USE_INSTANCING
+  sp = instanceMatrix * sp; sn = mat3(instanceMatrix) * sn;
+#endif
+  vStP = (modelMatrix * sp).xyz; vStN = normalize(mat3(modelMatrix) * sn); }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uStoneD, uStoneN; varying vec3 vStP; varying vec3 vStN;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 sw = vStN * vStN; sw /= sw.x + sw.y + sw.z + 1e-4;
+vec4 sg = texture2D(uStoneD, vStP.zy / 1.7) * sw.x + texture2D(uStoneD, vStP.xy / 1.7 + 0.37) * sw.z + texture2D(uStoneD, vStP.xz / 1.7 + 0.11) * sw.y;
+diffuseColor.rgb *= (0.62 + 0.8 * sg.r) * (1.0 - sg.a * 0.32) * (1.0 - sg.b * 0.25);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec2 a = texture2D(uStoneN, vStP.zy / 1.1).ba * 2.0 - 1.0, b = texture2D(uStoneN, vStP.xy / 1.1 + 0.6).ba * 2.0 - 1.0, c = texture2D(uStoneN, vStP.xz / 1.1).ba * 2.0 - 1.0;
+  vec3 sb = vec3(0.0, a.y, a.x) * sw.x + vec3(b.x, b.y, 0.0) * sw.z + vec3(c.x, 0.0, c.y) * sw.y;
+  normal = normalize(normal + (viewMatrix * vec4(sb * 0.7, 0.0)).xyz); }`);
+  };
+  mat.customProgramCacheKey = () => `stone-${type}`;
+}
+
 const rnd = (x, y, s) => vnoise(x * 13.37 + 0.5, y * 9.73 + 0.5, 4096, s);
 
 function colored(geo, a, b, h) {
@@ -120,6 +152,7 @@ diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)))
     };
     mat.customProgramCacheKey = () => 'wind-fungus-muted';
   }
+  if (STONE.has(type)) stoneDetail(mat, 'detail');
   return applyFogOfWar(mat);
 }
 

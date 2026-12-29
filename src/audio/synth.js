@@ -110,5 +110,53 @@ export function createSynth(ac) {
     noise(out, t, { dur: 0.02, gain: gain * 0.6, type: 'highpass', f: 3000, attack: 0.001 });
   }
 
-  return { noise, tone, thump, squelch, growl, chitter, bowed, bone, env, filt, R };
+  // plateau envelope: fade in, hold, fade out to true silence
+  function hold(out, t, peak, attack, dur, release) {
+    const g = ac.createGain();
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + Math.max(attack, dur - release));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    g.connect(out);
+    return g;
+  }
+
+  // sustained filtered noise, optionally breathing at `rate` Hz
+  function bed(out, t, { dur = 4, gain = 0.2, type = 'bandpass', f = 600, to, q = 0.8, src = 'white', attack = 0.8, release = 1.2, rate = 0, depth = 0 } = {}) {
+    const s = ac.createBufferSource();
+    s.buffer = src === 'brown' ? brown : white;
+    s.loop = true;
+    const fl = filt(type, f, q, hold(out, t, gain, attack, dur, release));
+    if (to) { fl.frequency.setValueAtTime(f, t); fl.frequency.linearRampToValueAtTime(to, t + dur); }
+    if (rate) {
+      const d = ac.createGain();
+      d.gain.value = f * depth;
+      d.connect(fl.frequency);
+      osc('sine', rate * R(0.8, 1.2), t, dur, d);
+    }
+    s.connect(fl);
+    s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  }
+
+  // blown organ horn: a buzzing lip through two throat resonances, with breath
+  function horn(out, t, { f = 110, dur = 1.6, gain = 0.3, attack = 0.18, release = 0.5 } = {}) {
+    const g = hold(out, t, gain, attack, dur, release);
+    const throat = filt('lowpass', 1500, 0.7, g);
+    for (const [freq, q, lvl] of [[f * 3.2, 1.6, 1], [f * 6.4, 2.2, 0.55], [f * 1.1, 1, 0.8]]) {
+      const lv = ac.createGain();
+      lv.gain.value = lvl;
+      lv.connect(throat);
+      const bp = filt('bandpass', freq, q, lv);
+      for (const det of [0.995, 1.006]) {
+        const o = osc('sawtooth', f * det * 0.9, t, dur, bp);
+        o.frequency.exponentialRampToValueAtTime(f * det, t + attack * 1.6);
+        o.frequency.setValueAtTime(f * det, t + dur - release);
+        o.frequency.linearRampToValueAtTime(f * det * 0.93, t + dur);
+      }
+    }
+    bed(out, t, { dur, gain: gain * 0.12, f: f * 7, q: 1.5, attack, release });
+  }
+
+  return { hold, bed, horn, noise, tone, thump, squelch, growl, chitter, bowed, bone, env, filt, R };
 }

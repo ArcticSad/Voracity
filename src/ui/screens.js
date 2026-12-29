@@ -7,6 +7,8 @@ import { portraitNode, costNode, recipeNode } from './buildmenu.js';
 import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.js';
 import { runSummary } from '../meta/chronicle.js';
 import { available } from '../meta/run.js';
+import { memoryEffects } from '../config/memory.js';
+import { memoryPage } from './memory.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
 /** how far each locked strain is, from the meta record */
@@ -58,6 +60,7 @@ export function createScreens(game, ui) {
         el('nav', 'menu',
           btn('big primary', () => ui.show('strains'), 'New Run'),
           cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${saved.layer + 1}`)) : '',
+          btn('big mem', () => ui.show('memory'), 'Ancestral Memory', el('small', 'num', `${meta.essence} essence`)),
           btn('big', () => ui.show('codex', { back: 'title' }), 'Codex'),
           btn('big', () => ui.show('settings', { back: 'title' }), 'Settings')),
         record(meta)));
@@ -67,7 +70,7 @@ export function createScreens(game, ui) {
     const open = new Set(unlockedStrains(meta));
     return el('div', 'record num',
       el('p', null, el('b', null, `Essence ${meta.essence}`), '  ·  ', `Runs ${meta.runs}  ·  Planets devoured ${meta.wins}  ·  Regions taken ${meta.regions}`),
-      el('p', 'dim', 'Essence is what finished runs leave in you: 2 a region, 4 entrenched, 10 the First Hunger.'),
+      el('p', 'dim', 'Essence outlives a run: 2 a region, 4 entrenched, 10 the First Hunger, and half your milestones.'),
       el('ul', 'unlocks', PLAYER_STRAINS.map((id) => el('li', open.has(id) ? 'open' : null,
         el('b', null, STRAINS[id].name), el('span', null, open.has(id) ? 'awake' : progressText(id, meta))))));
   }
@@ -84,7 +87,7 @@ export function createScreens(game, ui) {
           el('span', 'bname', s.name),
           el('span', 'family', s.title),
           el('span', 'bdesc', s.desc),
-          el('span', 'go', locked ? progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant' : 'Awaken'));
+          el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'} — or remember it` : 'Awaken'));
         c.style.setProperty('--strain', s.color);
         if (locked) c.setAttribute('aria-disabled', 'true');
         return c;
@@ -142,7 +145,9 @@ export function createScreens(game, ui) {
         fight ? el('div', null,
           el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
-          (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
+          n.affixes?.length && n.layer > run.layer + memoryEffects(run.memory).sight && !taken.has(n.id)
+            ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
+            : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
           n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
           : el('p', null, n.event?.title || ''),
         el('p', 'go', open.has(n.id) ? 'Click to descend' : taken.has(n.id) ? 'Already devoured' : 'Not yet within reach'));
@@ -202,16 +207,21 @@ export function createScreens(game, ui) {
     const rival = STRAINS[data.rival];
     const samples = data.samples || [];
     const peak = samples.reduce((m, p) => (p.army[0] > m.n ? { n: p.army[0], t: p.t } : m), { n: 0, t: 0 });
+    const spared = data.reprieve;
+    const gain = (data.essence || []).reduce((s, [, n]) => s + n, 0);
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate wide',
-        el('h1', null, won ? 'Their Heart is yours' : 'Your Heart is still'),
+        el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
         el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.` : `The chorus breaks after ${clock(data.time ?? world?.time)}. Voracity feeds on what you were.`),
+        spared ? el('p', 'story', `The memory holds: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands. It will not happen twice.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), el('span', null, `peak ${peak.n} at ${clock(peak.t)}`))) : '',
         el('table', 'num',
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),
         el('div', null, el('div', 'lbl', 'Evolved in this battle'), data.gained?.length ? chips(data.gained) : el('span', 'dim', 'Nothing')),
+        data.essence ? el('div', 'essence-gain num', el('span', 'lbl', 'Essence'), data.essence.map(([k, n]) => el('span', null, `+${n} ${k}`)),
+          el('b', null, gain ? `${data.essenceTotal} in memory` : `none gained · ${data.essenceTotal} in memory`)) : '',
         btn('big primary', () => game.leaveResult(), 'Continue')));
   }
 
@@ -234,7 +244,7 @@ export function createScreens(game, ui) {
         el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
         summaryTable(run),
         run?.boons.length ? el('div', null, el('div', 'lbl', 'Evolutions at the end'), chips(run.boons)) : '',
-        btn('big primary', () => ui.show('title'), 'Return to the surface')));
+        el('div', 'boon-acts', btn('big primary', () => ui.show('title'), 'Return to the surface'), btn('big mem', () => ui.show('memory'), 'Ancestral Memory'))));
   }
 
   function pause() {
@@ -312,7 +322,9 @@ export function createScreens(game, ui) {
     return page('codex', el('div', 'page-head row', el('h1', null, 'Codex'), el('div', 'tabs', tabs), btn('act', () => ui.back(data.back), 'Close', el('kbd', null, 'Esc'))), body);
   }
 
-  return { title, strains, planet, event, feast: event, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
+
+  return { memory, title, strains, planet, event, feast: event, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
 function strainArt(s, id) {

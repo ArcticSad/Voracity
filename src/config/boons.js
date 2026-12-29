@@ -71,12 +71,19 @@ export const BOONS = [
   b('overgrowth', 'Overgrowth', 'bloom', 'rare', 'Destroyed enemy organs seed your creep.', 'Their ruins are your soil.', { flags: ['overgrowth'] }),
   b('scavengers', 'Scavengers', 'bloom', 'rare', 'Destroyed enemy organs pay you 50% of their cost.', 'Unmake and remake.', { flags: ['scavenger'] }),
   b('deep_maws', 'Ravenous Maws', 'bloom', 'rare', 'Extraction +35%, organs -20% health.', 'The roots eat your walls too.', { mods: { 'extract.rate': 1.35, 'build.hp': 0.8 }, needs: ['fat_roots'] }),
+  // ancestral shapes: only offered once Ancestral Memory holds them
+  b('mother_of_teeth', 'Mother of Teeth', 'swarm', 'rare', 'Skitters +50% damage, +30% health and +15% speed. Quillbacks and Ravagers -30% damage.', 'Only the small ones are loved.', { mods: { 'skitter.dmg': 1.5, 'skitter.hp': 1.3, 'skitter.speed': 1.15, 'quill.dmg': 0.7, 'ravager.dmg': 0.7 }, locked: 'ancestors1' }),
+  b('iron_court', 'The Iron Court', 'carapace', 'rare', 'Ravagers +45% health, +25% damage, +2 armour. Skitters -25% health.', 'The plated ones are fed first.', { mods: { 'ravager.hp': 1.45, 'ravager.dmg': 1.25, 'skitter.hp': 0.75 }, adds: { 'ravager.armor': 2 }, locked: 'ancestors1' }),
+  b('furnace_gut', 'Furnace Gut', 'bloom', 'rare', 'Refining +60% and veins 40% faster. Extraction -15%.', 'Less eaten, more made.', { mods: { 'refine.rate': 1.6, 'vein.speed': 1.4, 'extract.rate': 0.85 }, locked: 'ancestors2' }),
+  b('red_communion', 'Red Communion', 'venom', 'rare', 'Every kill heals the killer and pays 2 biomass. All other healing is halved.', 'Why weave what can be bitten?', { flags: ['cannibal', 'bloodtithe'], mods: { 'heal.rate': 0.5 }, locked: 'ancestors2' }),
+  b('single_will', 'The Single Will', 'mind', 'apex', 'All units +40% health and +30% damage. -20 psyche.', 'Fewer mouths. Each one a god.', { mods: { 'unit.hp': 1.4, 'unit.dmg': 1.3 }, adds: { 'psyche.cap': -20 }, locked: 'ancestors3' }),
+  b('rooted_mind', 'The Rooted Mind', 'carapace', 'apex', 'Turrets +60% damage and +30% range, organs +35% health. Units -20% speed.', 'The mountain does not go hunting.', { mods: { 'turret.dmg': 1.6, 'turret.range': 1.3, 'build.hp': 1.35, 'unit.speed': 0.8 }, locked: 'ancestors3' }),
   b('world_womb', 'World Womb', 'bloom', 'apex', 'Extraction and refining +30%. Units have -10% damage.', 'The planet itself feeds you.', { mods: { 'extract.rate': 1.3, 'refine.rate': 1.3, 'unit.dmg': 0.9 } }),
 ];
 
 export const BOON_BY_ID = Object.fromEntries(BOONS.map((x) => [x.id, x]));
 
-/** n distinct offer ids. `team` needs {boons:[id]} (strain optional). */
+/** n distinct offer ids. `team` needs {boons:[id]}; optional unlocked:[memory ids] and banished:[boon ids]. */
 export function rollBoons(rng, team, n = 3, filter = null) {
   const owned = {};
   const families = new Set();
@@ -85,6 +92,7 @@ export function rollBoons(rng, team, n = 3, filter = null) {
     if (BOON_BY_ID[id]) families.add(BOON_BY_ID[id].family);
   }
   const pool = BOONS.filter((x) =>
+    (!x.locked || team?.unlocked?.includes(x.locked)) && !team?.banished?.includes(x.id) &&
     (owned[x.id] ?? 0) < x.max && (!x.needs || x.needs.every((q) => owned[q])) && (!filter || filter(x)));
   const count = {};
   for (const x of pool) count[x.rarity] = (count[x.rarity] ?? 0) + 1;

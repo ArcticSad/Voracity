@@ -5,7 +5,7 @@ const SCALE = [0, 1, 3, 5, 7, 8, 10];
 // title motif: [beat, midi, beats] over a 32-beat loop
 const TITLE = [[0, 62, 3], [3, 65, 2], [5, 63, 3], [8, 62, 5], [16, 69, 3], [19, 70, 2], [21, 67, 3], [24, 63, 2], [26, 62, 6]];
 
-export function createMusic(ac, s, out) {
+export function createMusic(ac, s, out, now = () => ac.currentTime) {
   const bus = () => { const g = ac.createGain(); g.gain.value = 0; g.connect(out); return g; };
   const calm = bus(), battle = bus(), title = bus(), drone = ac.createGain();
   drone.gain.value = 0;
@@ -26,7 +26,7 @@ export function createMusic(ac, s, out) {
   lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
 
   let mood = 0, target = 0, isTitle = true;
-  let step = 0, nextTime = 0, root = ROOTS[0];
+  let step = 0, nextTime = -1, root = ROOTS[0];
   const note = (oct = 0) => root + SCALE[(Math.random() * SCALE.length) | 0] + oct * 12;
 
   function schedule(i, t, beat) {
@@ -66,14 +66,14 @@ export function createMusic(ac, s, out) {
       target = Math.min(1, Math.max(0, +v || 0));
     },
     update(dt) {
-      const t = ac.currentTime;
+      const t = now();
       mood += (target - mood) * Math.min(1, dt * (target > mood ? 0.9 : 0.25));
       calm.gain.setTargetAtTime(isTitle ? 0 : 1 - mood * 0.7, t, 0.5);
       battle.gain.setTargetAtTime(isTitle ? 0 : mood, t, 0.5);
       title.gain.setTargetAtTime(isTitle ? 1 : 0, t, 0.8);
       drone.gain.setTargetAtTime(0.11 + (isTitle ? 0 : mood * 0.04), t, 2);
       const beat = 60 / (isTitle ? 62 : 70 + mood * 34);
-      if (nextTime < t - 0.3) nextTime = t + 0.05;
+      if (nextTime < t - 0.3 || nextTime < 0) nextTime = t + 0.05;
       while (nextTime < t + 0.25) {
         schedule(step++, nextTime, beat);
         nextTime += beat / 4;

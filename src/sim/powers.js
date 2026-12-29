@@ -10,7 +10,7 @@ export function usePower(world, teamId, cmd) {
   const p = team?.powers?.find((q) => q.id === cmd.id);
   const def = POWERS[cmd.id];
   const x = cmd.x, y = cmd.y;
-  if (!def || !p || p.cd > 0 || !(x >= 0 && y >= 0 && x < world.W && y < world.H)) {
+  if (!def || !p || p.cd > 0 || !(Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < world.W && y < world.H)) {
     emit(world, 'reject', { reason: 'Power not ready', team: teamId, x, y });
     return false;
   }

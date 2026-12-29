@@ -1,0 +1,322 @@
+// Every evolution and elite affix must change the simulation, in the direction its numbers say.
+import { describe, it, expect } from 'vitest';
+import { flatWorld, grow, run, ore, paint, RI } from './helpers.js';
+import { spawnUnit } from '../src/sim/units.js';
+import { damageUnit, killUnit } from '../src/sim/combat.js';
+import { killBuilding, costOf } from '../src/sim/build.js';
+import { BOONS } from '../src/config/boons.js';
+import { AFFIXES } from '../src/config/affixes.js';
+import { BUILDINGS } from '../src/config/buildings.js';
+import { UNITS } from '../src/config/units.js';
+
+// Each probe takes (make, T): make() builds a fresh world, T is the team that holds the evolution.
+const solo = (w, T, kind, x, y) => spawnUnit(w, T, kind, x, y);
+const order = (w, T, t, units, x, y, extra) => w.issue(T, { t, units: units.map((u) => u.id), x, y, ...extra });
+const until = (w, done, max = 2000) => { let n = 0; while (!done() && n < max) { w.step(); n++; } return n; };
+/** A sturdy enemy organ in open ground, and a body ordered to attack it. */
+function duel(make, T, kind, from = 27) {
+  const w = make(), target = grow(w, 'synapse', 34, 31, {}, 1 - T);
+  target.hp = target.maxHp = 1e6;
+  const u = solo(w, T, kind, UNITS[kind].range > 2 ? from : 32.5, 32);
+  order(w, T, 'attack', [u], 0, 0, { target: target.id });
+  return { w, u, target };
+}
+const firstHit = (make, T, kind) => {
+  const { w, target } = duel(make, T, kind);
+  until(w, () => target.hp < 1e6);
+  return 1e6 - target.hp;
+};
+const reload = (make, T, kind) => {
+  const { w, u } = duel(make, T, kind);
+  let shots = 0, first = 0;
+  return until(w, () => {
+    if (u.atk === 1 && ++shots === 1) first = w.tick;
+    return shots === 8;
+  }) - first;
+};
+const distance = (make, T, kind) => {
+  const w = make(), u = solo(w, T, kind, 24, 32);
+  order(w, T, 'move', [u], 60, 32);
+  run(w, 3);
+  return u.x - 24;
+};
+/** How far from the target's edge the body stops to work. */
+const reach = (make, T, kind) => {
+  if (UNITS[kind].heal) {
+    const w = make(), ally = solo(w, T, 'ravager', 40, 32), u = solo(w, T, kind, 33, 32);
+    ally.hp = 1;
+    order(w, T, 'hold', [ally]);
+    run(w, 10);
+    return Math.hypot(ally.x - u.x, ally.y - u.y);
+  }
+  const { w, u, target } = duel(make, T, kind, 15);
+  until(w, () => target.hp < 1e6);
+  return 34 - u.x;
+};
+const turretHit = (make, T, gap) => {
+  const w = make();
+  grow(w, 'spine', 30, 31, {}, T);
+  const foe = grow(w, 'synapse', 32 + gap, 31, {}, 1 - T);
+  foe.hp = foe.maxHp = 1e6;
+  run(w, 1.5);
+  return 1e6 - foe.hp;
+};
+const firstShot = (make, T) => {
+  const w = make();
+  grow(w, 'spine', 30, 31, {}, T);
+  const foe = grow(w, 'synapse', 36, 31, {}, 1 - T);
+  foe.hp = foe.maxHp = 1e6;
+  until(w, () => foe.hp < 1e6);
+  return 1e6 - foe.hp;
+};
+
+const MODS = {
+  'build.cost': (make, T) => costOf(make(), T, 'gizzard').biomass,
+  'build.hp': (make, T) => grow(make(), 'synapse', 30, 30, {}, T).maxHp,
+  'build.time': (make, T) => {
+    const w = make(), b = grow(w, 'synapse', 30, 30, { done: false }, T);
+    return until(w, () => b.progress >= 1);
+  },
+  'extract.rate': (make, T) => {
+    const w = make();
+    ore(w, 30, 30, 2, 1);
+    const b = grow(w, 'gnawer', 30, 30, {}, T);
+    for (let i = 0; i < 600; i++) { w.step(); b.inv.fill(0); }
+    return w.teams[T].stats.extracted;
+  },
+  'refine.rate': (make, T) => refined(make, T),
+  'hatch.time': (make, T) => {
+    const w = make(), b = grow(w, 'broodpit', 30, 30, {}, T);
+    b.inv[RI.biomass] = 24;
+    return until(w, () => w.teams[T].stats.hatched >= 1);
+  },
+  'vein.speed': (make, T) => {
+    const w = make();
+    for (let x = 20; x < 44; x++) grow(w, 'vein', x, 32, { rot: 0 }, T);
+    w.lists.vein[0].items.push({ r: 0, p: 0, from: 0, k: 0 });
+    run(w, 1);
+    const b = w.lists.vein.find((v) => v.items.length);
+    return b.x + b.items[0].p;
+  },
+  'creep.radius': (make, T) => { const w = make(); run(w, 60); return w.teams[T].stats.creepTiles; },
+  'turret.dmg': firstShot,
+  'turret.range': (make, T) => [6, 7, 8, 9, 10, 11].filter((g) => turretHit(make, T, g) > 0).length,
+  'heal.rate': (make, T) => {
+    const w = make(), ally = solo(w, T, 'behemoth', 33, 32);
+    solo(w, T, 'weaver', 30, 32);
+    ally.hp = 1;
+    run(w, 3);
+    return ally.hp;
+  },
+};
+function refined(make, T) {
+  const w = make(), b = grow(w, 'gizzard', 30, 30, {}, T);
+  for (let i = 0; i < 1200; i++) {
+    b.inv[RI.biomass] = 3; b.inv[RI.calcite] = 6; b.inv[RI.chitin] = 0;
+    w.step();
+  }
+  return w.teams[T].stats.produced[RI.chitin];
+}
+const UNIT_PROBE = {
+  hp: (make, T, kind) => solo(make(), T, kind, 30, 30).maxHp,
+  dmg: firstHit, cd: reload, speed: distance, range: reach,
+};
+// generic "unit.*" keys are measured on one representative body
+const SAMPLE = { hp: 'skitter', dmg: 'ravager', cd: 'ravager', speed: 'skitter', range: 'quill' };
+
+function modProbe(key) {
+  if (MODS[key]) return MODS[key];
+  const [kind, stat] = key.split('.');
+  if ((kind !== 'unit' && !UNITS[kind]) || !UNIT_PROBE[stat]) return null;
+  return (make, T) => UNIT_PROBE[stat](make, T, kind === 'unit' ? SAMPLE[stat] : kind);
+}
+function addProbe(key) {
+  if (key === 'psyche.cap') return (make, T) => { const w = make(); w.step(); return w.teams[T].psycheCap; };
+  const [kind, stat] = key.split('.');
+  if (stat !== 'armor') return null;
+  // damage turned aside
+  return (make, T) => 40 - damageUnit(make(), solo(make(), T, kind === 'unit' ? 'skitter' : kind, 30, 30), 40, null);
+}
+
+// Flags and powers: each probe returns a number that must be larger with the evolution than without.
+const FLAGS = {
+  symbiosis: refined,
+  twinbirth: (make, T) => {
+    const w = make(), b = grow(w, 'broodpit', 30, 30, {}, T);
+    for (let i = 0; i < 2000; i++) {
+      b.inv[RI.biomass] = 24;
+      w.step();
+      for (const u of [...w.units.values()]) killUnit(w, u, null);
+    }
+    return w.teams[T].stats.hatched;
+  },
+  scavenger: (make, T) => {
+    const w = make(), foe = grow(w, 'gizzard', 30, 30, {}, 1 - T), before = w.teams[T].pool[RI.biomass];
+    killBuilding(w, foe, T);
+    return w.teams[T].pool[RI.biomass] - before;
+  },
+  overgrowth: (make, T) => {
+    const w = make();
+    paint(w, 26, 26, 38, 38, 1 - T);
+    killBuilding(w, grow(w, 'gizzard', 30, 30, {}, 1 - T), T);
+    return w.creep.reduce((n, o, i) => n + (o === T + 1 && i % 64 >= 30 && i % 64 < 33 && ((i / 64) | 0) >= 30 && ((i / 64) | 0) < 33 ? 1 : 0), 0);
+  },
+  phoenixheart: (make, T) => {
+    const w = make(), h = w.buildings.get(w.teams[T].heartId);
+    killBuilding(w, h, 1 - T);
+    return h.dead ? 0 : h.hp;
+  },
+  thirdeye: (make, T) => {
+    const w = make();
+    w.teams[T].stats.delivered[RI.biomass] = 1e4;
+    run(w, 0.5);
+    return w.teams[T].picks[0].length;
+  },
+  bloodtithe: (make, T) => {
+    const w = make(), u = solo(w, T, 'skitter', 30, 30), before = w.teams[T].pool[RI.biomass];
+    killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u);
+    return w.teams[T].pool[RI.biomass] - before;
+  },
+  cannibal: (make, T) => {
+    const w = make(), u = solo(w, T, 'ravager', 30, 30);
+    u.hp = 10;
+    killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u);
+    return u.hp;
+  },
+  volatile: (make, T) => {
+    const w = make(), u = solo(w, T, 'skitter', 30, 30), foe = solo(w, 1 - T, 'ravager', 30.8, 30);
+    w.step();
+    const before = foe.hp;
+    u.x = foe.x - 0.5; u.y = foe.y;
+    damageUnit(w, u, 1e4, null);
+    return before - foe.hp;
+  },
+  mirecreep: (make, T) => {
+    const w = make();
+    paint(w, 20, 26, 50, 38, T);
+    const u = solo(w, 1 - T, 'skitter', 24, 32);
+    order(w, 1 - T, 'move', [u], 60, 32);
+    run(w, 3);
+    return 100 - u.x; // ground lost
+  },
+  corrosive: (make, T) => {
+    const w = make(), foe = solo(w, 1 - T, 'behemoth', 34, 32);
+    solo(w, T, 'quill', 30, 32);
+    order(w, 1 - T, 'hold', [foe]);
+    until(w, () => foe.hp < foe.maxHp);
+    run(w, 1);
+    return foe.dot > 0 ? foe.maxHp - foe.hp : 0;
+  },
+  thorns: (make, T) => {
+    const { w, u } = duel(make, 1 - T, 'ravager');
+    run(w, 6);
+    return u.maxHp - u.hp;
+  },
+  regrowth: (make, T) => {
+    const w = make(), u = solo(w, T, 'ravager', 30, 30);
+    u.hp = 10;
+    run(w, 8);
+    return u.hp;
+  },
+  splitter: (make, T) => {
+    const w = make();
+    damageUnit(w, solo(w, T, 'ravager', 30, 30), 1e4, null);
+    return w.units.size;
+  },
+  frenzy: (make, T) => {
+    const { w, u, target } = duel(make, T, 'ravager');
+    u.hp = u.maxHp * 0.2;
+    run(w, 12);
+    return 1e6 - target.hp;
+  },
+  lifesteal: (make, T) => {
+    const { w, u } = duel(make, T, 'stinger', 31);
+    u.hp = 10;
+    run(w, 6);
+    return u.hp;
+  },
+  homecreep: (make, T) => {
+    const { w, target } = duel(make, T, 'ravager');
+    paint(w, 26, 26, 38, 38, T);
+    until(w, () => target.hp < 1e6);
+    return 1e6 - target.hp;
+  },
+  longspine: (make, T) => {
+    const w = make(), a = solo(w, 1 - T, 'ravager', 34, 32), back = solo(w, 1 - T, 'ravager', 35.3, 32);
+    const u = solo(w, T, 'quill', 30, 32);
+    order(w, 1 - T, 'hold', [a, back]);
+    order(w, T, 'attack', [u], 0, 0, { target: a.id });
+    run(w, 3);
+    return back.maxHp - back.hp;
+  },
+  venomground: (make, T) => {
+    const w = make();
+    paint(w, 26, 26, 38, 38, T);
+    const u = solo(w, 1 - T, 'behemoth', 32, 32);
+    order(w, 1 - T, 'hold', [u]);
+    run(w, 3);
+    return u.maxHp - u.hp;
+  },
+};
+const cast = (make, T, id, measure) => {
+  const w = make(), foe = solo(w, 1 - T, 'behemoth', 33, 32), mine = solo(w, T, 'skitter', 29, 32);
+  order(w, 1 - T, 'hold', [foe]);
+  w.issue(T, { t: 'power', id, x: 31, y: 32 });
+  w.step();
+  run(w, 1);
+  return measure(w, foe, mine);
+};
+const POWER = {
+  rage: (make, T) => cast(make, T, 'rage', (w, foe, mine) => mine.rageT || 0),
+  miasma: (make, T) => cast(make, T, 'miasma', (w, foe) => foe.maxHp - foe.hp),
+  quake: (make, T) => cast(make, T, 'quake', (w, foe) => foe.stunT || 0),
+  spawnrain: (make, T) => cast(make, T, 'spawnrain', (w) => [...w.units.values()].filter((u) => u.team === T).length),
+};
+
+const base = () => flatWorld();
+
+function check(src, make, T) {
+  for (const [key, v] of Object.entries(src.mods)) {
+    const probe = modProbe(key);
+    expect(probe, `no probe for mod ${key}`).toBeTruthy();
+    const diff = probe(make, T) - probe(base, T);
+    expect(Math.sign(diff), `${src.id} ${key} x${v} moved by ${diff}`).toBe(Math.sign(v - 1));
+  }
+  for (const [key, v] of Object.entries(src.adds)) {
+    const probe = addProbe(key);
+    expect(probe, `no probe for add ${key}`).toBeTruthy();
+    const diff = probe(make, T) - probe(base, T);
+    expect(Math.sign(diff), `${src.id} ${key} ${v} moved by ${diff}`).toBe(Math.sign(v));
+  }
+  for (const flag of src.flags) {
+    expect(FLAGS[flag], `no probe for flag ${flag}`).toBeTruthy();
+    expect(FLAGS[flag](make, T), `${src.id} flag ${flag}`).toBeGreaterThan(FLAGS[flag](base, T));
+  }
+  if (src.power) expect(POWER[src.power](make, T), `${src.id} power ${src.power}`).toBeGreaterThan(POWER[src.power](base, T));
+}
+
+describe('evolutions change the simulation', () => {
+  it.each(BOONS.map((b) => [b.id, b]))('%s', (id, boon) => {
+    check(boon, () => flatWorld({ boons: [[id], []] }), 0);
+  });
+});
+
+describe('affixes change the simulation', () => {
+  it.each(AFFIXES.map((a) => [a.id, a]))('%s', (id, affix) => {
+    const make = () => flatWorld({ affixes: [id] });
+    check(affix, make, 1);
+    const w = make(), plain = base();
+    const count = (world, list, kind) => [...world[list].values()].filter((e) => e.team === 1 && e.kind === kind).length;
+    for (const [kind, n] of Object.entries(affix.organs)) {
+      expect(BUILDINGS[kind]).toBeTruthy();
+      expect(count(w, 'buildings', kind) - count(plain, 'buildings', kind)).toBe(n);
+    }
+    for (const [kind, n] of Object.entries(affix.units)) expect(count(w, 'units', kind)).toBe(n);
+    // flatWorld fills the pools afterwards, so compare untouched worlds for starting stores
+    for (const [res, n] of Object.entries(affix.start)) {
+      const rich = new w.constructor({ map: plain.map, size: 64, aiTeams: [], affixes: [id] });
+      const poor = new w.constructor({ map: base().map, size: 64, aiTeams: [] });
+      expect(rich.teams[1].pool[RI[res]] - poor.teams[1].pool[RI[res]]).toBe(n);
+    }
+  });
+});

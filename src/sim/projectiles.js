@@ -55,6 +55,10 @@ function strike(world, p, target, src) {
   }
 }
 
+function corrode(world, p) {
+  queryUnits(world, p.tx, p.ty, p.aoe + 0.5, (u) => { if (u.team !== p.team) { u.dot = 3; u.dotTeam = p.team; } });
+}
+
 function pierce(world, p, first, src) {
   const dx = p.tx - p.sx, dy = p.ty - p.sy, d = Math.hypot(dx, dy) || 1;
   const ux = dx / d, uy = dy / d;
@@ -96,7 +100,10 @@ function arc(world, from, target, dmg, opts) {
     if (!alive(world, e)) return;
     const amount = i === 0 ? dmg : dmg * (opts.falloff ?? 0.6);
     if (isBuilding(e)) damageBuilding(world, e, amount * (opts.vsBuilding ?? 1), from);
-    else damageUnit(world, e, amount, from);
+    else {
+      if (has(world.teams[from.team], 'corrosive')) { e.dot = 3; e.dotTeam = from.team; }
+      damageUnit(world, e, amount, from);
+    }
   });
   return null;
 }
@@ -120,9 +127,7 @@ export function stepProjectiles(world, dt) {
         done = true;
         emit(world, 'explode', { kind: 'bile', x: p.tx, y: p.ty, r: p.aoe, team: p.team });
         const src = source(world, p);
-        if (has(world.teams[p.team], 'corrosive')) {
-          queryUnits(world, p.tx, p.ty, p.aoe + 0.5, (u) => { if (u.team !== p.team) { u.dot = 3; u.dotTeam = p.team; } });
-        }
+        if (has(world.teams[p.team], 'corrosive')) corrode(world, p);
         splash(world, p.team, p.tx, p.ty, p.aoe, p.dmg, src, { air: false, vsBuilding: p.vsBuilding });
       }
     } else {
@@ -136,6 +141,7 @@ export function stepProjectiles(world, dt) {
         done = true;
         if (live) {
           const src = source(world, p);
+          if (p.aoe > 0 && has(world.teams[p.team], 'corrosive')) corrode(world, p);
           if (p.aoe > 0) splash(world, p.team, p.tx, p.ty, p.aoe, p.dmg, src, { vsBuilding: p.vsBuilding });
           else strike(world, p, target, src);
           if (p.kind === 'quill' && !isBuilding(target) && has(world.teams[p.team], 'longspine')) pierce(world, p, target, src);

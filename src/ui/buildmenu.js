@@ -38,7 +38,9 @@ export function createBuildMenu(game) {
   const node = el('nav', { class: 'build panel', 'aria-label': 'Build organs' }, grid, hint, el('div', { class: 'tabs', role: 'tablist' }, tabs), tip);
   let tipKind = null;
 
-  const scaledCost = (def) => {
+  const freeLeft = (kind) => game.world.teams[game.local || 0].free?.[kind] || 0;
+  const scaledCost = (def, kind) => {
+    if (freeLeft(kind) > 0) return [];
     const m = mul(game.world.teams[game.local || 0], 'build.cost');
     return costList(def.cost).map(([r, n]) => [r, Math.ceil(n * m - 1e-9)]);
   };
@@ -70,7 +72,7 @@ export function createBuildMenu(game) {
       recipeNode(d) || '',
       makes ? el('p', 'dim', 'Hatches: ' + makes.map((u) => UNITS[u]?.name || u).join(', ')) : '',
       el('div', 'stats num', el('span', null, `${d.hp} hp`), el('span', null, `${d.size}×${d.size}`), d.time ? el('span', null, `grows ${d.time}s`) : '', d.needsCreep ? el('span', null, 'needs creep') : ''),
-      costNode(Object.fromEntries(scaledCost(d)), pool),
+      freeLeft(kind) ? el('p', null, `Remembered: the next ${freeLeft(kind)} cost nothing.`) : costNode(Object.fromEntries(scaledCost(d, kind)), pool),
       lockedBy(d) ? el('p', 'warn', lockedBy(d)) : '',
     );
     tip.hidden = false;
@@ -93,14 +95,14 @@ export function createBuildMenu(game) {
     }));
     toggle(grid, 'many', kinds.length > 6);
     for (const b of grid.children) {
-      const kind = b.dataset.kind, d = BUILDINGS[kind], cost = scaledCost(d);
+      const kind = b.dataset.kind, d = BUILDINGS[kind], cost = scaledCost(d, kind), free = freeLeft(kind);
       const short = cost.some(([r, n]) => team.pool[RES.indexOf(r)] < n);
       const locked = !!lockedBy(d);
       toggle(b, 'short', short); toggle(b, 'locked', locked);
       toggle(b, 'on', game.placement?.kind === kind || (kind === 'vein' && game.controls?.mode === 'vein'));
       b.setAttribute('aria-label', `${d.name}${short ? ', cannot afford' : ''}${locked ? ', locked' : ''}`);
       const oc = b.lastChild;
-      keyed(oc, cost.map(([r, n]) => `${r}${n}${team.pool[RES.indexOf(r)] < n}`).join(), () => costNode(Object.fromEntries(cost), team.pool));
+      keyed(oc, free ? `free${free}` : cost.map(([r, n]) => `${r}${n}${team.pool[RES.indexOf(r)] < n}`).join(), () => (free ? el('span', 'num', 'free') : costNode(Object.fromEntries(cost), team.pool)));
     }
     const mode = game.controls?.mode;
     text(hint, armed ? 'Press an organ key · Esc cancels'

@@ -2,6 +2,7 @@
 import { BUILDINGS } from '../config/buildings.js';
 import { UNITS } from '../config/units.js';
 import { hazardSight } from './hazards.js';
+import { mul } from './mods.js';
 
 const offsets = new Map(); // radius -> half-width per row
 
@@ -37,7 +38,10 @@ export function stepFog(world) {
   }
   for (const b of world.buildings.values()) {
     if (b.team > 1) continue;
-    const sight = BUILDINGS[b.kind].sight ?? (b.progress >= 1 ? b.size + 4 : b.size + 1);
+    let sight = BUILDINGS[b.kind].sight ?? (b.progress >= 1 ? b.size + 4 : b.size + 1);
+    // a direct-fire turret sees as far as it shoots (mortars still want a spotter)
+    const gun = BUILDINGS[b.kind].turret;
+    if (gun && !gun.minRange && b.progress >= 1) sight = Math.max(sight, gun.range * mul(world.teams[b.team], 'turret.range'));
     reveal(world, b.team, b.cx, b.cy, sight * hazardSight(world, b.cx, b.cy));
   }
   // many units share tiles: stamp each (tile, sight) once

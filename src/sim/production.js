@@ -200,8 +200,10 @@ export function stepProduction(world, dt) {
   for (const b of world.lists.heart) {
     const pool = world.teams[b.team].pool;
     const def = BUILDINGS.heart;
+    if (b.hp < b.maxHp && world.time - (b.hurtAt ?? -99) >= def.regen.after) b.hp = Math.min(b.maxHp, b.hp + def.regen.rate * dt);
     for (const r in def.income) {
-      pool[RI[r]] = Math.max(pool[RI[r]], Math.min(def.storage, pool[RI[r]] + def.income[r] * dt));
+      const rate = r === 'biomass' && world.teams[b.team].psyche < def.desperate.psyche ? def.desperate.biomass : def.income[r];
+      pool[RI[r]] = Math.max(pool[RI[r]], Math.min(def.storage, pool[RI[r]] + rate * dt));
     }
   }
   for (const kind of ['gnawer', 'proboscis']) for (const b of world.lists[kind]) stepExtractor(world, b, dt);

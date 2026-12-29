@@ -126,10 +126,17 @@ export function findTarget(world, team, x, y, r, opts) {
   return best;
 }
 
+/** Bodies fighting on their own creep close to their Heart are harder to put down. */
+function homeGuard(world, u) {
+  if (u.team > 1 || world.creep?.[Math.floor(u.y) * world.W + Math.floor(u.x)] !== u.team + 1) return 1;
+  const heart = world.buildings.get(world.teams[u.team].heartId), g = BUILDINGS.heart.homeGuard;
+  return heart && Math.hypot(u.x - heart.cx, u.y - heart.cy) < g.radius ? g.taken : 1;
+}
+
 export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
   const raw = opts?.pierceArmor;
-  const real = raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor);
+  const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u);
   u.hp -= real;
   u.lastHit = world.time;
   if (src?.id != null && src.team !== u.team) { u.attacker = src.id; u.attackerOrgan = isBuilding(src); }
@@ -188,7 +195,10 @@ export function splash(world, team, x, y, r, dmg, src, opts = {}) {
 
 export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
+  // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
+  dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
   b.hp -= dmg;
+  b.hurtAt = world.time;
   const c = cache(world);
   const t = b.team;
   emit(world, 'hit', { kind: src?.kind ?? 'hit', x: b.cx, y: b.cy, dmg, big: dmg >= 30, team: t });

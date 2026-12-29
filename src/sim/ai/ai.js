@@ -18,6 +18,7 @@ export function createAI(world, teamId, opts = {}) {
   const rng = mulberry32((world.seed * 7919 + teamId * 104729 + 17) >>> 0);
   const layout = new Layout(world, teamId);
   const army = new Army(world, teamId, params, rng, difficulty);
+  army.rushAt = opts.rush ?? 0;
   const projects = [];
   const bad = new Map();      // extractor spots that could not be routed
   const cooldown = new Map(); // goal id -> time it may be tried again
@@ -295,6 +296,10 @@ export function createAI(world, teamId, opts = {}) {
     if (bio < (lazy ? 5 : pool('biomass') < 60 && t > 420 ? 13 : 8) && t > 90 && pool('biomass') < 450) add(pool('biomass') < 80 ? 89 : 42, 'bio++', extractorGoal('biomass'));
     if (dens >= 1 && giz === 2 && (vat || !bri) && pool('chitin') < 30 && t > 600) add(40, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
     if (params.turtle > 0.5 && done('bilevat') && count('mortar') < 2) add(41, 'mortar', nearGoal('mortar', () => army.rallyPoint()));
+    if (opts.rush) {
+      if (pits >= 2 && pits < 4 && t > 90) add(67, 'pit3', hatchGoal('broodpit', pits % 2 ? 'quill' : 'skitter'));
+      return g.filter((x) => /^(bio|pit|cal|synapse|port)/.test(x.id)).sort((a, b) => b.prio - a.prio);
+    }
     return g.sort((a, b) => b.prio - a.prio);
   }
 

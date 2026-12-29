@@ -67,6 +67,35 @@ function take(world, team, id) {
   return true;
 }
 
+/** Spend a reroll: a fresh set of cards, none of those just shown where the pool allows. */
+export function rerollOffer(world, teamId) {
+  const team = world.teams[teamId], now = team.picks[0];
+  if (!now || !(team.rerolls > 0)) return false;
+  let next = rollBoons(world.rng, { ...team, banished: [...(team.banished ?? []), ...now] }, now.length);
+  if (next.length < now.length) next = options(world, team);
+  if (!next.length) return false;
+  team.rerolls--;
+  team.picks[0] = next;
+  offerHead(world, team);
+  return true;
+}
+
+/** Spend a banish: this card is gone for the run and another takes its place. */
+export function banishOffer(world, teamId, id) {
+  const team = world.teams[teamId], now = team.picks[0];
+  if (!now?.includes(id) || !(team.banishes > 0)) return false;
+  (team.banished ??= []).push(id);
+  const [spare] = rollBoons(world.rng, { ...team, banished: [...team.banished, ...now] }, 1);
+  const swap = (list) => list.flatMap((x) => (x === id ? (spare && !list.includes(spare) ? [spare] : []) : [x]));
+  const next = team.picks.map(swap);
+  // never leave an offer empty
+  if (!next[0].length) { team.banished.pop(); return false; }
+  team.banishes--;
+  team.picks = next.filter((list) => list.length);
+  offerHead(world, team);
+  return true;
+}
+
 export function pickBoon(world, teamId, id) {
   const team = world.teams[teamId];
   if (!team.picks[0]?.includes(id) || !take(world, team, id)) return false;

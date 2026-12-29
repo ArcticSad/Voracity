@@ -403,3 +403,29 @@ img.portrait { transform: scale(1.22); }
 .brood .portrait { width: 32px; height: 32px; }
 .overlays > .screen.codex { gap: 14px; }
 .plate thead th:first-child { text-align: left; }
+
+/* Ancestral Memory: an ink plate on bone paper */
+.screen.memory { background: var(--umber); padding: 18px 24px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.screen.memory > * { width: 100%; max-width: 1400px; align-self: center; }
+.mem-wrap { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.mem-plate { flex: 1; position: relative; background: radial-gradient(ellipse at 50% 60%, #f3ead4, #d8c8a4 85%); border: 1px solid var(--ink); box-shadow: inset 0 0 0 6px #efe6d2, inset 0 0 0 7px var(--ink); }
+.mem-art, .mem-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#vui .knot { position: absolute; transform: translate(-50%, -18px); display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); width: 130px; }
+.knot .cost { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ink); background: #e8dbbb; font-weight: 700; font-size: 15px; }
+.knot .kname { font-size: 13px; line-height: 1.15; background: rgba(243,234,212,.85); padding: 0 4px; }
+.knot.can .cost { background: #e2a94a; box-shadow: 0 0 0 4px rgba(226,169,74,.4); }
+.knot.have .cost { background: #8c2a20; color: #f3e9d2; }
+.knot.far { opacity: .55; }
+#vui .knot.on .cost { outline: 3px solid var(--ink); outline-offset: 2px; }
+.mem-info { width: 270px; background: var(--umber-2); border: 1px solid var(--rule); padding: 14px 16px; overflow: auto; }
+.mem-info h3 { margin: 4px 0 8px; font-size: 20px; }
+.mem-info p { margin: 0 0 10px; }
+#vui .mem-buy { margin-bottom: 8px; }
+#vui .mem-buy:disabled { opacity: .45; cursor: default; }
+.mem-have { color: var(--moss); }
+.essence-gain { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+.boon-acts { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
+#vui .boon-acts button:disabled { opacity: .4; cursor: default; }
+.boons.banishing .specimen { outline: 2px dashed var(--blood); outline-offset: 3px; }
+.specimen .synergy { display: block; font: 600 12px var(--sans); color: #8c2a20; }
+.organ .free { position: absolute; top: 1px; right: 3px; font: 700 10px var(--sans); color: var(--moss); }
