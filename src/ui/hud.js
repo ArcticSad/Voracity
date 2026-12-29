@@ -1,5 +1,6 @@
 import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
 import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
+import { markText, RULE } from './wither.js';
 import { resIcon, glyph } from './icons.js';
 import { readPref, writePref } from './prefs.js';
 
@@ -12,7 +13,7 @@ export function createHud(game, api) {
   });
   const psy = el('b', 'num'), psyBar = el('i');
   const clock = el('b', 'clock num');
-  const quick = el('span', { class: 'quickening', hidden: true, title: 'The Quickening: Hearts no longer mend, organs soften, broods hatch faster.' }, 'Quickening');
+  const quick = el('span', { class: 'quickening', hidden: true, title: `The Quickening: Hearts no longer mend, organs soften, broods hatch faster. ${RULE}` }, 'Quickening');
   const speedBtns = [[0, 'pause', 'Pause (P)'], [1, 'play', 'Normal speed'], [2, 'fast', 'Double speed']].map(([v, g, label]) =>
     btn('icb', () => { if (v === 0) game.setPaused(true); else { game.setSpeed(v); game.setPaused(false); } }, el('span', { html: glyph(g) })));
   speedBtns.forEach((b, i) => { b.title = ['Pause (P)', 'Normal speed', 'Double speed'][i]; b.setAttribute('aria-label', b.title); });
@@ -67,6 +68,7 @@ export function createHud(game, api) {
     toggle(psy, 'warn', team.psyche >= team.psycheCap - 0.5);
     text(clock, fmtTime(world.time));
     show(quick, !!world.quickening);
+    if (world.quickening) text(quick, markText(world, game.local || 0));
     const sp = game.paused ? 0 : game.speed > 1 ? 2 : 1;
     speedBtns.forEach((b, i) => { toggle(b, 'on', i === sp); b.setAttribute('aria-pressed', i === sp); });
 

@@ -26,8 +26,9 @@ void main(){
   float edge = smoothstep(0.12, 0.0, abs(across - 0.82));
   float chev = smoothstep(0.75, 1.0, fract(vUv.x * 40.0 + abs(vUv.y) * 0.9 - uTime * 2.2)) * (1.0 - smoothstep(0.6, 0.85, across));
   float pulse = 0.65 + 0.35 * sin(uTime * 7.0);
-  vec3 col = mix(vec3(0.06,0.025,0.012), vec3(1.6,0.35,0.06) * pulse, max(edge, chev * 0.8));
-  float a = max(max(trench * 0.8, crack * 0.85), max(edge * 0.95, chev * 0.6)) * shown * uAlpha;
+  edge *= 0.45 + 0.55 * smoothstep(0.3, 0.7, n(vPos.xz * 3.1));
+  vec3 col = mix(vec3(0.07,0.032,0.016), vec3(0.85,0.22,0.05) * (0.7 + 0.45 * pulse), max(edge, chev * 0.55));
+  float a = max(max(trench * 0.8, crack * 0.85), max(edge * 0.8, chev * 0.45)) * shown * uAlpha;
   if (a < 0.01) discard;
   gl_FragColor = vec4(col, a);
 }`;
@@ -41,7 +42,7 @@ void main(){
   float tick = step(0.6, fract(vUv.y * 24.0 + uTime * 0.6)) * smoothstep(0.05, 0.0, abs(r - 0.8));
   float a = max(max(rim, tick), max(fill, crack)) * uAlpha * (1.0 - step(0.99, r));
   if (a < 0.01) discard;
-  gl_FragColor = vec4(uColor * (rim + tick + crack > 0.05 ? 1.15 * pulse : 0.45), a);
+  gl_FragColor = vec4(uColor * (rim + tick + crack > 0.05 ? 0.62 * pulse : 0.28), a);
 }`;
 // The First Hunger's warnings: the ground bulges and splits with dark blood, inside one thin rim.
 const HEAVE = /* glsl */`
@@ -96,13 +97,13 @@ void main(){
   vec2 flow = vPos.xz + vec2(n(vPos.xz * 0.55 + uTime * 0.3), n(vPos.xz * 0.55 - uTime * 0.27)) * 2.2;
   float wet = vUv.x + (n(flow * 0.9) - 0.5) * 0.45;
   float front = 1.0 - uProg;
-  float body = smoothstep(front, front + 0.3, wet);
+  float body = smoothstep(front, front + 0.3, wet) * smoothstep(0.02, 0.12, vUv.x);
   float swirl = n(flow * 1.6 + uTime * 0.5);
   float glint = smoothstep(0.72, 0.9, n(flow * 4.0 - uTime * 0.9));
   float foam = smoothstep(0.08, 0.0, abs(wet - front - 0.12)) * smoothstep(0.35, 0.75, n(flow * 3.0 + uTime)) * step(0.02, vUv.x);
-  vec3 col = mix(vec3(0.045,0.004,0.008), vec3(0.2,0.016,0.018), swirl);
-  col += vec3(0.28,0.09,0.07) * glint;
-  col = mix(col, vec3(0.42,0.2,0.17), foam);
+  vec3 col = mix(vec3(0.045,0.004,0.008), vec3(0.13,0.012,0.014), swirl);
+  col += vec3(0.08,0.026,0.022) * glint;
+  col = mix(col, vec3(0.25,0.09,0.08), foam);
   float a = max(body * (0.6 + 0.2 * swirl), foam * 0.6) * uAlpha * step(0.01, vUv.x);
   if (a < 0.01) discard;
   gl_FragColor = vec4(col, a);
@@ -361,7 +362,20 @@ export function createHazardFx(ctx, kit) {
         if (v > wet[k]) wet[k] = Math.min(1, v);
       }
     }
-    const g = grid(W, H, (u, v) => [u * W, v * H, wet[Math.round(u * W) * (H + 1) + Math.round(v * H)], 0], ground);
+    // blood finds its level: it never climbs a cliff face
+    const rock = (x, y) => x >= 0 && y >= 0 && x < W && y < H && world.map.tile[y * W + x] === 1;
+    const dry = (x, y) => rock(x, y) || rock(x - 1, y) || rock(x, y - 1) || rock(x - 1, y - 1);
+    const level = (x, z) => {
+      let low = ground(x, z);
+      for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) low = Math.min(low, ground(x + i, z + j) + 0.3);
+      return Math.min(ground(x, z), low);
+    };
+    const at = (x, y) => (dry(x, y) ? 0 : wet[x * (H + 1) + y]);
+    // three cells a tile, matching the ground mesh, so nothing pokes through in shards
+    const g = grid(W * 3, H * 3, (u, v) => {
+      const x = u * W, y = v * H, i = Math.min(W - 1, x | 0), j = Math.min(H - 1, y | 0), a = x - i, b = y - j;
+      return [x, y, (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b, 0];
+    }, level);
     tide = { mesh: addMesh(g.geo, telegraph(TIDE), 5), t: 0, warn: e.warn, dur: e.dur, ending: -1, world };
   }
 

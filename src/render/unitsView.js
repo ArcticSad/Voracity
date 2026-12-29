@@ -20,6 +20,16 @@ export function createUnitsView(ctx, world) {
   const discColors = colors.map((c, i) => i === 2 ? c.clone().multiplyScalar(0.6) : c.clone().offsetHSL(0, 0.2, i === local ? 0.14 : 0.08));
   const pools = new Map(), state = new Map(), births = new Map(), corpses = [];
   const overlay = createOverlay(scene);
+  const blotGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const blotMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ float a = 0.55 * (1.0 - smoothstep(0.25, 1.0, length(vUv))); gl_FragColor = vec4(0.015, 0.008, 0.004, a); }',
+  });
+  const blots = new THREE.InstancedMesh(blotGeo, blotMat, 256);
+  blots.frustumCulled = false; blots.count = 0; blots.renderOrder = -1;
+  scene.add(blots);
+  let nBlot = 0;
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3();
   const qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qRoll = new THREE.Quaternion(), q = new THREE.Quaternion();
   const heightAt = (x, y) => ctx.heightAt ? ctx.heightAt(x, y) : 0;
@@ -113,6 +123,7 @@ export function createUnitsView(ctx, world) {
     level = cull.dist > 38 || (cull.dist > 30 && world.units.size > 220) ? 1 : 0;
     for (const e of pools.values()) { e.pool.setLod(level); e.pool.begin(); }
     overlay.begin();
+    nBlot = 0;
     const damp = 1 - Math.exp(-dt * 12);
     for (const u of world.units.values()) {
       if (u.dead) continue;
@@ -182,6 +193,11 @@ export function createUnitsView(ctx, world) {
       st.base.copy(p); st.rot.copy(q); st.scale = size;
       pool.push(m, colors[u.team], st.phase, st.move, sig, st.flash, 0, st.head, 0, goo, st.seed);
 
+      if (model.fly && nBlot < 256) {
+        const r = radius * 1.5 * grow;
+        m.makeScale(r, 1, r * 0.8).setPosition(x, ground + 0.07, y);
+        blots.setMatrixAt(nBlot++, m);
+      }
       const selected = selection?.has(u.id), hostile = u.team !== local;
       if (u.team !== 2) overlay.disc(x, ground, y, (radius * 1.25 + 0.14) * grow, discColors[u.team], qTilt, (hostile ? 1 : 0) + (selected ? 2 : 0));
       if (selected) overlay.ring(x, ground, y, radius * 1.35 + 0.12, hostile);
@@ -192,6 +208,8 @@ export function createUnitsView(ctx, world) {
     drawDrops(dt);
     for (const e of pools.values()) e.pool.end();
     overlay.end();
+    blots.count = nBlot; blots.visible = nBlot > 0;
+    if (nBlot) blots.instanceMatrix.needsUpdate = true;
     if (frame % 30 === 0) for (const [id, st] of state) if (st.seen < frame - 2) state.delete(id);
   }
 
@@ -253,6 +271,7 @@ export function createUnitsView(ctx, world) {
       pools.clear(); state.clear(); births.clear(); corpses.length = 0;
       scene.remove(dropMesh); dropGeo.dispose(); dropMat.dispose(); dropMesh.dispose();
       overlay.dispose();
+      scene.remove(blots); blotGeo.dispose(); blotMat.dispose(); blots.dispose();
     },
   };
 }

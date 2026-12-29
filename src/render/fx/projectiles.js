@@ -46,8 +46,10 @@ export function createProjectileDrawer({ P, ground, lights }) {
           if (Math.random() < 0.25) spawn({ x, y, z, vy: R(-0.5, 0.3), grav: 8, frame: F.DROP, s0: s * 0.22, s1: s * 0.1, life: R(0.25, 0.5), a: 0.8, ground: ground(x, z), ...c3(0.16, 0.12, 0.012) });
         }
       } else if (p.kind === 'sting') {
-        seg(back(0.45), head, 0.07, c3(0.5, 2.2, 2.4), 1);
-        dot(x, y, z, 0.16, c3(0.4, 1.6, 1.8), 1, F.GLOW, 0.8);
+        seg(back(0.5), head, 0.11, c3(0.8, 0.7, 0.5), 0);
+        seg(back(0.55), back(0.34), 0.14, c3(0.05, 0.025, 0.02), 0);
+        seg(back(1.3), back(0.45), 0.07, c3(0.32, 0.55, 0.42), 0.2, 0.4);
+        dot(x, y, z, 0.07, c3(0.35, 0.9, 0.7), 0.5, F.DROP, 0.9);
       } else if (p.kind === 'arc') {
         dot(x, y, z, 0.45, c3(0.5, 1.1, 2.8), 1);
         for (let i = 0; i < 3; i++) seg(head, [x + R(-0.4, 0.4), y + R(-0.4, 0.4), z + R(-0.4, 0.4)], 0.035, c3(1.5, 2.6, 4), 1);
@@ -67,9 +69,15 @@ export function createProjectileDrawer({ P, ground, lights }) {
       return [x, groundOf(x, z) + 0.7, z];
     });
     if (path.length < 2) return;
-    bolts.push({ path, age: 0, life: 0.32, next: 0, lines: [] });
+    bolts.push({ path, age: 0, life: 0.48, next: 0, lines: [] });
     for (const q of path) {
-      lights.flash(q[0], q[1] + 0.4, q[2], [0.5, 1.1, 4], 5, 4, 0.25);
+      const gy = groundOf(q[0], q[2]);
+      lights.flash(q[0], q[1] + 0.4, q[2], [1.6, 1, 4], 11, 6, 0.35);
+      spawn({ x: q[0], y: q[1], z: q[2], frame: F.GLOW, s0: 0.35, s1: 0.95, life: 0.18, add: 1, lit: 0, soft: 0, a: 0.55, ...c3(1.5, 1.2, 3) });
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * 6.283 + R(-0.3, 0.3);
+        spawn({ x: q[0], y: gy + 0.12, z: q[2], vx: Math.cos(a) * R(1.5, 3.5), vz: Math.sin(a) * R(1.5, 3.5), vy: R(0.1, 0.8), drag: 4, frame: F.SMOKE + (i & 3), s0: 0.15, s1: R(0.45, 0.8), life: R(0.6, 1.3), a: 0.55, ground: gy, ...c3(0.3, 0.22, 0.2) });
+      }
       for (let i = 0; i < 9; i++) {
         spawn({ x: q[0], y: q[1], z: q[2], vx: R(-4, 4), vy: R(-1, 4), vz: R(-4, 4), grav: 9, drag: 2, frame: F.SPARK, stretch: 0.05, s0: 0.035, s1: 0.01, life: R(0.2, 0.5), add: 1, lit: 0, ground: groundOf(q[0], q[2]), ...c3(1.6, 2.8, 5) });
       }
@@ -106,8 +114,8 @@ export function createProjectileDrawer({ P, ground, lights }) {
       }
       const f = 1 - bo.age / bo.life;
       for (const [a, b, w] of bo.lines) {
-        seg(a, b, 0.22 * w, c3(0.08, 0.3, 2.2), 1, f * 0.7);
-        seg(a, b, 0.055 * w, c3(1.6, 2.8, 5), 1, Math.min(1, f * 2));
+        seg(a, b, 0.42 * w, c3(0.5, 0.25, 1.7), 1, f * 0.65);
+        seg(a, b, 0.11 * w, c3(3, 2.8, 4.6), 1, Math.min(1, f * 2));
       }
       for (const q of bo.path) dot(q[0], q[1], q[2], 0.45, c3(0.25, 0.6, 2.6), 1, F.GLOW, f * 0.8);
     }

@@ -11,6 +11,7 @@ import { createOnboarding } from './onboarding.js';
 import { createScreens } from './screens.js';
 import { createOverlay } from './overlay.js';
 import { createRival } from './rival.js';
+import { weaker, whose, WARN_AT } from './wither.js';
 import { loadSettings } from '../meta/save.js';
 
 /** grows with the window so 1440p and 4K keep the 900p proportions; narrow windows hold it back */
@@ -18,7 +19,7 @@ export const autoScale = () => Math.round(Math.max(1, Math.min(innerHeight / 100
 
 export function createUI(game) {
   let screen = 'title', overlay = null, pausedBefore = false, last = 0, battleWorld = null;
-  let organHp = new Map(), rivalSeen = 0, alertAt = -99;
+  let organHp = new Map(), rivalSeen = 0, alertAt = -99, warned = null;
 
   const api = { openPause: () => ui.openPause(), toggleEvo: () => hud.toggleEvo() };
   const hud = createHud(game, api);
@@ -184,6 +185,15 @@ export function createUI(game) {
       guide.update({ wave: rival.wave });
       boons.update();
       watch(world);
+      // one minute's notice, with time still to change the answer
+      if (world.time >= WARN_AT && world.time < WARN_AT + 30 && warned !== world) {
+        const w = weaker(world, game.local || 0);
+        if (w) {
+          warned = world;
+          toast(`In one minute the weaker Heart withers: now ${whose(w)} (you ${w.you}%, rival ${w.them}%)`, 'alarm epoch');
+          game.audio?.ui('alert');
+        }
+      }
     },
     toast,
     mark: (x, y, type) => overlay_.mark(x, y, type),
@@ -195,7 +205,8 @@ export function createUI(game) {
       else if (e.type === 'alert' && e.x !== undefined && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
       else if (e.type === 'alert' && e.x === undefined && (e.team === undefined || e.team === me)) {
         // news from the whole planet (the Quickening): a banner with nowhere to look
-        toast(e.msg, 'alarm epoch');
+        const w = /wither/i.test(e.msg) && game.world && weaker(game.world, me);
+        toast(w ? `The weaker Heart begins to wither: ${whose(w)}` : e.msg, 'alarm epoch');
         game.audio?.ui('alert');
       } else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
     },

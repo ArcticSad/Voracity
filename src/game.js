@@ -280,7 +280,7 @@ export class Game {
     const plain = (stats) => JSON.parse(JSON.stringify(stats));
     sample(s.log, world, true);
     s.result = {
-      won, stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
+      won, withered: !!world.withering, stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
       samples: s.log.samples, gained: gained(s.startBoons, team.boons), strain: this.run.strain, rival: s.node.rival,
     };
     const run = this.run;
@@ -288,7 +288,7 @@ export class Game {
     run.banished = [...(team.banished ?? [])];
     // essence: milestones count whether or not the battle was won
     const reached = team.milestones.done.size;
-    const earned = [[`${reached} milestone${reached === 1 ? '' : 's'}`, milestoneEssence(reached)]];
+    const earned = [[`for ${reached} milestone${reached === 1 ? '' : 's'}`, milestoneEssence(reached)]];
     run.essence += earned[0][1];
     if (won) {
       const before = run.essence;

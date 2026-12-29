@@ -1,5 +1,6 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
 import { el, btn, text, fmtTime, cap } from './dom.js';
+import { RULE, WARN_AT } from './wither.js';
 import { autoScale } from './ui.js';
 import { QUICKENING } from '../sim/world.js';
 import { SIGNATURE } from '../config/units.js';
@@ -125,7 +126,7 @@ export function createScreens(game, ui) {
     const b = data.rivalStats || world?.teams[1]?.stats || {};
     const sum = (x) => (x ? Array.from(x).reduce((s, v) => s + v, 0) : 0);
     const rows = [['Matter delivered', sum(a.delivered), sum(b.delivered)], ['Matter refined', sum(a.produced), sum(b.produced)],
-      ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.unitsLost, b.unitsLost], ['Organs lost', a.organsLost, b.organsLost], ['Organs destroyed', a.organsKilled, b.organsKilled]];
+      ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.unitsLost, b.unitsLost], ['Organs and veins lost', a.organsLost, b.organsLost], ['Organs and veins destroyed', a.organsKilled, b.organsKilled]];
     const mine = STRAINS[data.strain || game.run?.strain]?.color || '#a02a20';
     const rival = STRAINS[data.rival];
     const samples = data.samples || [];
@@ -135,7 +136,7 @@ export function createScreens(game, ui) {
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate wide',
         el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
-        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.` : `Your brood falls still after ${clock(data.time ?? world?.time)}. Voracity feeds on what you were.`),
+        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : ''}Voracity feeds on what you were.`),
         spared ? el('p', 'story', `The memory holds: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands. It will not happen twice.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), el('span', null, `peak ${peak.n} at ${clock(peak.t)}`))) : '',
@@ -255,6 +256,7 @@ export function createScreens(game, ui) {
       ['Plated organs', 'Plate blunts small bites. Bring Ravagers or Bombards to tear organs down.'],
       ['Hearts regrow', `A Heart left unhurt for ${heart.regen.after} seconds mends ${heart.regen.rate} health a second. Press the attack until it stops.`],
       ['The Quickening', `At ${fmtTime(QUICKENING.at)} of a battle Hearts stop mending, organs soften more with every minute and broods hatch ${Math.round((QUICKENING.hatchRate - 1) * 100)}% faster.`],
+      ['The withering', `From ${fmtTime(QUICKENING.witherAt)} the weaker Heart loses ${QUICKENING.wither * 100}% of its health a second until it dies. ${RULE} A warning comes at ${fmtTime(WARN_AT)}, and the mark by the clock names it.`],
     ];
     const pages = {
       'Field Notes': () => notes.map(([name, desc]) => entry(el('span', { class: 'portrait', html: glyph('event') }), name, '', desc)),
