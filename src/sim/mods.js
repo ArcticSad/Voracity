@@ -1,0 +1,62 @@
+// Strain + boon modifiers. team.mods = {mul:{key:product}, add:{key:sum}}, team.flags = Set.
+import { BOON_BY_ID } from '../config/boons.js';
+import { STRAINS } from '../config/strains.js';
+import { UNITS } from '../config/units.js';
+import { BUILDINGS } from '../config/buildings.js';
+
+const teamOf = (world, t) => (typeof t === 'object' ? t : world.teams[t]);
+
+export const mul = (team, key) => team?.mods?.mul?.[key] ?? 1;
+export const add = (team, key) => team?.mods?.add?.[key] ?? 0;
+export const has = (team, flag) => !!team?.flags?.has(flag);
+
+export function unitStat(world, team, kind, stat) {
+  const t = teamOf(world, team);
+  const base = UNITS[kind][stat] ?? 0;
+  if (stat === 'armor') return base + add(t, 'unit.armor') + add(t, kind + '.armor');
+  let v = base * mul(t, 'unit.' + stat) * mul(t, kind + '.' + stat);
+  if (stat === 'heal') v *= mul(t, 'heal.rate');
+  return v;
+}
+
+/** Rebuild a team's mods, flags and powers from its strain and boons; rescale living health. */
+export function recompute(world, teamId) {
+  const team = teamOf(world, teamId);
+  const mods = { mul: {}, add: {} };
+  const flags = new Set();
+  const powers = [];
+  const apply = (src) => {
+    for (const [k, v] of Object.entries(src.mods ?? {})) mods.mul[k] = (mods.mul[k] ?? 1) * v;
+    for (const [k, v] of Object.entries(src.adds ?? {})) mods.add[k] = (mods.add[k] ?? 0) + v;
+    for (const f of src.flags ?? []) flags.add(f);
+    if (src.power && !powers.includes(src.power)) powers.push(src.power);
+  };
+  const strain = typeof team.strain === 'string' ? STRAINS[team.strain] : team.strain;
+  if (strain) apply(strain);
+  for (const id of team.boons ?? []) if (BOON_BY_ID[id]) apply(BOON_BY_ID[id]);
+
+  team.mods = mods;
+  team.flags = flags;
+  const old = team.powers ?? [];
+  team.powers = powers.map((id) => old.find((p) => p.id === id) ?? { id, cd: 0, ready: true });
+
+  const rescale = (e, max) => {
+    if (!e.maxHp || Math.abs(max - e.maxHp) < 1e-6) return;
+    e.hp *= max / e.maxHp;
+    e.maxHp = max;
+  };
+  for (const u of world.units?.values() ?? []) {
+    if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp'));
+  }
+  for (const b of world.buildings?.values() ?? []) {
+    if (b.team === team.id && BUILDINGS[b.kind]) rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp'));
+  }
+}
+
+export function applyBoon(world, teamId, boonId) {
+  if (!BOON_BY_ID[boonId]) return false;
+  const team = teamOf(world, teamId);
+  (team.boons ??= []).push(boonId);
+  recompute(world, teamId);
+  return true;
+}

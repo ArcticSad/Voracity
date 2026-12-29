@@ -1,0 +1,117 @@
+import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
+import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
+import { resIcon, glyph } from './icons.js';
+
+export function createHud(game, api) {
+  const res = RES.map((id) => {
+    const amt = el('b', 'num'), rate = el('span', 'rate num');
+    const node = el('div', { class: 'res', title: resName(id), html: resIcon(id) },
+      el('div', 'res-t', el('span', 'res-n', resName(id)), el('div', 'res-v', amt, rate)));
+    return { node, amt, rate };
+  });
+  const psy = el('b', 'num'), psyBar = el('i');
+  const clock = el('b', 'clock num');
+  const speedBtns = [[0, 'pause', 'Pause (P)'], [1, 'play', 'Normal speed'], [2, 'fast', 'Double speed']].map(([v, g, label]) =>
+    btn('icb', () => { if (v === 0) game.setPaused(true); else { game.setSpeed(v); game.setPaused(false); } }, el('span', { html: glyph(g) })));
+  speedBtns.forEach((b, i) => { b.title = ['Pause (P)', 'Normal speed', 'Double speed'][i]; b.setAttribute('aria-label', b.title); });
+  const menuBtn = btn('icb', () => api.openPause(), el('span', { html: glyph('menu') }));
+  menuBtn.title = 'Menu (Esc)'; menuBtn.setAttribute('aria-label', 'Menu');
+
+  const topbar = el('header', 'topbar',
+    el('div', 'res-row', res.map((r) => r.node)),
+    el('div', 'top-right',
+      el('div', { class: 'psyche', title: 'Psyche: how many creatures your mind can hold. Grow Synapses for more.', html: glyph('psyche') },
+        el('div', null, el('div', null, el('span', 'lbl', 'Psyche '), psy), el('div', 'bar thin', psyBar))),
+      clock, el('div', 'speed', speedBtns), menuBtn));
+
+  const msList = el('ol', 'ms-list');
+  const msCount = el('span', 'num dim');
+  const evoList = el('div', { class: 'evo-list', hidden: true });
+  const evoBtn = btn('evo-btn', () => api.toggleEvo());
+  const evo = el('div', 'evo', evoBtn, evoList);
+  const powers = el('div', { class: 'powers', hidden: true });
+  const left = el('aside', 'leftcol',
+    el('section', 'panel ms', el('h3', null, 'Hungers ', msCount), msList), powers, evo);
+
+  // ---- net rate: pool delta over a 5 s window of sim time ----
+  let hist = [], histWorld = null;
+  function rates(world, pool) {
+    if (histWorld !== world) { histWorld = world; hist = []; }
+    const t = world.time;
+    const last = hist[hist.length - 1];
+    if (!last || t - last.t >= 0.5) hist.push({ t, p: Array.from(pool) });
+    while (hist.length > 2 && t - hist[0].t > 5.2) hist.shift();
+    const a = hist[0], dt = t - a.t;
+    return dt > 0.9 ? Array.from(pool, (v, i) => (v - a.p[i]) / dt) : null;
+  }
+
+  function update() {
+    const world = game.world, team = world.teams[game.local || 0];
+    const rt = rates(world, team.pool);
+    for (let i = 0; i < res.length; i++) {
+      const v = team.pool[i], r = rt ? rt[i] : 0;
+      text(res[i].amt, Math.floor(v));
+      text(res[i].rate, Math.abs(r) < 0.05 ? '·' : (r > 0 ? '+' : '−') + Math.abs(r).toFixed(Math.abs(r) >= 10 ? 0 : 1));
+      toggle(res[i].rate, 'neg', r <= -0.05);
+      toggle(res[i].rate, 'pos', r >= 0.05);
+      toggle(res[i].node, 'empty', v < 1 && Math.abs(r) < 0.05);
+    }
+    text(psy, `${Math.round(team.psyche)}/${Math.round(team.psycheCap)}`);
+    width(psyBar, team.psyche / team.psycheCap);
+    toggle(psy, 'warn', team.psyche >= team.psycheCap - 0.5);
+    text(clock, fmtTime(world.time));
+    const sp = game.paused ? 0 : game.speed > 1 ? 2 : 1;
+    speedBtns.forEach((b, i) => { toggle(b, 'on', i === sp); b.setAttribute('aria-pressed', i === sp); });
+
+    // milestones: three nearest to completion
+    const done = team.milestones.done, prog = team.milestones.progress || {};
+    const all = Object.values(MILESTONES);
+    const open = all.filter((m) => !done.has(m.id)).map((m) => {
+      const goal = m.target ?? m.goal ?? m.n ?? m.count ?? m.amount ?? 1;
+      const raw = team.stats?.[m.stat];
+      const cur = prog[m.id] ?? (m.res ? raw?.[RES.indexOf(m.res)] : raw) ?? 0;
+      return { m, goal, cur: Math.min(cur, goal), f: Math.min(1, cur / goal) };
+    }).sort((a, b) => b.f - a.f).slice(0, 3);
+    text(msCount, `${done.size}/${all.length}`);
+    keyed(msList, open.map((o) => o.m.id).join(), () => open.map((o) =>
+      el('li', { title: o.m.desc || '' }, el('div', 'ms-h', el('span', null, o.m.name), el('span', 'num dim')), el('small', null, o.m.desc || ''), el('div', 'bar thin', el('i')))));
+    open.forEach((o, i) => {
+      const li = msList.children[i];
+      text(li.querySelector('.num'), o.goal > 1 ? `${Math.floor(o.cur)}/${o.goal}` : '');
+      width(li.querySelector('i'), o.f);
+    });
+
+    // powers
+    const ps = team.powers || [];
+    show(powers, ps.length > 0);
+    keyed(powers, ps.map((p) => p.id).join(), () => ps.map((p, i) => {
+      const b = btn('power', () => game.controls?.power(p.id), el('i', 'cool'), el('span', 'pname', powerName(p.id)), el('kbd', null, ['Z', 'X', 'C', 'F'][i] || ''));
+      b.title = POWERS[p.id]?.desc || '';
+      return b;
+    }));
+    ps.forEach((p, i) => {
+      const b = powers.children[i]; if (!b) return;
+      const left = powerCooldown(p);
+      toggle(b, 'ready', left <= 0);
+      width(b.firstChild, left > 0 ? left / (POWERS[p.id]?.cd || left) : 0);
+      text(b.children[1], left > 0 ? `${powerName(p.id)} ${Math.ceil(left)}s` : powerName(p.id));
+    });
+
+    const own = team.boons || [];
+    show(evo, own.length > 0);
+    text(evoBtn, `Evolutions ${own.length}  ·  Tab`);
+    keyed(evoList, own.join(), () => {
+      const count = {};
+      own.forEach((id) => (count[id] = (count[id] || 0) + 1));
+      return Object.entries(count).map(([id, n]) => {
+        const b = BOONS[id] || { name: id, desc: '' };
+        return el('div', `evo-row fam-${b.family}`, el('b', null, b.name + (n > 1 ? ` ×${n}` : '')), el('small', null, b.desc));
+      });
+    });
+  }
+  const toggleEvo = () => { evoList.hidden = !evoList.hidden; };
+  return { nodes: [topbar, left], update, toggleEvo };
+}
+
+export const powerName = (id) => POWERS[id]?.name || id;
+export const powerCooldown = (p) => (p.ready === true ? 0 : Math.max(0, p.cd || 0));

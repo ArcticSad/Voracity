@@ -1,0 +1,376 @@
+// Effect recipes. Colours are linear RGB.
+import { F } from './atlas.js';
+
+const R = (a, b) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2;
+const frameOf = (base, count) => base + ((Math.random() * count) | 0);
+const lin = hex => {
+  const f = v => Math.pow(v / 255, 2.2);
+  return [f(hex >> 16 & 255), f(hex >> 8 & 255), f(hex & 255)];
+};
+
+export const FLESH = { choir: 0xa32a22, bloomkin: 0xb8621f, silence: 0x6a3a8c, rot: 0x66761f, glass: 0x2b7f86, pale: 0xb98f84, hunger: 0x7a1440, neutral: 0x7a3326 };
+
+export function createEffects({ P, debris, lights, emitters, ground, decal, shake, sun }) {
+  const spawn = P.spawn;
+  const rgb = (c, k = 1, c1) => ({ r: c[0] * k, g: c[1] * k, b: c[2] * k, r1: (c1 || c)[0] * k, g1: (c1 || c)[1] * k, b1: (c1 || c)[2] * k });
+
+  // a lit cloud particle; offsets toward the sun are brighter, giving the whole mass volume
+  function puffAt(x, y, z, ox, oy, oz, rad, o) {
+    const l = Math.hypot(ox, oy, oz) || 1;
+    const s = sun.value;
+    const k = Math.min(1, l / (rad || 1));
+    const shade = 1 + k * ((ox * s.x + oy * s.y + oz * s.z) / l) * 0.75;
+    const c = o.col, c1 = o.col1 || o.col;
+    delete o.col; delete o.col1;
+    return spawn({
+      x: x + ox, y: y + oy, z: z + oz, ground: ground(x + ox, z + oz), frame: frameOf(F.SMOKE, F.SMOKE_N),
+      rot: R(-0.5, 0.5), vrot: R(-0.25, 0.25),
+      r: c[0] * shade, g: c[1] * shade, b: c[2] * shade, r1: c1[0] * shade, g1: c1[1] * shade, b1: c1[2] * shade, ...o,
+    });
+  }
+
+  function flash(x, y, z, size, col, power = 1) {
+    spawn({ x, y, z, frame: F.GLOW, s0: size * 0.7, s1: size * 1.5, life: 0.16, add: 1, lit: 0, soft: 0, a: 0.9, hold: 0.1, ...rgb(col) });
+    lights.flash(x, y + size * 0.5, z, col, 9 * size * size * power, size * 6, 0.35);
+  }
+
+  function sparks(x, y, z, n, speed, col, size = 0.05, life = 0.8) {
+    for (let i = 0; i < n; i++) {
+      const a = R(0, TAU), e = R(0.15, 1.4), v = R(0.4, 1) * speed;
+      spawn({
+        x, y, z, vx: Math.cos(a) * Math.cos(e) * v, vy: Math.sin(e) * v, vz: Math.sin(a) * Math.cos(e) * v,
+        grav: 12, drag: 1.2, life: R(0.4, 1) * life, s0: size, s1: size * 0.4, frame: F.SPARK, stretch: 0.055,
+        add: 1, lit: 0, ground: ground(x, z), ...rgb(col),
+      });
+    }
+  }
+
+  function droplets(x, y, z, n, speed, col, size = 0.07, dirx = 0, dirz = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = R(0, TAU), v = R(0.2, 1) * speed, vy = R(0.3, 1.3) * speed;
+      spawn({
+        x, y, z, vx: Math.cos(a) * v * 0.7 + dirx, vy, vz: Math.sin(a) * v * 0.7 + dirz,
+        grav: 14, drag: 0.7, life: R(0.35, 0.9), s0: size * R(0.6, 1.5), s1: size * 0.6, frame: F.DROP,
+        stretch: 0.028, ground: ground(x, z), hold: 0.7, ...rgb(col, R(0.7, 1.2)),
+      });
+    }
+  }
+
+  function chunks(x, y, z, n, speed, color, size, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = R(0, TAU), v = R(0.25, 1) * speed;
+      debris.spawn({
+        x: x + Math.cos(a) * 0.2, y: y + R(0, 0.3), z: z + Math.sin(a) * 0.2,
+        vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(0.6, 1.7) * speed,
+        size: size * R(0.45, 1.5), color, shape: Math.random() < 0.3 ? 1 : 0, life: R(5, 10), ...o,
+      });
+    }
+  }
+
+  const smokeTrail = col => {
+    let acc = 0;
+    return (p, dt) => {
+      acc += dt;
+      if (acc < 0.028) return;
+      acc = 0;
+      spawn({
+        x: p.x, y: p.y, z: p.z, frame: frameOf(F.SMOKE, F.SMOKE_N), s0: p.size * 1.1, s1: p.size * 3.2, life: R(0.7, 1.4),
+        a: 0.55, drag: 2, rot: R(0, TAU), ground: ground(p.x, p.z), ...rgb(col),
+      });
+    };
+  };
+
+  function dustSkirt(x, z, radius, col, n) {
+    const g = ground(x, z);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + R(-0.2, 0.2), v = R(2.5, 6.5) * radius, r0 = R(0, 0.4) * radius;
+      spawn({
+        x: x + Math.cos(a) * r0, y: g + R(0.05, 0.25) * radius, z: z + Math.sin(a) * r0,
+        vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(0.1, 0.5), drag: 3.6, curl: 0.3,
+        frame: frameOf(Math.random() < 0.5 ? F.DUST : F.SMOKE, 2), s0: radius * 0.2, s1: radius * R(0.55, 0.95),
+        life: R(1.6, 3.8), a: R(0.45, 0.8), rot: R(-0.5, 0.5), vrot: R(-0.2, 0.2), ground: g, hold: 0.25, ...rgb(col, R(0.85, 1.15)),
+      });
+    }
+  }
+
+  // the core heavy blast: fireball, roiling smoke, dust skirt, dirt spouts, sparks
+  function blast(x, z, radius, o = {}) {
+    const {
+      smoke = [0.03, 0.022, 0.018], smoke1 = [0.085, 0.068, 0.055], dust = [0.5, 0.35, 0.2], fireAmt = 1, height = 0.35,
+      sparkCol = [5, 2.2, 0.5], flashCol = [2.6, 1.3, 0.45], dirt = 0x3a2a1c,
+    } = o;
+    const g = ground(x, z), y = g + radius * height;
+    const q = Math.min(1.4, Math.max(0.35, radius));
+    flash(x, y, z, radius * 1.6, flashCol);
+    // fireball
+    for (let i = 0, n = Math.round(38 * q * fireAmt); i < n; i++) {
+      const a = R(0, TAU), e = R(-0.1, 1.45), v = R(0.5, 4.8) * radius;
+      puffAt(x, y, z, Math.cos(a) * radius * 0.15, 0, Math.sin(a) * radius * 0.15, radius, {
+        col: smoke, vx: Math.cos(a) * Math.cos(e) * v, vy: Math.sin(e) * v, vz: Math.sin(a) * Math.cos(e) * v,
+        drag: 4.5, grav: -0.35, curl: 0.7, frame: frameOf(F.FIRE, F.FIRE_N),
+        s0: radius * 0.25, s1: radius * R(0.38, 0.75), life: R(0.8, 2.3), heat: R(0.75, 1.3), cool: R(1, 2.8), hold: 0.4,
+      });
+    }
+    // smoke mass: many medium cauliflowers in a dome
+    for (let i = 0, n = Math.round(46 * q); i < n; i++) {
+      const a = R(0, TAU), e = Math.asin(R(0, 1)), d = Math.cbrt(Math.random()) * radius * 0.55;
+      const ox = Math.cos(a) * Math.cos(e) * d, oy = Math.sin(e) * d * 1.1, oz = Math.sin(a) * Math.cos(e) * d;
+      puffAt(x, g + radius * 0.25, z, ox, oy, oz, radius * 0.55, {
+        col: smoke, col1: smoke1, vx: ox * R(1.2, 3), vy: oy * R(1.2, 3) + R(0.2, 1) * radius, vz: oz * R(1.2, 3),
+        drag: 2.6, grav: -0.28, curl: 0.55, age: -R(0.06, 0.4), s0: radius * 0.2, s1: radius * R(0.42, 0.8),
+        life: R(2.6, 5.5), a: R(0.8, 1), heat: Math.random() < 0.3 * fireAmt ? 0.8 : 0, cool: 3.5, fadeIn: 0.015, hold: 0.35,
+      });
+    }
+    dustSkirt(x, z, radius, dust, Math.round(26 * q));
+    // dirt spouts
+    for (let k = 0, n = Math.round(4 * q) + 1; k < n; k++) {
+      const a = R(0, TAU), lean = R(0.3, 2) * radius, up = R(3.5, 7) * Math.sqrt(radius);
+      for (let i = 0; i < 7; i++) {
+        const f = 0.4 + i / 10;
+        spawn({
+          x, y: g + 0.1, z, vx: Math.cos(a) * lean * f, vy: up * f, vz: Math.sin(a) * lean * f, grav: 7, drag: 1.3,
+          frame: frameOf(F.DUST, F.DUST_N), s0: radius * 0.1, s1: radius * R(0.2, 0.34), life: R(0.9, 1.8), a: 0.85,
+          rot: R(0, TAU), ground: g, ...rgb(dust, R(0.3, 0.6)),
+        });
+      }
+    }
+    spawn({ x, y: g + radius * 0.4, z, frame: F.CHUNK, s0: radius * 0.4, s1: radius * 1.5, life: 0.5, a: 0.9, vy: radius, grav: 6, ground: g, ...rgb(dust, 0.25) });
+    sparks(x, y, z, Math.round(26 * q), 6 * Math.sqrt(radius), sparkCol, 0.045);
+    chunks(x, g + 0.2, z, Math.round(10 * q), 3.6 * Math.sqrt(radius), dirt, 0.09 * Math.sqrt(radius));
+  }
+
+  // rolling dark column that keeps rising for `dur` seconds
+  function column(x, z, size, dur, col = [0.02, 0.016, 0.014], fire = true) {
+    const g = ground(x, z);
+    emitters.add(x, z, dur, 17, k => {
+      const w = size * 0.2 * (1 - k * 0.4);
+      puffAt(x, g + size * 0.2, z, R(-w, w), R(0, w), R(-w, w), w, {
+        col, col1: [0.065, 0.056, 0.052], vx: R(0.5, 0.95), vy: R(2, 3) * (1 - k * 0.3), vz: R(-0.35, -0.1), drag: 0.28, curl: 0.5,
+        s0: size * 0.2 * (1 - k * 0.3), s1: size * R(0.5, 0.8) * (1 - k * 0.25), life: R(2.8, 4.4), a: 0.92 * (1 - k * 0.4),
+        heat: fire && Math.random() < 0.3 * (1 - k) ? 0.7 : 0, cool: 3, fadeIn: 0.08, hold: 0.4,
+      });
+      if (fire && Math.random() < 0.55 * (1 - k)) {
+        spawn({
+          x: x + R(-w, w) * 1.6, y: g + 0.15, z: z + R(-w, w) * 1.6, vy: R(0.5, 1.6), drag: 1, curl: 1.2,
+          frame: frameOf(F.FIRE, F.FIRE_N), s0: size * 0.14, s1: size * 0.05, life: R(0.35, 0.7), add: 0.7,
+          lit: 0, heat: 1.05, cool: 1.5, r: 0, g: 0, b: 0, r1: 0, g1: 0, b1: 0, ground: g, rot: R(0, TAU),
+        });
+        if (Math.random() < 0.4) sparks(x, g + 0.4, z, 1, 3, [4, 1.6, 0.3], 0.035, 1.4);
+      }
+    });
+    if (fire) lights.flash(x, g + 0.8, z, [2.5, 0.9, 0.25], 14 * size, size * 4, Math.min(dur * 0.6, 4));
+  }
+
+  function hit(x, z, team, e) {
+    const col = lin(team), g = ground(x, z), y = g + (e.h ?? 0.4);
+    const big = e.big ? 2 : 1;
+    droplets(x, y, z, 4 * big, 1.9 * Math.sqrt(big), col, 0.05);
+    spawn({ x, y, z, frame: F.SPLAT, s0: 0.1 * big, s1: 0.34 * big, life: 0.22, rot: R(0, TAU), a: 0.95, ground: g, ...rgb(col) });
+    spawn({ x, y, z, frame: frameOf(F.DUST, F.DUST_N), s0: 0.14 * big, s1: 0.45 * big, life: 0.55, a: 0.4, rot: R(0, TAU), drag: 2, vy: 0.3, ground: g, ...rgb(col, 0.8) });
+    if (e.kind === 'quill' || e.kind === 'sting') sparks(x, y, z, 2, 2.5, [1.2, 1, 0.7], 0.022, 0.3);
+    if (Math.random() < 0.06 * big) decal('blood', x + R(-0.3, 0.3), z + R(-0.3, 0.3), R(0.12, 0.25) * big);
+  }
+
+  function death(x, z, team, radius) {
+    const col = lin(team), g = ground(x, z), y = g + radius * 0.8;
+    const s = Math.max(0.28, radius);
+    droplets(x, y, z, Math.round(10 + s * 26), 2.4 + s * 2, col, 0.05 + s * 0.035);
+    for (let i = 0, n = Math.round(4 + s * 10); i < n; i++) {
+      const a = R(0, TAU), v = R(0.3, 2.2) * s;
+      spawn({
+        x, y: y + R(-0.1, 0.2), z, vx: Math.cos(a) * v, vy: R(0, 1.4) * s, vz: Math.sin(a) * v, drag: 3.5, grav: 0.8,
+        frame: frameOf(F.DUST, F.DUST_N), s0: s * 0.3, s1: s * R(0.7, 1.4), life: R(0.4, 1), a: R(0.4, 0.65), rot: R(-0.5, 0.5), ground: g, hold: 0.2, ...rgb(col, R(0.25, 0.7)),
+      });
+    }
+    spawn({ x, y, z, frame: F.SPLAT, s0: s * 0.5, s1: s * 2, life: 0.28, rot: R(0, TAU), ground: g, ...rgb(col, 0.9) });
+    chunks(x, g + radius * 0.5, z, Math.round(3 + s * 9), 1.8 + s * 1.6, team, 0.035 + s * 0.09);
+    dustSkirt(x, z, s * 0.9, [0.3, 0.21, 0.13], Math.round(4 + s * 6));
+    decal('blood', x, z, s * R(1.3, 2));
+    if (s > 0.8) { decal('crack', x, z, s * 1.6); shake(0.3 * s, x, z); decal('blood', x + R(-1, 1), z + R(-1, 1), s); }
+  }
+
+  function organ(x, z, size, team) {
+    const col = lin(team), g = ground(x, z);
+    const radius = 0.5 + size * 0.48;
+    if (size <= 1) {
+      death(x, z, team, 0.4);
+      dustSkirt(x, z, 0.7, [0.34, 0.24, 0.15], 8);
+      return;
+    }
+    blast(x, z, radius, { fireAmt: 0.8, smoke: [0.035, 0.016, 0.014] });
+    droplets(x, g + size * 0.3, z, 14 * size, 2 + size, col, 0.11);
+    chunks(x, g + size * 0.25, z, 8 * size, 2.5 + size * 0.7, team, 0.07 + size * 0.028, { trail: null });
+    chunks(x, g + size * 0.3, z, size + 1, 3 + size * 0.6, 0xc9b892, 0.1 + size * 0.02, { shape: 1 });
+    chunks(x, g + size * 0.3, z, size, 3 + size * 0.7, 0x241712, 0.09 + size * 0.02, { trail: smokeTrail([0.07, 0.055, 0.045]) });
+    for (let i = 0; i < size * 4; i++) {
+      const a = R(0, TAU);
+      spawn({
+        x, y: g + size * 0.2, z, vx: Math.cos(a) * R(0.5, size), vy: R(1, 2.5 + size * 0.6), vz: Math.sin(a) * R(0.5, size),
+        grav: 6, drag: 1.2, frame: frameOf(F.SMOKE, F.SMOKE_N), s0: size * 0.08, s1: size * R(0.2, 0.34), life: R(0.7, 1.4),
+        rot: R(0, TAU), ground: g, a: 0.9, ...rgb(col, R(0.3, 0.8)),
+      });
+    }
+    // secondary ruptures
+    for (let i = 1; i < size - 1; i++) {
+      emitters.later(i * R(0.18, 0.35), () => {
+        const ox = x + R(-0.4, 0.4) * size, oz = z + R(-0.4, 0.4) * size;
+        blast(ox, oz, radius * R(0.38, 0.55), { fireAmt: 1, smoke: [0.06, 0.035, 0.03] });
+        droplets(ox, ground(ox, oz) + 0.6, oz, 20, 3.5, col, 0.09);
+      });
+    }
+    column(x, z, 0.8 + size * 0.45, 6 + Math.min(4, size));
+    decal('scorch', x, z, size * 0.95);
+    decal('crack', x, z, size * 1.15);
+    decal('blood', x, z, size * 0.8);
+    for (let i = 0; i < size; i++) {
+      const a = R(0, TAU), d = R(0.5, 0.9) * size;
+      decal(i % 2 ? 'blood' : 'scorch', x + Math.cos(a) * d, z + Math.sin(a) * d, R(0.2, 0.5) * size * 0.6);
+    }
+    shake(0.18 * size, x, z);
+  }
+
+  function bile(x, z, r = 1.6) {
+    const g = ground(x, z);
+    const acid = [0.2, 0.36, 0.025], yellow = [0.55, 0.52, 0.05];
+    flash(x, g + 0.5, z, r * 0.9, [0.9, 1.6, 0.2], 0.6);
+    for (let i = 0; i < 150 * Math.min(1.5, r); i++) {
+      const a = R(0, TAU), v = Math.random() ** 2 * 2.4 * r;
+      spawn({
+        x, y: g + 0.2, z, vx: Math.cos(a) * v, vy: R(2, 8) * Math.sqrt(r / 1.6), vz: Math.sin(a) * v, grav: 14, drag: 0.6,
+        frame: F.DROP, s0: R(0.06, 0.18), s1: 0.04, life: R(0.6, 1.3), stretch: 0.035, ground: g, hold: 0.7,
+        ...rgb(Math.random() < 0.3 ? yellow : acid, R(0.8, 1.3)),
+      });
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = R(0, TAU), v = R(0.4, 3.2) * r;
+      puffAt(x, g + 0.3, z, Math.cos(a) * r * 0.2, R(0, r * 0.3), Math.sin(a) * r * 0.2, r * 0.3, {
+        col: Math.random() < 0.35 ? yellow : acid, col1: [0.2, 0.24, 0.12], frame: Math.random() < 0.6 ? frameOf(F.DUST, F.DUST_N) : frameOf(F.SMOKE, F.SMOKE_N), vx: Math.cos(a) * v, vy: R(0.2, 2.2), vz: Math.sin(a) * v,
+        drag: 3, curl: 0.5, s0: r * 0.15, s1: r * R(0.3, 0.6), life: R(1, 2.4), a: R(0.4, 0.75), age: -R(0, 0.1),
+      });
+    }
+    emitters.add(x, z, 2.8, 14, k => {
+      const a = R(0, TAU), d = Math.sqrt(Math.random()) * r * 0.8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      spawn({
+        x: px, y: ground(px, pz) + 0.1, z: pz, vy: R(0.5, 1.2), vx: R(-0.1, 0.3), drag: 0.6, curl: 0.6, frame: F.WISP,
+        s0: 0.15, s1: R(0.45, 0.8), life: R(0.9, 1.8), a: 0.5 * (1 - k), rot: R(0, TAU), vrot: R(-0.5, 0.5), ground: ground(px, pz), ...rgb([0.55, 0.65, 0.4]),
+      });
+    });
+    dustSkirt(x, z, r * 0.6, [0.24, 0.24, 0.1], 10);
+    decal('acid', x, z, r * 1.15);
+    shake(0.12, x, z);
+  }
+
+  function volatileBurst(x, z, r = 1.3) {
+    const g = ground(x, z);
+    flash(x, g + 0.4, z, r * 1.3, [2.6, 2, 0.35]);
+    for (let i = 0; i < 30; i++) {
+      const a = R(0, TAU), e = R(0, 1.4), v = R(1, 4) * r;
+      puffAt(x, g + 0.35, z, 0, 0, 0, r, {
+        col: [0.1, 0.09, 0.025], col1: [0.2, 0.18, 0.07], vx: Math.cos(a) * Math.cos(e) * v, vy: Math.sin(e) * v, vz: Math.sin(a) * Math.cos(e) * v,
+        drag: 4.5, grav: -0.3, curl: 0.6, frame: frameOf(F.FIRE, F.FIRE_N), s0: r * 0.25, s1: r * R(0.45, 0.75),
+        life: R(0.6, 1.8), heat: R(0.85, 1.3), cool: 2.2,
+      });
+    }
+    sparks(x, g + 0.4, z, 18, 5, [4, 3, 0.4], 0.04);
+    dustSkirt(x, z, r * 0.7, [0.32, 0.24, 0.11], 8);
+    decal('scorch', x, z, r * 0.7);
+  }
+
+  function place(x, z, size, team, grown) {
+    const g = ground(x, z), col = lin(team);
+    dustSkirt(x, z, 0.35 + size * 0.28, [0.33, 0.22, 0.14], 5 + size * 4);
+    droplets(x, g + 0.2, z, grown ? size * 8 : size * 5, grown ? 2.2 : 1.5, col, 0.07);
+    if (grown) for (let i = 0; i < size * 4; i++) {
+      spawn({
+        x: x + R(-0.4, 0.4) * size, y: g + R(0.2, 0.8), z: z + R(-0.4, 0.4) * size, vy: R(0.4, 1.3), drag: 0.8, curl: 0.8,
+        frame: F.DOT, s0: 0.035, s1: 0.02, life: R(0.8, 1.6), lit: 0, add: 0.8, ground: g, ...rgb(col, 3.5),
+      });
+    }
+  }
+
+  function hatch(x, z, team) {
+    const g = ground(x, z), col = lin(team);
+    droplets(x, g + 0.25, z, 16, 2.2, col, 0.065);
+    droplets(x, g + 0.2, z, 6, 1.6, [0.6, 0.45, 0.25], 0.04);
+    for (let i = 0; i < 4; i++) puffAt(x, g + 0.25, z, R(-0.25, 0.25), 0, R(-0.25, 0.25), 0.3, { col: [0.4, 0.27, 0.2], vy: R(0.2, 0.7), drag: 2, s0: 0.15, s1: R(0.4, 0.7), life: R(0.6, 1.1), a: 0.5 });
+    spawn({ x, y: g + 0.15, z, frame: F.SPLAT, s0: 0.2, s1: 0.8, life: 0.3, ground: g, ...rgb(col, 0.8) });
+    decal('blood', x, z, 0.35);
+  }
+
+  function heal(x, z, r = 0.4) {
+    const g = ground(x, z);
+    for (let i = 0; i < 5; i++) {
+      spawn({
+        x: x + R(-r, r), y: g + R(0.1, 0.6), z: z + R(-r, r), vy: R(0.5, 1.1), drag: 0.6, curl: 1, frame: F.GLOW,
+        s0: 0.1, s1: 0.06, life: R(0.7, 1.3), add: 1, lit: 0, a: 0.85, fadeIn: 0.2, ground: g, ...rgb([0.5, 1.8, 0.9]),
+      });
+    }
+  }
+
+  function steam(x, y, z, col = [0.55, 0.52, 0.48], size = 0.5, a = 0.32) {
+    spawn({
+      x, y, z, vx: R(0.1, 0.35), vy: R(0.45, 0.9), vz: R(-0.1, 0.15), drag: 0.35, curl: 0.35, frame: Math.random() < 0.5 ? F.WISP : frameOf(F.SMOKE, F.SMOKE_N),
+      s0: size * 0.3, s1: size * R(1, 1.6), life: R(2, 3.6), a, fadeIn: 0.2, hold: 0.3, rot: R(-0.8, 0.8), vrot: R(-0.3, 0.3), ground: ground(x, z), ...rgb(col),
+    });
+  }
+
+  function power(id, x, z, r = 4) {
+    const g = ground(x, z);
+    if (id === 'rage') {
+      flash(x, g + 1, z, 2.5, [2.2, 0.25, 0.1]);
+      for (let i = 0; i < 60; i++) {
+        const a = i / 60 * TAU, d = r * R(0.85, 1.05);
+        spawn({ x, y: g + 0.3, z, vx: Math.cos(a) * d * 4, vz: Math.sin(a) * d * 4, drag: 4, frame: frameOf(F.DUST, F.DUST_N), s0: 0.2, s1: R(0.5, 1), life: R(0.5, 1.1), a: 0.5, ground: g, rot: R(0, TAU), ...rgb([0.38, 0.03, 0.015]) });
+      }
+      for (let i = 0; i < 22; i++) {
+        const a = R(0, TAU), d = Math.sqrt(Math.random()) * r;
+        spawn({ x: x + Math.cos(a) * d, y: g + 0.25, z: z + Math.sin(a) * d, vy: R(0.2, 0.9), drag: 1, curl: 0.8, frame: frameOf(F.DUST, F.DUST_N), s0: 0.3, s1: R(0.7, 1.3), life: R(1.2, 2.6), a: 0.35, ground: g, rot: R(0, TAU), ...rgb([0.3, 0.025, 0.012]) });
+      }
+      emitters.add(x, z, 3.5, 90, () => {
+        const a = R(0, TAU), d = Math.sqrt(Math.random()) * r;
+        const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        spawn({ x: px, y: ground(px, pz) + 0.1, z: pz, vy: R(1.5, 3.5), drag: 1, frame: F.SPARK, stretch: 0.16, s0: 0.055, s1: 0.02, life: R(0.4, 0.8), add: 1, lit: 0, ground: ground(px, pz), ...rgb([4, 0.6, 0.12]) });
+      });
+    } else if (id === 'miasma') {
+      const cloud = () => {
+        const a = R(0, TAU), d = Math.sqrt(Math.random()) * r * 0.85;
+        const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        const c = Math.random() < 0.5 ? [0.09, 0.13, 0.02] : [0.09, 0.045, 0.11];
+        puffAt(px, ground(px, pz) + 0.35, pz, 0, R(0, 0.3), 0, 0.5, {
+          col: c, vx: -Math.sin(a) * 0.5, vz: Math.cos(a) * 0.5, vy: R(0, 0.25), drag: 0.3, curl: 0.5, frame: Math.random() < 0.55 ? frameOf(F.DUST, F.DUST_N) : frameOf(F.SMOKE, F.SMOKE_N),
+          s0: 0.5, s1: R(1.1, 1.8), life: R(1.8, 2.8), a: 0.45, fadeIn: 0.25,
+        });
+      };
+      for (let i = 0; i < 30; i++) cloud();
+      emitters.add(x, z, 5, 24, cloud);
+    } else if (id === 'quake') {
+      shake(1, x, z);
+      decal('crack', x, z, r);
+      for (let i = 0; i < 6; i++) decal('crack', x + R(-0.7, 0.7) * r, z + R(-0.7, 0.7) * r, R(0.8, 1.8));
+      blast(x, z, 1.3, { fireAmt: 0, smoke: [0.2, 0.14, 0.09], smoke1: [0.3, 0.22, 0.14], sparkCol: [0.8, 0.6, 0.4], flashCol: [0.6, 0.45, 0.25] });
+      for (let ring = 1; ring <= 3; ring++) emitters.later(ring * 0.13, () => {
+        const n = ring * 9;
+        for (let i = 0; i < n; i++) {
+          const a = i / n * TAU + R(-0.15, 0.15), d = r * ring / 3 * R(0.85, 1.1);
+          const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+          dustSkirt(px, pz, 0.55, [0.36, 0.25, 0.15], 3);
+          chunks(px, ground(px, pz), pz, 2, 2.4, 0x4a3522, 0.09, { vy: R(3, 6), life: R(2, 4) });
+        }
+        shake(0.4, x, z);
+      });
+    } else if (id === 'spawnrain') {
+      for (let i = 0; i < 8; i++) {
+        const a = R(0, TAU), d = Math.sqrt(Math.random()) * r * 0.7;
+        const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        emitters.later(i * 0.09, () => {
+          const py = ground(px, pz);
+          spawn({ x: px - 1.2, y: py + 9, z: pz - 0.4, vx: 3, vy: -22, vz: 1, frame: F.SPARK, stretch: 0.09, s0: 0.14, s1: 0.14, life: 0.4, ground: py, hold: 0.9, ...rgb([0.3, 0.05, 0.03]) });
+          emitters.later(0.4, () => { hatch(px, pz, FLESH.choir); dustSkirt(px, pz, 0.8, [0.34, 0.24, 0.15], 10); decal('crack', px, pz, 0.6); shake(0.1, px, pz); });
+        });
+      }
+    }
+  }
+
+  return { blast, column, organ, hit, death, bile, volatileBurst, place, hatch, heal, steam, power, sparks, droplets, chunks, flash, dustSkirt, rgb };
+}

@@ -1,0 +1,173 @@
+import { el, btn, text, toggle, width, keyed, show, cap } from './dom.js';
+import { BUILDINGS, UNITS, RES, resName, recipeOf, makesOf, costList } from './cfg.js';
+import { resIcon } from './icons.js';
+import { portraitNode, costNode, recipeNode } from './buildmenu.js';
+
+const short = (list) => list.map(resName).join(' and ').toLowerCase();
+
+/** Plain-language state of an organ: [text, severity] */
+export function organStatus(world, b) {
+  const def = BUILDINGS[b.kind], team = world.teams[b.team];
+  if (b.progress < 1) return [`Growing: ${Math.round(b.progress * 100)}%`, 'info'];
+  const makes = makesOf(b.kind);
+  if (def.cat === 'hatch') {
+    if (!b.make) return ['Dormant: choose a brood', 'warn'];
+    if (b.working) return [`Gestating ${UNITS[b.make].name}`, 'ok'];
+    const u = UNITS[b.make];
+    if (team.psyche + u.psyche > team.psycheCap) return ['Stalled: psyche is full. Grow a Synapse', 'warn'];
+    const lack = costList(u.cost).filter(([r, n]) => (b.inv?.[RES.indexOf(r)] || 0) < n).map((e) => e[0]);
+    if (lack.length) return [`Starved: needs ${short(lack)}`, 'bad'];
+    return ['Ready to hatch', 'ok'];
+  }
+  if (def.cat === 'refine') {
+    if (b.working) return ['Digesting', 'ok'];
+    const r = recipeOf(def);
+    if (r) {
+      const lack = r.in.filter(([id, n]) => (b.inv?.[RES.indexOf(id)] || 0) < n).map((e) => e[0]);
+      if (lack.length) return [`Starved: needs ${short(lack)}`, 'bad'];
+    }
+    return ['Backed up: lay a vein to carry its output away', 'warn'];
+  }
+  if (def.cat === 'extract') {
+    return b.working ? ['Feeding', 'ok'] : ['Backed up: lay a vein from its side', 'warn'];
+  }
+  if (b.kind === 'siphon') {
+    if (!b.res && b.res !== 0) return ['Idle: choose what to draw', 'warn'];
+    const id = typeof b.res === 'number' ? RES[b.res] : b.res;
+    if ((team.pool[RES.indexOf(id)] || 0) < 1) return [`Starved: reserves hold no ${resName(id).toLowerCase()}`, 'bad'];
+    return [`Drawing ${resName(id).toLowerCase()} from the Heart`, 'ok'];
+  }
+  if (b.kind === 'valve') return b.res == null ? ['No filter set', 'warn'] : ['Filtering', 'ok'];
+  if (def.cat === 'defend') return [b.kind === 'carapace' ? 'Holding' : b.targetId ? 'Striking' : 'Watching', 'ok'];
+  return makes ? ['Idle', 'info'] : ['Living', 'ok'];
+}
+
+export function createSelection(game) {
+  const node = el('section', { class: 'sel panel', hidden: true, 'aria-label': 'Selection' });
+  let live = null; // updater for the current layout
+  const issue = (c) => game.issue(c);
+  const world = () => game.world;
+  const local = () => game.local || 0;
+  const thing = (id) => world().units.get(id) || world().buildings.get(id);
+
+  function statLine(def, extra = []) {
+    const s = [];
+    if (def.dmg) s.push(['Damage', def.dmg], ['Range', def.range], ['Cooldown', def.cd + 's']);
+    if (def.turret) s.push(['Damage', def.turret.dmg], ['Range', def.turret.range]);
+    if (def.speed) s.push(['Speed', def.speed]);
+    if (def.armor) s.push(['Armour', def.armor]);
+    if (def.heal) s.push(['Heals', def.heal + '/s']);
+    s.push(...extra);
+    return el('dl', 'stats num', s.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v))));
+  }
+
+  function single(t) {
+    const isUnit = !!UNITS[t.kind] || t.size === undefined;
+    const def = (isUnit ? UNITS[t.kind] : BUILDINGS[t.kind]) || { name: cap(t.kind), desc: '' };
+    const mine = t.team === local();
+    const hpBar = el('i'), hpTxt = el('span', 'num');
+    const status = el('div', 'status'), prog = el('i'), progWrap = el('div', 'bar craft', prog);
+    const inv = el('div', 'inv');
+    const extra = el('div', 'extra');
+    const head = el('div', 'sel-id', portraitNode(game, t.kind, def.name),
+      el('div', 'sel-hp', el('div', 'bar hp', hpBar), hpTxt));
+    const body = el('div', 'sel-body',
+      el('h2', null, def.name, t.team === 2 ? el('em', 'foe', 'wild') : mine ? '' : el('em', 'foe', 'rival')),
+      el('p', 'desc', def.desc || ''),
+      isUnit ? statLine(def, [['Psyche', def.psyche || 0]]) : el('div', null, status, progWrap, inv, recipeNode(def) || ''),
+      extra);
+    if (mine && !isUnit) {
+      const cat = def.cat;
+      if (cat === 'hatch') {
+        const picks = (makesOf(t.kind) || []).map((k) => {
+          const u = UNITS[k];
+          const b = btn('brood', () => issue({ t: 'make', id: t.id, unit: k }), portraitNode(game, k), el('span', null, u.name), costNode(u.cost));
+          b.title = `${u.desc}  (${u.psyche} psyche, ${u.time}s)`;
+          b.dataset.k = k;
+          return b;
+        });
+        const stop = btn('brood stop', () => issue({ t: 'make', id: t.id, unit: null }), el('span', null, 'Halt'));
+        stop.dataset.k = '';
+        extra.append(el('div', 'broods', picks, stop), btn('act', () => game.controls?.rally(), 'Set rally', el('kbd', null, 'right-click')));
+      }
+      if (t.kind === 'siphon' || t.kind === 'valve') {
+        const picks = RES.map((id) => {
+          const b = btn('rpick', () => issue({ t: 'config', id: t.id, res: id }), el('span', { html: resIcon(id) }));
+          b.title = resName(id); b.setAttribute('aria-label', resName(id)); b.dataset.r = id;
+          return b;
+        });
+        extra.append(el('div', 'lbl', t.kind === 'siphon' ? 'Draw from the Heart' : 'Let straight through'), el('div', 'rpicks', picks));
+      }
+      if (t.kind !== 'heart') extra.append(btn('act danger', () => issue({ t: 'demolish', ids: [t.id] }), 'Demolish', el('kbd', null, 'Del')));
+    }
+    node.replaceChildren(head, body);
+    node.dataset.mode = 'single';
+    live = () => {
+      const o = thing(t.id);
+      if (!o) return;
+      width(hpBar, o.hp / o.maxHp);
+      toggle(hpBar, 'low', o.hp / o.maxHp < 0.35);
+      text(hpTxt, `${Math.ceil(o.hp)} / ${Math.round(o.maxHp)}`);
+      if (isUnit) return;
+      const [msg, sev] = organStatus(world(), o);
+      text(status, msg);
+      status.className = 'status ' + sev;
+      show(status, mine);
+      const p = o.progress < 1 ? o.progress : o.craft;
+      show(progWrap, mine && (o.progress < 1 || ['hatch', 'refine', 'extract'].includes(def.cat)));
+      width(prog, p);
+      const held = mine && o.inv ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && t.kind !== 'heart') : [];
+      keyed(inv, held.join(), () => held.map(([id, n]) => el('span', { class: 'c', title: resName(id), html: resIcon(id) }, el('span', 'num', n))));
+      for (const b of extra.querySelectorAll('.brood')) toggle(b, 'on', (o.make || '') === b.dataset.k);
+      const cur = typeof o.res === 'number' ? RES[o.res] : o.res;
+      for (const b of extra.querySelectorAll('.rpick')) toggle(b, 'on', cur === b.dataset.r);
+    };
+  }
+
+  function multi(list) {
+    const groups = new Map();
+    for (const t of list) (groups.get(t.kind) || groups.set(t.kind, []).get(t.kind)).push(t.id);
+    const cells = [...groups].map(([kind, ids]) => {
+      const def = UNITS[kind] || BUILDINGS[kind] || { name: kind };
+      const bar = el('i');
+      const b = btn('group', (e) => {
+        if (e.shiftKey) ids.forEach((id) => game.selection.delete(id));
+        else { game.selection.clear(); ids.forEach((id) => game.selection.add(id)); }
+      }, portraitNode(game, kind, def.name), el('b', 'num', ids.length), el('span', null, def.name), el('div', 'bar hp thin', bar));
+      b.title = `${def.name}: click to keep only these, shift-click to remove`;
+      return { b, bar, ids };
+    });
+    const allUnits = list.every((t) => t.size === undefined);
+    node.replaceChildren(
+      el('div', 'sel-head', el('h2', null, `${list.length} ${allUnits ? 'creatures' : 'selected'}`),
+        allUnits ? el('div', 'orders',
+          btn('act', () => game.controls?.attackMove(), 'Attack-move', el('kbd', null, 'A')),
+          btn('act', () => issue({ t: 'stop', units: [...game.selection] }), 'Stop', el('kbd', null, 'S')),
+          btn('act', () => issue({ t: 'hold', units: [...game.selection] }), 'Hold', el('kbd', null, 'H'))) : ''),
+      el('div', 'groups', cells.map((c) => c.b)));
+    node.dataset.mode = 'multi';
+    live = () => {
+      for (const c of cells) {
+        let hp = 0, max = 0;
+        for (const id of c.ids) { const o = thing(id); if (o) { hp += o.hp; max += o.maxHp; } }
+        width(c.bar, max ? hp / max : 0);
+      }
+    };
+  }
+
+  function update() {
+    const list = [];
+    for (const id of game.selection) {
+      const t = thing(id);
+      if (t && !t.dead) list.push(t); else game.selection.delete(id);
+    }
+    show(node, list.length > 0);
+    const sig = list.length ? list.map((t) => t.id).join() : '';
+    if (sig !== node._sig) {
+      node._sig = sig; live = null;
+      if (list.length === 1) single(list[0]); else if (list.length) multi(list);
+    }
+    live?.();
+  }
+  return { node, update };
+}

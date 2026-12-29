@@ -1,0 +1,82 @@
+// Battle milestones: each grants a pick of one evolution.
+import { MILESTONES } from '../config/milestones.js';
+import { BOON_BY_ID, rollBoons } from '../config/boons.js';
+import { STRAINS } from '../config/strains.js';
+import { RI } from '../config/resources.js';
+import { emit } from './util.js';
+import { applyBoon, has } from './mods.js';
+
+export function initMilestones(world) {
+  for (const t of world.teams) t.milestones = { done: new Set(), progress: {} };
+}
+
+export function statValue(team, m) {
+  const v = team.stats[m.stat];
+  return m.res ? v?.[RI[m.res]] ?? 0 : v ?? 0;
+}
+
+const options = (world, team) => rollBoons(world.rng, team, has(team, 'thirdeye') ? 4 : 3);
+
+/** AI taste: its strain decides which family it leans to. */
+function aiChoose(world, team, ids) {
+  const ai = STRAINS[team.strain]?.ai ?? {};
+  const taste = {
+    swarm: ai.aggression ?? 0.5, carapace: ai.turtle ?? 0.3, venom: ai.air ?? 0.3,
+    mind: ai.tech ?? 0.5, bloom: ai.expand ?? 0.5,
+  };
+  const rank = { common: 0, rare: 0.15, apex: 0.3 };
+  let best = ids[0], score = -1;
+  for (const id of ids) {
+    const b = BOON_BY_ID[id];
+    const s = (taste[b?.family] ?? 0) + (rank[b?.rarity] ?? 0) + world.rng() * 0.25;
+    if (s > score) { score = s; best = id; }
+  }
+  return best;
+}
+
+function offerHead(world, team) {
+  if (team.picks.length) emit(world, 'offer', { options: team.picks[0], team: team.id });
+}
+
+export function stepMilestones(world) {
+  for (const team of world.teams) {
+    if (team.kind === 'neutral') continue;
+    const { done, progress } = team.milestones;
+    for (const m of MILESTONES) {
+      if (done.has(m.id)) continue;
+      const v = statValue(team, m);
+      progress[m.id] = Math.min(1, v / m.goal);
+      if (v < m.goal) continue;
+      done.add(m.id);
+      emit(world, 'milestone', { id: m.id, team: team.id });
+      const ids = options(world, team);
+      if (!ids.length) continue;
+      if (team.kind === 'ai') {
+        take(world, team, aiChoose(world, team, ids));
+      } else {
+        team.picks.push(ids);
+        if (team.picks.length === 1) offerHead(world, team);
+      }
+    }
+  }
+}
+
+function take(world, team, id) {
+  if (!applyBoon(world, team.id, id)) return false;
+  emit(world, 'evolved', { boon: id, team: team.id });
+  return true;
+}
+
+export function pickBoon(world, teamId, id) {
+  const team = world.teams[teamId];
+  if (!team.picks[0]?.includes(id) || !take(world, team, id)) return false;
+  team.picks.shift();
+  // queued offers may hold boons that are now maxed out: reroll those
+  const next = team.picks[0];
+  if (next) {
+    const have = (b) => team.boons.filter((x) => x === b).length;
+    if (next.some((b) => have(b) >= (BOON_BY_ID[b]?.max ?? 1))) team.picks[0] = options(world, team);
+    offerHead(world, team);
+  }
+  return true;
+}

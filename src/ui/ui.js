@@ -1,0 +1,207 @@
+// createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import './styles.css';
+import { el, show } from './dom.js';
+import { BUILDINGS, BOONS, STRAINS } from './cfg.js';
+import { createHud } from './hud.js';
+import { createSelection } from './selection.js';
+import { createBuildMenu } from './buildmenu.js';
+import { createMinimap } from './minimap.js';
+import { createBoonScreen } from './boons.js';
+import { createOnboarding } from './onboarding.js';
+import { createScreens } from './screens.js';
+import { loadSettings } from '../meta/save.js';
+
+export function createUI(game) {
+  let screen = 'title', overlay = null, pausedBefore = false, last = 0, battleWorld = null;
+  let organHp = new Map(), rivalSeen = 0, alertAt = -99;
+
+  const api = { openPause: () => ui.openPause(), toggleEvo: () => hud.toggleEvo() };
+  const hud = createHud(game, api);
+  const selection = createSelection(game);
+  const build = createBuildMenu(game);
+  const minimap = createMinimap(game);
+  const boons = createBoonScreen(game);
+  const guide = createOnboarding(game);
+
+  const hudRoot = el('div', 'hud', hud.nodes, minimap.node, selection.node, build.node, guide.node);
+  const screenRoot = el('div', 'screens');
+  const overlayRoot = el('div', 'overlays');
+  const toasts = el('div', { class: 'toasts', 'aria-live': 'polite' });
+  const root = el('div#vui', null, hudRoot, screenRoot, boons.node, overlayRoot, toasts);
+  document.body.append(root);
+  hudRoot.addEventListener('contextmenu', (e) => e.preventDefault());
+  // clicking a HUD button must not leave focus that swallows Space
+  hudRoot.addEventListener('click', (e) => e.target.closest?.('button')?.blur());
+
+  function applySetting(k, v) {
+    if (k === 'uiScale') root.style.setProperty('--ui', v);
+  }
+  applySetting('uiScale', (game.settings || loadSettings()).uiScale || 1);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const setReduced = () => document.body.classList.toggle('reduced', reduced.matches);
+  reduced.addEventListener?.('change', setReduced);
+  setReduced();
+
+  const screens = createScreens(game, {
+    show: (n, d) => ui.show(n, d),
+    toast: (m) => ui.toast(m),
+    closePause: () => ui.closePause(),
+    applySetting,
+    resetGuide: () => guide.reset(),
+    back(to) {
+      if (to === 'pause') setOverlay('pause');
+      else if (overlay) setOverlay(null);
+      else ui.show(to || 'title');
+    },
+  });
+
+  function setOverlay(name, data) {
+    overlay = name;
+    overlayRoot.replaceChildren();
+    if (name) {
+      overlayRoot.append(screens[name](data));
+      overlayRoot.querySelector('button')?.focus({ preventScroll: true });
+    }
+  }
+
+  function toast(msg, cls = '') {
+    for (const t of toasts.children) if (t.dataset.msg === msg) return;
+    const t = el('div', 'toast ' + cls, msg);
+    t.dataset.msg = msg;
+    toasts.append(t);
+    while (toasts.children.length > 4) toasts.firstChild.remove();
+    setTimeout(() => t.remove(), cls ? 6000 : 3200);
+  }
+
+  function alert(x, y, msg) {
+    const now = performance.now() / 1000;
+    game.lastAlert = { x, y };
+    minimap.ping(x, y);
+    if (now - alertAt > 9) {
+      alertAt = now;
+      toast(`${msg}  ·  Space to look`, 'alarm');
+      game.audio?.ui('alert');
+    }
+  }
+
+  function watch(world) {
+    const me = game.local || 0;
+    const next = new Map();
+    for (const b of world.buildings.values()) {
+      if (b.team !== me) continue;
+      next.set(b.id, b.hp);
+      const was = organHp.get(b.id);
+      if (was !== undefined && b.hp < was - 0.5) alert(b.cx, b.cy, b.kind === 'heart' ? 'Your Heart is under attack' : `Your ${BUILDINGS[b.kind]?.name || 'organ'} is being torn apart`);
+    }
+    organHp = next;
+    const rival = world.teams[1];
+    if (rival?.boons.length > rivalSeen) {
+      for (const id of rival.boons.slice(rivalSeen)) {
+        const b = BOONS[id];
+        const name = STRAINS[rival.strain?.id || rival.strain]?.name || 'The rival';
+        if (b) toast(`${name} evolves: ${b.name}. ${b.desc}`, 'rival');
+      }
+      rivalSeen = rival.boons.length;
+    }
+  }
+
+  function newBattle(world) {
+    battleWorld = world;
+    organHp = new Map();
+    rivalSeen = world.teams[1]?.boons.length || 0;
+    toasts.replaceChildren();
+    boons.close();
+    selection.node._sig = null;
+    game.lastAlert = null;
+    game.controls?.reset?.();
+  }
+
+  const ui = {
+    show(name, data) {
+      if (name === 'pause') { ui.openPause(); return; }
+      // codex and settings opened from the pause menu float over the battle
+      if ((name === 'codex' || name === 'settings') && screen === 'battle') { setOverlay(name, data); return; }
+      setOverlay(null);
+      screen = name;
+      const inBattle = name === 'battle';
+      show(hudRoot, inBattle);
+      screenRoot.replaceChildren();
+      if (!inBattle) {
+        boons.close();
+        game.controls?.cancel?.();
+        const make = screens[name] || screens.title;
+        screenRoot.append(make(data));
+        screenRoot.querySelector('button.primary, button.node.open, button:not([aria-disabled])')?.focus({ preventScroll: true });
+      } else {
+        document.activeElement?.blur?.();
+        if (game.world) { if (game.world !== battleWorld) newBattle(game.world); last = 0; ui.update(); }
+      }
+    },
+    update() {
+      const world = game.world;
+      if (screen !== 'battle' || !world) return;
+      if (world !== battleWorld) newBattle(world);
+      minimap.update();
+      const now = performance.now();
+      if (now - last < 100) return;
+      last = now;
+      hud.update();
+      selection.update();
+      build.update();
+      guide.update();
+      boons.update();
+      watch(world);
+    },
+    toast,
+    /** optional: feed drained world events for richer alerts */
+    event(e) {
+      const me = game.local || 0;
+      if (e.type === 'reject' && e.team === me) toast(e.reason);
+      else if (e.type === 'alert' && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
+      else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${e.name || String(e.id).replace(/_/g, ' ')}`);
+    },
+    openPause() {
+      if (screen !== 'battle' || overlay || boons.open) return;
+      pausedBefore = game.paused;
+      game.controls?.cancel?.();
+      game.setPaused(true);
+      setOverlay('pause');
+    },
+    closePause() {
+      if (!overlay) return;
+      setOverlay(null);
+      game.setPaused(pausedBefore);
+    },
+    get blocking() { return screen !== 'battle' || !!overlay || boons.open; },
+    get screen() { return screen; },
+    get buildArmed() { return build.armed; },
+    armBuild: (on) => build.arm(on),
+    buildKey: (k) => build.key(k),
+    toggleEvolutions: () => hud.toggleEvo(),
+  };
+
+  addEventListener('keydown', (e) => {
+    const esc = e.code === 'Escape';
+    if (boons.open && screen === 'battle') {
+      const n = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+      if (n) { e.preventDefault(); boons.pick(n[1] - 1); }
+      else if (esc) e.preventDefault();
+      return;
+    }
+    if (overlay && esc) {
+      e.preventDefault();
+      if (overlay === 'pause') ui.closePause(); else setOverlay('pause');
+      return;
+    }
+    if (screen === 'event' || screen === 'feast') {
+      const n = /^Digit([1-3])$/.exec(e.code);
+      if (n) { e.preventDefault(); screenRoot.querySelectorAll('.choice')[n[1] - 1]?.click(); }
+    } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains')) {
+      e.preventDefault();
+      screenRoot.querySelector('.back, .page-head .act, .plate .primary')?.click();
+    }
+  }, true);
+
+  show(hudRoot, false);
+  return ui;
+}

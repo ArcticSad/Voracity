@@ -1,0 +1,158 @@
+// The simulation root. Owns state and the tick order; subsystems do the work.
+import { BUILDINGS } from '../config/buildings.js';
+import { RES, RI } from '../config/resources.js';
+import { STRAINS } from '../config/strains.js';
+import { mulberry32, emit } from './util.js';
+import { generateMap } from './mapgen.js';
+import { recompute, applyBoon } from './mods.js';
+import { initUnits, stepUnits, handleUnitCommand } from './units.js';
+import { initProjectiles, stepProjectiles } from './projectiles.js';
+import { stepTurrets } from './combat.js';
+import { usePower, stepPowers } from './powers.js';
+import * as build from './build.js';
+import { initLogistics, stepLogistics } from './logistics.js';
+import { initProduction, stepProduction, stepPsyche } from './production.js';
+import { initCreep, stepCreep } from './creep.js';
+import { initFog, stepFog } from './fog.js';
+import { initMilestones, stepMilestones, pickBoon } from './milestones.js';
+
+export const DT = 1 / 20;
+export const EVENT_CAP = 4000;
+const DEFAULT_START = { biomass: 220, calcite: 80 };
+
+function makeTeam(id, kind, strain) {
+  return {
+    id, kind, strain, pool: new Float64Array(RES.length), boons: [], mods: { mul: {}, add: {} }, flags: new Set(),
+    psyche: 0, psycheCap: 30, heartId: 0, picks: [], powers: [], phoenixUsed: false,
+    stats: {
+      delivered: new Array(RES.length).fill(0), produced: new Array(RES.length).fill(0),
+      kills: 0, hatched: 0, hatchedT3: 0, organsKilled: 0, alphaKills: 0, creepTiles: 0, lost: 0,
+    },
+    milestones: { done: new Set(), progress: {} },
+  };
+}
+
+export class World {
+  constructor(opts = {}) {
+    const {
+      seed = 1, biome = 'dunes', size = 112, strains = ['choir', 'rot'], boons = [[], []],
+      aiTeams = [1], difficulty = 1, start, aiFactory,
+    } = opts;
+    this.seed = seed;
+    this.biome = biome;
+    this.difficulty = difficulty;
+    this.tick = 0;
+    this.time = 0;
+    this.over = false;
+    this.winner = -1;
+    this.rng = mulberry32(seed);
+    this.map = opts.map ?? generateMap({ seed, size, biome, rng: mulberry32(seed ^ 0x9e3779b9) });
+    this.W = opts.map?.W ?? size;
+    this.H = opts.map?.H ?? size;
+    const n = this.W * this.H;
+    this.teams = [
+      makeTeam(0, aiTeams.includes(0) ? 'ai' : 'player', strains[0]),
+      makeTeam(1, aiTeams.includes(1) ? 'ai' : 'player', strains[1]),
+      makeTeam(2, 'neutral', null),
+    ];
+    this.buildings = new Map();
+    this.units = new Map();
+    this.projectiles = [];
+    this.occ = new Int32Array(n);
+    this.creep = new Uint8Array(n);
+    this.creepAmt = new Float32Array(n);
+    this.creepSeeds = [];
+    this.vis = [new Uint8Array(n), new Uint8Array(n)];
+    this.events = [];
+    this.cmds = [];
+    this.ais = [];
+    this.nextId = 1;
+    this.topo = 0;
+    this.lists = Object.fromEntries(Object.keys(BUILDINGS).map((k) => [k, []]));
+
+    for (const team of this.teams) {
+      if (team.kind === 'neutral') continue;
+      team.strain = STRAINS[team.strain] ? team.strain : team.id === 0 ? 'choir' : 'rot';
+      team.boons = [...(boons[team.id] ?? [])];
+      recompute(this, team.id);
+      const pool = team.id === 0 && start ? start : DEFAULT_START;
+      for (const [k, v] of Object.entries(pool)) team.pool[RI[k]] = v;
+    }
+    initLogistics(this);
+    initProduction(this);
+    for (const team of this.teams) {
+      const s = this.map.starts[team.id];
+      if (team.kind === 'neutral' || !s) continue;
+      const half = BUILDINGS.heart.size >> 1;
+      const heart = build.addBuilding(this, team.id, 'heart', Math.floor(s.x) - half, Math.floor(s.y) - half, { done: true });
+      team.heartId = heart.id;
+    }
+    initCreep(this);
+    initUnits(this);
+    initProjectiles(this);
+    initMilestones(this);
+    stepPsyche(this);
+    stepFog(this);
+    if (aiFactory) for (const id of aiTeams) this.ais.push(aiFactory(this, id));
+  }
+
+  issue(teamId, cmd) { this.cmds.push([teamId, cmd]); }
+
+  canPlace(teamId, kind, x, y, rot = 0) { return build.canPlace(this, teamId, kind, x, y, rot); }
+
+  runCommand(teamId, cmd) {
+    switch (cmd.t) {
+      case 'build': build.place(this, teamId, cmd.kind, cmd.x, cmd.y, cmd.rot ?? 0, cmd.res); break;
+      case 'veinPath': build.veinPath(this, teamId, cmd.cells); break;
+      case 'demolish': build.demolish(this, teamId, cmd.ids); break;
+      case 'rally': build.setRally(this, teamId, cmd.ids, cmd.x, cmd.y); break;
+      case 'make': build.setMake(this, teamId, cmd.id, cmd.unit); break;
+      case 'config': build.setConfig(this, teamId, cmd.id, cmd.res); break;
+      case 'pick': pickBoon(this, teamId, cmd.boon); break;
+      case 'power': usePower(this, teamId, cmd); break;
+      case 'move': case 'amove': case 'attack': case 'stop': case 'hold':
+        handleUnitCommand(this, teamId, cmd); break;
+    }
+  }
+
+  /** Grant a boon directly (run setup, tests). */
+  grantBoon(teamId, boonId) { return applyBoon(this, teamId, boonId); }
+
+  step() {
+    if (this.over) return;
+    this.tick++;
+    this.time += DT;
+    for (const ai of this.ais) ai.step(DT);
+    const cmds = this.cmds;
+    this.cmds = [];
+    for (const [teamId, cmd] of cmds) this.runCommand(teamId, cmd);
+    build.stepGrowth(this, DT);
+    stepPsyche(this);
+    stepProduction(this, DT);
+    stepLogistics(this, DT);
+    stepUnits(this, DT);
+    stepTurrets(this, DT);
+    stepPowers(this, DT);
+    stepProjectiles(this, DT);
+    if (this.tick % 4 === 0) stepCreep(this, DT * 4);
+    if (this.tick % 5 === 0) stepFog(this);
+    if (this.tick % 10 === 0) stepMilestones(this);
+    this.checkWin();
+    if (this.events.length > EVENT_CAP) this.events.splice(0, this.events.length - EVENT_CAP);
+  }
+
+  checkWin() {
+    if (this.over) return;
+    for (const id of [0, 1]) {
+      const t = this.teams[id];
+      if (t.heartId && !this.buildings.has(t.heartId)) return this.endGame(1 - id);
+    }
+  }
+
+  endGame(winner) {
+    if (this.over) return;
+    this.over = true;
+    this.winner = winner;
+    emit(this, 'gameover', { winner });
+  }
+}

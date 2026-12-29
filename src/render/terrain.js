@@ -1,0 +1,665 @@
+// Ground mesh + ground shader: biome soil, rock cliffs, pools, ore, creep, decals and fog of war.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getNoiseTextures, vnoise } from './noiseTex.js';
+import { getBiome } from './engine.js';
+import { Decals } from './decals.js';
+
+const strainMods = import.meta.glob('../config/strains.js', { eager: true });
+const STRAINS = Object.values(strainMods)[0]?.STRAINS || {};
+
+// ------------------------------------------------------------------ fog of war (shared)
+const blank = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+blank.needsUpdate = true;
+export function createFogUniforms() {
+  return { uFowTex: { value: blank }, uFowSize: { value: new THREE.Vector2(1, 1) } };
+}
+export const sharedFogUniforms = createFogUniforms();
+export const FOG_GLSL = `
+uniform sampler2D uFowTex; uniform vec2 uFowSize;
+vec3 applyFow(vec3 c, vec2 p){
+  vec2 f = texture2D(uFowTex, p / uFowSize).rg;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  vec3 dim = mix(c, vec3(lum) * vec3(0.93, 0.97, 1.06), 0.62) * 0.34;
+  vec3 dark = vec3(0.0042, 0.0028, 0.002) + c * 0.012;
+  return mix(mix(dark, dim, f.g), c, f.r);
+}`;
+
+/** Make any built-in material (instanced or not) darken under the fog of war. */
+export function applyFogOfWar(material, fog = sharedFogUniforms) {
+  const prev = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    prev.call(material, shader, renderer);
+    Object.assign(shader.uniforms, fog);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFowP;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 fw = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  fw = instanceMatrix * fw;
+#endif
+  vFowP = (modelMatrix * fw).xz; }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vFowP;\n${FOG_GLSL}`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vFowP);');
+  };
+  material.customProgramCacheKey = () => `${prevKey()}|fow`;
+  material.needsUpdate = true;
+  return material;
+}
+
+// ------------------------------------------------------------------ helpers
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const noise = (x, y, s = 0) => vnoise(x, y, 4096, s);
+const fbm2 = (x, y, s) => (noise(x, y, s) * 0.57 + noise(x * 2.1, y * 2.1, s + 1) * 0.29 + noise(x * 4.3, y * 4.3, s + 2) * 0.14);
+
+function bilinear(a, W, H, x, y) {
+  const gx = clamp(x - 0.5, 0, W - 1), gy = clamp(y - 0.5, 0, H - 1);
+  const x0 = Math.floor(gx), y0 = Math.floor(gy), x1 = Math.min(x0 + 1, W - 1), y1 = Math.min(y0 + 1, H - 1);
+  const fx = gx - x0, fy = gy - y0;
+  return (a[y0 * W + x0] * (1 - fx) + a[y0 * W + x1] * fx) * (1 - fy) + (a[y1 * W + x0] * (1 - fx) + a[y1 * W + x1] * fx) * fy;
+}
+function boxBlur(src, W, H, r) {
+  const tmp = new Float32Array(W * H), out = new Float32Array(W * H), n = 2 * r + 1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0;
+    for (let k = -r; k <= r; k++) s += src[y * W + clamp(x + k, 0, W - 1)];
+    tmp[y * W + x] = s / n;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let s = 0;
+    for (let k = -r; k <= r; k++) s += tmp[clamp(y + k, 0, H - 1) * W + x];
+    out[y * W + x] = s / n;
+  }
+  return out;
+}
+function axis(size, margin) {
+  const a = [];
+  for (let v = -margin; v < 0; v += 1) a.push(v);
+  for (let i = 0; i <= size * 3; i++) a.push(i / 3);
+  for (let v = 1; v <= margin; v += 1) a.push(size + v);
+  return a;
+}
+function dataTex(data, W, H) {
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ------------------------------------------------------------------ geometry
+function buildGround(map, W, H) {
+  const rock = new Float32Array(W * H), pool = new Float32Array(W * H);
+  const floor = Float32Array.from(map.height), crest = new Float32Array(W * H);
+  const known = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    rock[i] = map.tile[i] === 1 ? 1 : 0;
+    pool[i] = map.tile[i] === 2 ? 1 : 0;
+    known[i] = map.tile[i] === 0 ? 1 : 0;
+    crest[i] = rock[i] ? map.height[i] : 0;
+  }
+  // open-ground height under rocks and pools, and rock height bled outwards
+  for (let pass = 0; pass < 10; pass++) {
+    const fill = [];
+    for (let i = 0; i < W * H; i++) {
+      if (known[i]) continue;
+      let s = 0, n = 0;
+      for (const j of [i - 1, i + 1, i - W, i + W]) if (known[j]) { s += floor[j]; n++; }
+      if (n) fill.push([i, s / n]);
+    }
+    for (const [i, h] of fill) { floor[i] = h; known[i] = 1; }
+  }
+  for (let i = 0; i < W * H; i++) if (!known[i]) floor[i] = 0.2;
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = Float32Array.from(crest);
+    for (let i = 0; i < W * H; i++) if (!prev[i]) crest[i] = Math.max(prev[i - 1] || 0, prev[i + 1] || 0, prev[i - W] || 0, prev[i + W] || 0);
+  }
+  const floorSoft = boxBlur(floor, W, H, 1);
+  const deep = boxBlur(rock, W, H, 2);
+  const xs = axis(W, 28), ys = axis(H, 28), nx = xs.length, ny = ys.length;
+  const pos = new Float32Array(nx * ny * 3), data = new Float32Array(nx * ny * 3);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = xs[i], z = ys[j], k = j * nx + i;
+    const wx = x + (fbm2(x * 0.9, z * 0.9, 3) - 0.5) * 1.1, wz = z + (fbm2(x * 0.9, z * 0.9, 9) - 0.5) * 1.1;
+    const out = Math.max(0, -wx, wx - W, -wz, wz - H);
+    const rm = Math.max(bilinear(rock, W, H, wx, wz), sstep(0, 2.5, out - fbm2(x * 0.18, z * 0.18, 21) * 3));
+    const cliff = sstep(0.3, 0.74, rm);
+    const pm = bilinear(pool, W, H, wx, wz);
+    const base = bilinear(floorSoft, W, H, x, z);
+    let h = base + (fbm2(x * 0.55, z * 0.55, 31) - 0.5) * 0.14 + (fbm2(x * 0.11, z * 0.11, 41) - 0.5) * 0.45;
+    if (cliff > 0.001) {
+      const massif = bilinear(deep, W, H, wx, wz);
+      const authored = bilinear(crest, W, H, wx, wz);
+      let top = clamp(authored - base, 0.9, 2.4) * 0.8
+        + massif * 0.7 + fbm2(x * 0.45, z * 0.45, 51) * 1.2 + sstep(0, 12, out) * 1.6;
+      top += (1 - Math.abs(fbm2(x * 1.3, z * 1.3, 61) * 2 - 1)) * 0.45;
+      const raw = top * cliff;
+      const step = 0.48, q = raw / step + fbm2(x * 0.7, z * 0.7, 71) * 0.8;
+      const terr = (Math.floor(q) + sstep(0.55, 1.0, q - Math.floor(q))) * step;
+      h += raw + (terr - raw) * 0.6;
+    }
+    const pw = sstep(0.28, 0.72, pm);
+    h -= pw * 0.34;
+    pos.set([x, h, z], k * 3);
+    data[k * 3] = cliff;
+    data[k * 3 + 1] = pm;
+  }
+  // cavity: compare with neighbourhood mean (darkens cliff feet, brightens crests)
+  const hs = new Float32Array(nx * ny);
+  for (let k = 0; k < nx * ny; k++) hs[k] = pos[k * 3 + 1];
+  const blur = boxBlur(hs, nx, ny, 3);
+  for (let k = 0; k < nx * ny; k++) data[k * 3 + 2] = clamp(1 + (hs[k] - blur[k]) * (blur[k] > hs[k] ? 0.75 : 0.25), 0.45, 1.15);
+
+  // regular grid inside the map, for height queries
+  const i0 = 28, j0 = 28, gw = W * 3 + 1, gh = H * 3 + 1;
+  const grid = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) grid[j * gw + i] = hs[(j + j0) * nx + i + i0];
+  const heightAt = (x, y) => {
+    const gx = clamp(x * 3, 0, gw - 1.001), gy = clamp(y * 3, 0, gh - 1.001);
+    const a = gx | 0, b = gy | 0, fx = gx - a, fy = gy - b, k = b * gw + a;
+    return (grid[k] * (1 - fx) + grid[k + 1] * fx) * (1 - fy) + (grid[k + gw] * (1 - fx) + grid[k + gw + 1] * fx) * fy;
+  };
+
+  // push cliff faces in and out per stratum so they read as eroded rock
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i;
+    if (data[k * 3] < 0.01) continue;
+    const gx = (hs[k + 1] - hs[k - 1]) / (xs[i + 1] - xs[i - 1]), gz = (hs[k + nx] - hs[k - nx]) / (ys[j + 1] - ys[j - 1]);
+    const g = Math.hypot(gx, gz);
+    if (g < 0.5) continue;
+    const y = hs[k];
+    const n = (noise(xs[i] * 2.2 + y * 0.6, ys[j] * 2.2, 81) - 0.5) * 0.3 + (noise(y * 4.5, (xs[i] + ys[j]) * 0.3, 83) - 0.5) * 0.35;
+    const amt = n * sstep(0.5, 1.5, g);
+    pos[k * 3] -= (gx / g) * amt;
+    pos[k * 3 + 2] -= (gz / g) * amt;
+  }
+  const index = new Uint32Array((nx - 1) * (ny - 1) * 6);
+  let t = 0;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+    // split along the diagonal with the smaller height difference
+    if (Math.abs(hs[a] - hs[d]) < Math.abs(hs[b] - hs[c])) index.set([a, c, d, a, d, b], t);
+    else index.set([a, c, b, b, c, d], t);
+    t += 6;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aData', new THREE.BufferAttribute(data, 3));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.computeVertexNormals();
+  return { geo, heightAt };
+}
+
+// ------------------------------------------------------------------ ground shader
+const GROUND_PARS = `
+uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals;
+uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uTeam0, uTeam1, uTeam2;
+uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet;
+varying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;
+float gRough; vec3 gNormalW; vec3 gEmit;
+vec2 rot2(vec2 p){ return vec2(0.8*p.x - 0.6*p.y, 0.6*p.x + 0.8*p.y); }
+vec2 unrot2(vec2 p){ return vec2(0.8*p.x + 0.6*p.y, -0.6*p.x + 0.8*p.y); }
+`;
+const GROUND_MAIN = `
+{
+  vec2 P = vWPos.xz;
+  vec3 N = normalize(vWNrm);
+  vec4 d1 = texture2D(uDetail, P / 11.0);
+  vec4 d2 = texture2D(uDetail, rot2(P) / 3.7 + 0.21);
+  vec4 mac = texture2D(uDetail, P / 71.0 + 0.13);
+  vec4 mac2 = texture2D(uDetail, rot2(P) / 27.0 + 0.57);
+  vec4 n1 = texture2D(uNormals, P / 11.0);
+  vec4 n2 = texture2D(uNormals, rot2(P) / 3.7 + 0.21);
+  float rk = max(smoothstep(0.16, 0.42, 1.0 - N.y), smoothstep(0.55, 0.95, vData.x) * 0.8);
+
+  // ---- soil
+  vec3 col = mix(uC1, uC2, smoothstep(0.42, 0.62, mac.r + (d1.r - 0.5) * 0.55));
+  col = mix(col, uC3, smoothstep(0.50, 0.68, mac2.r + (d2.r - 0.5) * 0.45));
+  col *= 0.62 + 0.76 * d1.r;
+  col *= 0.86 + 0.28 * d2.r;
+  float stony = smoothstep(0.42, 0.62, mac2.r * 0.6 + d1.r * 0.4 + rk * 0.3);
+  float peb = d2.b * mix(0.35, 1.0, stony);
+  col = mix(col, mix(uRockCol, uC2, 0.45) * (0.55 + 1.1 * d1.r), peb * 0.85);
+  col *= 1.0 - 0.32 * smoothstep(0.05, 0.5, d2.b) * (1.0 - d2.b);
+  float cr = d1.g * uCrack * (1.0 - rk);
+  col *= 1.0 - cr * 0.6;
+  col *= 0.93 + 0.14 * d2.a;
+  gRough = 0.92 - peb * 0.15;
+  vec2 bump = (n1.rg * 2.0 - 1.0) * 0.55 + unrot2(n2.rg * 2.0 - 1.0) * 0.6;
+
+  // ---- sand ripples
+  if (uRipple > 0.0) {
+    vec2 dir = vec2(0.92, 0.39);
+    float ph = dot(P, dir) * 9.0 + (mac2.r - 0.5) * 22.0 + (d1.r - 0.5) * 4.0;
+    float mask = uRipple * smoothstep(0.40, 0.56, mac.r + (mac2.r - 0.5) * 0.4) * (1.0 - rk) * (1.0 - peb)
+      * clamp(1.6 - fwidth(ph) * 0.9, 0.0, 1.0);
+    bump += dir * (cos(ph) + 0.55 * cos(ph * 2.0 + 0.6)) * 0.27 * mask;
+    col *= 1.0 + (sin(ph) * 0.09) * mask;
+  }
+
+  // ---- rock: triplanar fracture normals and strata
+  float wx = abs(N.x), wz = abs(N.z), wy = max(N.y, 0.0);
+  wx *= wx; wz *= wz; wy *= wy;
+  float ws = wx + wy + wz + 1e-4;
+  vec3 rn = vec3(0.0);
+  if (rk > 0.001) {
+    vec2 tx = texture2D(uNormals, vec2(P.y, vWPos.y) / 3.4).ba * 2.0 - 1.0;
+    vec2 tz = texture2D(uNormals, vec2(P.x, vWPos.y) / 3.4 + 0.4).ba * 2.0 - 1.0;
+    vec2 ty = texture2D(uNormals, P / 4.6).ba * 2.0 - 1.0;
+    rn = (vec3(0.0, tx.y, tx.x) * wx + vec3(tz.x, tz.y, 0.0) * wz + vec3(ty.x, 0.0, ty.y) * wy) / ws;
+    float warp = (d1.r - 0.5) * 0.5 + (mac2.r - 0.5) * 0.9;
+    float s1 = texture2D(uDetail, vec2(vWPos.y * 0.21 + warp * 0.12, (P.x + P.y) * 0.006)).r;
+    float s2 = texture2D(uDetail, vec2(vWPos.y * 0.73 + warp * 0.1, (P.x - P.y) * 0.011 + 0.3)).r;
+    float fr = texture2D(uDetail, mix(vec2(P.x + P.y, vWPos.y * 1.6), P, wy / ws) / 5.0).g;
+    vec3 rc = uRockCol * (0.35 + 1.15 * s1) * (0.6 + 0.85 * s2) * (0.7 + 0.6 * d2.r);
+    rc = mix(rc, uC2 * 0.75, smoothstep(0.52, 0.66, s2) * 0.45);
+    rc *= 1.0 - fr * 0.55;
+    rc = mix(rc, col * 0.9, smoothstep(0.78, 0.97, N.y) * smoothstep(0.45, 0.62, mac2.r + d1.r - 0.5));
+    col = mix(col, rc, rk);
+    gRough = mix(gRough, 0.82, rk);
+    bump *= 1.0 - rk * 0.6;
+  }
+  col *= mix(1.0, vData.z, 0.9);
+  float emitAmt = 0.0; gEmit = vec3(0.0);
+
+  // ---- ore deposits
+  vec2 ow = (vec2(d2.r, mac2.r) - 0.5) * 1.1 + (d1.rr - 0.5) * vec2(0.5, -0.5);
+  vec4 ore = texture2D(uOre, (P + ow) / uSize);
+  if (dot(ore, vec4(1.0)) > 0.02) {
+    vec4 fl = texture2D(uFlesh, P / 3.1);
+    float a = smoothstep(0.18, 0.62, ore.r + (d2.r - 0.5) * 0.55);
+    if (a > 0.0) {
+      vec3 c = mix(vec3(0.085, 0.006, 0.005), vec3(0.33, 0.036, 0.026), smoothstep(0.35, 0.65, d2.r + fl.g * 0.3 - 0.15));
+      c = mix(c, vec3(0.5, 0.11, 0.08), fl.r * 0.55);
+      col = mix(col, c, a * 0.94); gRough = mix(gRough, 0.38, a);
+      bump = mix(bump, (fl.ba * 2.0 - 1.0) * 0.8, a);
+    }
+    a = smoothstep(0.18, 0.62, ore.g + (d1.r - 0.5) * 0.6);
+    if (a > 0.0) {
+      vec3 c = mix(vec3(0.42, 0.37, 0.27), vec3(0.78, 0.73, 0.58), smoothstep(0.35, 0.65, d2.r)) * (0.75 + 0.5 * d2.a);
+      c *= (1.0 - d2.g * 0.45) * 0.82;
+      col = mix(col, c, a * 0.85); gRough = mix(gRough, 0.55, a);
+    }
+    a = smoothstep(0.12, 0.6, ore.b + (d1.r - 0.5) * 0.5);
+    if (a > 0.0) {
+      float seep = smoothstep(0.62, 0.74, texture2D(uDetail, P / 4.3 + 0.7).r + ore.b * 0.16);
+      seep = max(seep, smoothstep(0.35, 0.8, fl.r) * smoothstep(0.35, 0.8, ore.b + d2.r - 0.5));
+      col = mix(col, vec3(0.07, 0.032, 0.006), a * 0.85);
+      col = mix(col, mix(vec3(0.2, 0.072, 0.003), vec3(0.6, 0.27, 0.01), fl.g), seep * a);
+      gRough = mix(gRough, mix(0.3, 0.07, seep), a);
+      bump = mix(bump, (fl.ba * 2.0 - 1.0) * 0.12, a);
+      gEmit += vec3(0.09, 0.038, 0.0) * seep * a * (0.7 + 0.3 * sin(uTime * 1.3 + mac2.r * 30.0));
+    }
+    a = smoothstep(0.16, 0.6, ore.a + (d2.r - 0.5) * 0.6);
+    if (a > 0.0) {
+      vec3 c = mix(vec3(0.2, 0.13, 0.008), vec3(0.54, 0.47, 0.03), smoothstep(0.34, 0.66, d2.r + d1.r - 0.5));
+      c *= (1.0 - fl.r * 0.62) * (1.0 - d2.g * 0.6);
+      a *= smoothstep(0.2, 0.55, d1.r + ore.a * 0.45);
+      col = mix(col, c, a * 0.92); gRough = mix(gRough, 0.7, a);
+      bump += unrot2(n2.rg * 2.0 - 1.0) * a * 0.6;
+    }
+  }
+
+  // ---- pools
+  float pm = vData.y + (d1.r - 0.5) * 0.5 + (d2.r - 0.5) * 0.18;
+  float shore = smoothstep(0.12, 0.45, pm);
+  if (shore > 0.0) {
+    float liq = smoothstep(0.47, 0.54, pm);
+    col *= 1.0 - shore * 0.5;
+    gRough = mix(gRough, 0.3, shore);
+    col = mix(col, uLiquid * (0.7 + 0.6 * mac2.r), liq);
+    gRough = mix(gRough, 0.07, liq);
+    vec2 w1 = texture2D(uNormals, P / 6.0 + uTime * vec2(0.012, 0.007)).rg * 2.0 - 1.0;
+    vec2 w2 = texture2D(uNormals, P / 3.3 - uTime * vec2(0.009, 0.014)).rg * 2.0 - 1.0;
+    bump = mix(bump, (w1 + w2) * 0.09, liq);
+    rk *= 1.0 - liq;
+    vec3 V = normalize(cameraPosition - vWPos);
+    vec3 R = reflect(-V, normalize(vec3(bump.x, 1.0, bump.y)));
+    float sheen = texture2D(uDetail, R.xz * 0.55 + P / 40.0).r;
+    gEmit += liq * uSky * (0.025 + 0.17 * smoothstep(0.45, 0.75, sheen)) * smoothstep(0.47, 0.75, pm) + liq * uLiquid * 0.35;
+  }
+
+  // ---- creep: living flesh carpet
+  vec4 f1 = texture2D(uFlesh, P / 8.0 + (vec2(mac2.r, d1.r) - 0.5) * 0.22 + (d2.r - 0.5) * 0.04);
+  vec3 cw = texture2D(uCreep, (P + (vec2(d1.r, d2.r) - 0.5) * 1.6) / uSize).rgb;
+  float amt = max(cw.r, max(cw.g, cw.b));
+  if (amt > 0.01) {
+    float e = amt + (d2.r - 0.5) * 0.45 + (f1.r - 0.3) * 0.16;
+    float body = smoothstep(0.40, 0.50, e);
+    float fringe = smoothstep(0.08, 0.40, e) * (1.0 - body);
+    vec3 tint = cw.r >= cw.g ? (cw.r >= cw.b ? uTeam0 : uTeam2) : (cw.g >= cw.b ? uTeam1 : uTeam2);
+    vec4 f2 = texture2D(uFlesh, rot2(P) / 3.0);
+    float pulse = 0.5 + 0.5 * sin(uTime * 1.5 - f1.g * 2.0 + mac2.r * 24.0);
+    vec3 meat = mix(vec3(0.026, 0.009, 0.012), tint * 0.11 + vec3(0.04, 0.016, 0.017), smoothstep(0.3, 0.7, mac2.r + f2.g * 0.45 - 0.2));
+    meat *= 0.65 + 0.5 * f2.g + 0.35 * d1.r;
+    float vein = max(f1.r * smoothstep(0.3, 0.75, d1.r + f2.g * 0.4), f2.r * 0.55);
+    meat = mix(meat, tint * 0.22 + vec3(0.1, 0.035, 0.04), vein * (0.6 + 0.2 * pulse));
+    meat = mix(meat, vec3(0.2, 0.085, 0.08), smoothstep(0.55, 0.95, f2.g) * smoothstep(0.45, 0.62, d1.r) * 0.6);
+    float lip = body * (1.0 - smoothstep(0.50, 0.66, e));
+    meat = mix(meat, mix(tint, vec3(0.4, 0.22, 0.18), 0.6) * 0.45, lip * 0.75);
+    float tendril = fringe * smoothstep(0.25, 0.75, f2.r + f1.r * 0.5);
+    float film = fringe * smoothstep(0.2, 0.4, e);
+    col = mix(col, col * mix(vec3(1.0), tint * 2.0 + 0.25, 0.6), film * 0.75);
+    col = mix(col, mix(tint * 0.28, vec3(0.2, 0.08, 0.065), 0.45), tendril * 0.9);
+    col = mix(col, meat, body);
+    float cov = clamp(body + tendril * 0.8 + film * 0.4, 0.0, 1.0);
+    gRough = mix(gRough, 0.36 - 0.24 * f2.g + 0.14 * d1.r, cov);
+    vec2 fb = (f1.ba * 2.0 - 1.0) * 0.85 + unrot2(f2.ba * 2.0 - 1.0) * 0.45;
+    vec2 ew = vec2(dFdx(e), dFdy(e));
+    bump = mix(bump, fb, body);
+    bump += fb * tendril * 0.5;
+    gEmit += tint * (vein * pulse * 0.022 + lip * 0.005) * body;
+    rk *= 1.0 - body * 0.8;
+  }
+
+  // ---- decals
+  if (P.x > 0.0 && P.y > 0.0 && P.x < uSize.x && P.y < uSize.y) {
+    vec4 dc = texture2D(uDecals, P / uSize);
+    if (dc.a > 0.004) {
+      vec3 c = dc.rgb / dc.a; c *= c;
+      col = mix(col, c * (0.75 + 0.5 * d2.r), dc.a);
+      float wet = step(c.b * 2.2, max(c.r, c.g)) * step(0.05, max(c.r, c.g) * 3.0);
+      gRough = mix(gRough, mix(0.95, 0.26, wet), dc.a);
+    }
+  }
+
+  gRough = clamp(gRough - uWet * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.45, 0.05, 1.0);
+  vec3 nw = N + vec3(bump.x, 0.0, bump.y) * (0.55 + 0.45 * N.y);
+  nw += rn * 0.95 * rk;
+  gNormalW = normalize(nw);
+  diffuseColor.rgb = col;
+}`;
+
+function groundMaterial(uniforms) {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aData;\nvarying vec3 vWPos; varying vec3 vWNrm; varying vec3 vData;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvData = aData; vWPos = (modelMatrix * vec4(position,1.0)).xyz; vWNrm = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${FOG_GLSL}`)
+      .replace('#include <map_fragment>', GROUND_MAIN)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormalW, 0.0)).xyz);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWPos.xz);');
+  };
+  mat.customProgramCacheKey = () => 'voracity-ground';
+  return mat;
+}
+
+// ------------------------------------------------------------------ ore clusters
+function tinted(geo, fn) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.deleteAttribute('uv');
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { fn(c, p.getX(i), p.getY(i), p.getZ(i)); col.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+function lumpy(geo, amt, freq, seed) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + (noise(x * freq + y * freq * 0.7 + 50, z * freq - y * freq * 0.4 + 50, seed) - 0.5) * amt;
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const lerpCol = (c, a, b, t) => c.set(a).lerp(new THREE.Color(b), clamp(t, 0, 1));
+function smoothSphere(r, d) {
+  const g = new THREE.SphereGeometry(r, d * 2, d + 2);
+  g.deleteAttribute('uv');
+  return g;
+}
+function bloomGeo() {
+  const parts = [];
+  const bulbs = [[0, 0, 0.19], [0.22, 0.06, 0.12], [-0.17, 0.16, 0.13], [-0.08, -0.22, 0.11], [0.17, -0.18, 0.08]];
+  bulbs.forEach(([x, z, r], i) => {
+    const g = lumpy(smoothSphere(r, 6), 0.5, 14, i);
+    g.scale(1, 0.8, 1).translate(x, r * 0.45, z);
+    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#2c0506', '#a82a22', py / (r * 1.2))));
+  });
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.3, g = new THREE.ConeGeometry(0.045, 0.36, 5);
+    g.translate(0, 0.18, 0).rotateZ(-1.15).rotateY(a);
+    g.translate(Math.cos(a) * 0.12, 0.02, -Math.sin(a) * 0.12);
+    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#451010', '#c4584a', py * 5)));
+  }
+  return mergeGeometries(parts);
+}
+function crystalGeo() {
+  const parts = [];
+  [[0, 0, 0.085, 0.62, 0, 0], [0.13, 0.05, 0.06, 0.42, 0.45, -0.3], [-0.12, 0.08, 0.055, 0.36, -0.5, 0.2],
+    [-0.03, -0.14, 0.05, 0.34, 0.1, 0.55], [0.1, -0.1, 0.035, 0.22, 0.7, 0.5], [-0.16, -0.06, 0.03, 0.2, -0.75, -0.4]]
+    .forEach(([x, z, r, h, tz, tx]) => {
+      const body = new THREE.CylinderGeometry(r * 0.85, r, h, 5, 1, true);
+      body.translate(0, h / 2, 0);
+      const tip = new THREE.ConeGeometry(r * 0.85, r * 2, 5);
+      tip.translate(0, h + r, 0);
+      for (const g of [body, tip]) {
+        g.rotateZ(-tz).rotateX(tx).translate(x, -0.02, z);
+        const ng = g.toNonIndexed();
+        ng.computeVertexNormals();
+        parts.push(tinted(ng, (c, px, py) => lerpCol(c, '#8d7a58', '#f4ecd4', py / (h * 0.8))));
+      }
+    });
+  return mergeGeometries(parts);
+}
+function seepGeo() {
+  const rim = lumpy(new THREE.TorusGeometry(0.3, 0.075, 7, 20), 0.55, 9, 5);
+  rim.rotateX(Math.PI / 2).scale(1, 0.8, 1).translate(0, 0.025, 0);
+  const pool = smoothSphere(0.28, 8);
+  lumpy(pool, 0.45, 8, 13).scale(1, 0.09, 1).translate(0, 0.014, 0);
+  const b1 = smoothSphere(0.05, 5); b1.translate(0.09, 0.02, -0.06);
+  const b2 = smoothSphere(0.03, 4); b2.translate(-0.12, 0.025, 0.08);
+  return mergeGeometries([
+    tinted(rim, (c, x, y) => lerpCol(c, '#160b04', '#5a3410', y * 9)),
+    ...[pool, b1, b2].map((g) => tinted(g, (c, x, y, z) => lerpCol(c, '#e8930f', '#4a2003', Math.hypot(x, z) * 3.4 + (noise(x * 14 + 9, z * 14 + 9, 14) - 0.5) * 0.9))),
+  ]);
+}
+function ventGeo() {
+  const parts = [];
+  [[0, 0, 0.24, 0.34], [0.27, 0.12, 0.13, 0.18], [-0.2, -0.16, 0.15, 0.2]].forEach(([x, z, r, h], i) => {
+    const g = new THREE.CylinderGeometry(r * 0.34, r, h, 11, 4, true);
+    const p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const a = Math.atan2(p.getZ(k), p.getX(k));
+      const m = 1 + (noise(a * 3 + 20, p.getY(k) * 14 + 20, i + 7) - 0.5) * 0.55;
+      p.setX(k, p.getX(k) * m); p.setZ(k, p.getZ(k) * m);
+    }
+    g.translate(0, h / 2 - 0.02, 0).computeVertexNormals();
+    const hole = new THREE.CircleGeometry(r * 0.34, 11);
+    hole.rotateX(-Math.PI / 2).translate(0, h - 0.045, 0);
+    g.translate(x, 0, z); hole.translate(x, 0, z);
+    parts.push(tinted(g, (c, px, py) => lerpCol(c, '#6b5208', '#e8d628', py / h * 1.2 - 0.1)));
+    parts.push(tinted(hole, (c) => c.set('#140d02')));
+  });
+  return mergeGeometries(parts);
+}
+
+function buildOreClusters(world, heightAt) {
+  const { W, H, map } = world;
+  const defs = [
+    { geo: bloomGeo(), rough: 0.34, density: 0.62 },
+    { geo: crystalGeo(), rough: 0.3, density: 0.6, emissive: '#2a2418' },
+    { geo: seepGeo(), rough: 0.08, density: 0.38, emissive: '#1c0c00' },
+    { geo: ventGeo(), rough: 0.7, density: 0.42, emissive: '#141000' },
+  ];
+  const lists = [[], [], [], []];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = map.ore[y * W + x];
+    if (!o) continue;
+    const t = o - 1, d = defs[t];
+    if (noise(x * 7.31 + 3, y * 5.77 + 9, 91) > d.density && noise(x * 2.9, y * 3.7, 92) > d.density * 0.6) continue;
+    const px = x + 0.5 + (noise(x * 3.3, y * 3.3, 93) - 0.5) * 0.7, pz = y + 0.5 + (noise(x * 4.1, y * 4.1, 94) - 0.5) * 0.7;
+    lists[t].push({ x: px, z: pz, y: heightAt(px, pz) - 0.02, s: 0.65 + noise(x * 9.1, y * 8.3, 95) * 0.85, r: noise(x * 6.7, y * 2.3, 96) * 12.6, i: y * W + x });
+  }
+  const meshes = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  lists.forEach((list, t) => {
+    if (!list.length) return;
+    const d = defs[t];
+    const mat = applyFogOfWar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: d.rough, emissive: new THREE.Color(d.emissive || '#000000') }));
+    const mesh = new THREE.InstancedMesh(d.geo, mat, list.length);
+    mesh.castShadow = mesh.receiveShadow = true;
+    const set = (k, hidden) => {
+      const e = list[k];
+      m4.compose(v.set(e.x, e.y, e.z), q.setFromAxisAngle(up, e.r), s.setScalar(hidden ? 0 : e.s));
+      mesh.setMatrixAt(k, m4);
+    };
+    list.forEach((e, k) => { e.hidden = false; set(k, false); });
+    mesh.userData = { list, set };
+    mesh.frustumCulled = false;
+    meshes.push(mesh);
+  });
+  return meshes;
+}
+
+// ------------------------------------------------------------------ public
+const DEFAULT_TEAM = ['#c23b2e', '#7c9a2e', '#8d7a52'];
+
+export function createTerrain(ctx, world) {
+  const { W, H, map } = world;
+  const biome = getBiome(world.biome);
+  const tex = getNoiseTextures();
+  const group = new THREE.Group();
+
+  const { geo, heightAt } = buildGround(map, W, H);
+  ctx.heightAt = heightAt;
+
+  // ore mask
+  const oreData = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) if (map.ore[i]) oreData[i * 4 + map.ore[i] - 1] = 255;
+  const oreTex = dataTex(oreData, W, H);
+
+  const creepData = new Uint8Array(W * H * 4), creepCur = new Float32Array(W * H * 3);
+  const creepTex = dataTex(creepData, W, H);
+  const fowData = new Uint8Array(W * H * 4), fowCur = new Float32Array(W * H * 2);
+  const fowTex = dataTex(fowData, W, H);
+  sharedFogUniforms.uFowTex.value = fowTex;
+  sharedFogUniforms.uFowSize.value.set(W, H);
+  ctx.fogUniforms = sharedFogUniforms;
+
+  const ownDecals = !ctx.decals;
+  if (ownDecals) ctx.decals = new Decals(ctx.renderer || ctx.engine.renderer, W, H);
+
+  const color = (c) => new THREE.Color(c);
+  const teamCol = (i) => {
+    const s = world.teams?.[i]?.strain;
+    return color(s?.color || STRAINS[s]?.color || DEFAULT_TEAM[i]);
+  };
+  // very dark palettes are lifted so relief and units still read
+  const lift = (c) => {
+    const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+    // ground is slightly greyed so units, creep and ore stand out from it
+    c.lerp(new THREE.Color(l, l, l), 0.16);
+    return c.multiplyScalar(clamp(Math.pow(0.075 / Math.max(l, 0.004), 0.55), 1, 1.9));
+  };
+  const g = biome.ground;
+  const uniforms = {
+    uDetail: { value: tex.detail }, uNormals: { value: tex.normals }, uFlesh: { value: tex.flesh },
+    uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
+    uSky: { value: color(biome.sky) }, uC1: { value: lift(color(g[0])) }, uC2: { value: lift(color(g[1])) }, uC3: { value: lift(color(g[2])) }, uRockCol: { value: lift(color(biome.rock)) },
+    uLiquid: { value: color({ redmarsh: '#2a0807', fungal: '#141c08', caldera: '#1c0b02', boneflats: '#182020' }[biome.id] || '#1a1208') },
+    uTeam0: { value: teamCol(0) }, uTeam1: { value: teamCol(1) }, uTeam2: { value: teamCol(2) },
+    uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },
+    uRipple: { value: biome.ripples || biome.id === 'dunes' ? 1 : biome.id === 'caldera' ? 0.3 : 0 },
+    uCrack: { value: { boneflats: 1, caldera: 1, dunes: 0.3, redmarsh: 0.55, fungal: 0.45 }[biome.id] ?? 0.6 },
+    uWet: { value: biome.wet || biome.id === 'redmarsh' ? 0.8 : biome.id === 'fungal' ? 0.25 : 0 },
+    ...sharedFogUniforms,
+  };
+  const ground = new THREE.Mesh(geo, groundMaterial(uniforms));
+  ground.receiveShadow = ground.castShadow = true;
+  ground.name = 'ground';
+  group.add(ground);
+  const clusters = buildOreClusters(world, heightAt);
+  if (clusters.length) group.add(...clusters);
+  ctx.scene.add(group);
+
+  function updateCreep(k) {
+    const owner = world.creep, amt = world.creepAmt;
+    if (!owner) return;
+    let changed = false;
+    for (let i = 0; i < W * H; i++) {
+      const o = owner[i] - 1, a = o >= 0 ? (amt ? amt[i] : 1) : 0;
+      for (let t = 0; t < 3; t++) {
+        const j = i * 3 + t, cur = creepCur[j], target = t === o ? a : 0;
+        if (cur === target) continue;
+        let n = cur + (target - cur) * k;
+        if (Math.abs(target - n) < 0.004) n = target;
+        creepCur[j] = n;
+        creepData[i * 4 + t] = n * 255 + 0.5;
+        changed = true;
+      }
+    }
+    if (changed) creepTex.needsUpdate = true;
+  }
+  const fowT = [new Float32Array(W * H), new Float32Array(W * H)];
+  function updateFog(k) {
+    const vis = world.vis?.[ctx.localTeam || 0];
+    for (let i = 0; i < W * H; i++) {
+      fowT[0][i] = !vis || vis[i] === 2 ? 1 : 0;
+      fowT[1][i] = !vis || vis[i] >= 1 ? 1 : 0;
+    }
+    const soft = [boxBlur(fowT[0], W, H, 1), boxBlur(fowT[1], W, H, 1)];
+    let changed = false;
+    for (let i = 0; i < W * H; i++) for (let c = 0; c < 2; c++) {
+      const j = i * 2 + c, cur = fowCur[j], target = soft[c][i];
+      if (Math.abs(cur - target) < 0.001) continue;
+      let n = cur + (target - cur) * k;
+      if (Math.abs(target - n) < 0.005) n = target;
+      fowCur[j] = n;
+      fowData[i * 4 + c] = n * 255 + 0.5;
+      changed = true;
+    }
+    if (changed) fowTex.needsUpdate = true;
+  }
+
+  let creepClock = 0, fogClock = 0, oreClock = 0;
+  updateCreep(1);
+  updateFog(1);
+
+  return {
+    mesh: group,
+    ground,
+    heightAt,
+    biome,
+    fogUniforms: sharedFogUniforms,
+    update(w, dt = 1 / 60) {
+      if (w) world = w;
+      uniforms.uTime.value += dt;
+      creepClock += dt; fogClock += dt; oreClock += dt;
+      if (creepClock >= 0.2) { updateCreep(1 - Math.exp(-creepClock * 3)); creepClock = 0; }
+      if (fogClock >= 0.1) { updateFog(1 - Math.exp(-fogClock * 7)); fogClock = 0; }
+      if (oreClock >= 0.3 && world.occ) {
+        oreClock = 0;
+        for (const mesh of clusters) {
+          const { list, set } = mesh.userData;
+          let dirty = false;
+          list.forEach((e, k) => {
+            const hide = world.occ[e.i] !== 0;
+            if (hide !== e.hidden) { e.hidden = hide; set(k, hide); dirty = true; }
+          });
+          if (dirty) mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+      ctx.decals?.update(dt);
+      if (ctx.decals) uniforms.uDecals.value = ctx.decals.texture;
+    },
+    dispose() {
+      ctx.scene.remove(group);
+      geo.dispose();
+      ground.material.dispose();
+      for (const m of clusters) { m.geometry.dispose(); m.material.dispose(); m.dispose(); }
+      oreTex.dispose(); creepTex.dispose(); fowTex.dispose();
+      sharedFogUniforms.uFowTex.value = blank;
+      sharedFogUniforms.uFowSize.value.set(1, 1);
+      if (ownDecals) { ctx.decals?.dispose(); ctx.decals = null; }
+    },
+  };
+}
