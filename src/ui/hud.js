@@ -12,6 +12,7 @@ export function createHud(game, api) {
   });
   const psy = el('b', 'num'), psyBar = el('i');
   const clock = el('b', 'clock num');
+  const quick = el('span', { class: 'quickening', hidden: true, title: 'The Quickening: Hearts no longer mend, organs soften, broods hatch faster.' }, 'Quickening');
   const speedBtns = [[0, 'pause', 'Pause (P)'], [1, 'play', 'Normal speed'], [2, 'fast', 'Double speed']].map(([v, g, label]) =>
     btn('icb', () => { if (v === 0) game.setPaused(true); else { game.setSpeed(v); game.setPaused(false); } }, el('span', { html: glyph(g) })));
   speedBtns.forEach((b, i) => { b.title = ['Pause (P)', 'Normal speed', 'Double speed'][i]; b.setAttribute('aria-label', b.title); });
@@ -23,7 +24,7 @@ export function createHud(game, api) {
     el('div', 'top-right',
       el('div', { class: 'psyche', title: 'Psyche: how many creatures your mind can hold. Grow Synapses for more.', html: glyph('psyche') },
         el('div', null, el('div', null, el('span', 'lbl', 'Psyche '), psy), el('div', 'bar thin', psyBar))),
-      clock, el('div', 'speed', speedBtns), menuBtn));
+      quick, clock, el('div', 'speed', speedBtns), menuBtn));
 
   const msList = el('ol', 'ms-list');
   const msCount = el('span', 'num dim'), msFold = el('span', 'fold');
@@ -65,6 +66,7 @@ export function createHud(game, api) {
     width(psyBar, team.psyche / team.psycheCap);
     toggle(psy, 'warn', team.psyche >= team.psycheCap - 0.5);
     text(clock, fmtTime(world.time));
+    show(quick, !!world.quickening);
     const sp = game.paused ? 0 : game.speed > 1 ? 2 : 1;
     speedBtns.forEach((b, i) => { toggle(b, 'on', i === sp); b.setAttribute('aria-pressed', i === sp); });
 

@@ -85,7 +85,7 @@ export function createUI(game) {
       while (toasts.children.length > 2) toasts.firstChild.remove();
     }
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm' ? 3000 : 2200);
+    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm epoch' ? 6000 : cls === 'alarm' ? 3000 : 2200);
   }
 
   function alert(x, y, msg) {
@@ -163,7 +163,7 @@ export function createUI(game) {
     update() {
       const world = game.world;
       // a living diorama may be playing behind the title: let it show through
-      if (screen === 'title') toggle(screenRoot.firstChild, 'live', !!world);
+      if (screen === 'title') toggle(screenRoot.firstChild, 'live', !!game.session && !game.loading);
       if (screen !== 'battle' || !world) return;
       if (world !== battleWorld) newBattle(world);
       minimap.update();
@@ -186,8 +186,12 @@ export function createUI(game) {
     event(e) {
       const me = game.local || 0;
       if (e.type === 'reject' && e.team === me) toast(e.reason);
-      else if (e.type === 'alert' && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
-      else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
+      else if (e.type === 'alert' && e.x !== undefined && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
+      else if (e.type === 'alert' && e.x === undefined && (e.team === undefined || e.team === me)) {
+        // news from the whole planet (the Quickening): a banner with nowhere to look
+        toast(e.msg, 'alarm epoch');
+        game.audio?.ui('alert');
+      } else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
     },
     openPause() {
       if (screen !== 'battle' || overlay || boons.open) return;

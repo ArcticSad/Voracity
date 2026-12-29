@@ -22,6 +22,20 @@ export const UNITS = {
   alpha: u({ name: 'Alpha', desc: 'Old apex of the wilds.', hp: 1100, dmg: 45, range: 1.3, cd: 1.6, speed: 2.2, armor: 4, radius: 0.95, aoe: 1.2, sight: 9, neutral: true, bounty: 120, tier: 3 }),
 };
 
+/**
+ * How hard the computer rival's bodies hit and hold, by difficulty: [difficulty, factor], linear between.
+ * The knob that sets the win rate of each run layer (scripts/duel.mjs --layer).
+ */
+export const RIVAL_MIGHT = [[0.7, 1.02], [0.85, 1.06], [1.05, 1.01], [1.25, 1.13], [1.5, 1.31], [1.9, 1.15]];
+export function rivalMight(d) {
+  const t = RIVAL_MIGHT;
+  if (d <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) {
+    if (d <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (d - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+  }
+  return t[t.length - 1][1];
+}
+
 export const NEUTRAL_AGGRO = 7;
 export const NEUTRAL_LEASH = 14;
 export const PSYCHE_BASE = 30;

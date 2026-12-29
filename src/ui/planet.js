@@ -201,7 +201,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
       game.enterRegion(n.id);
     }
     descend = (n) => {
-      if (going || game.loading) return;
+      if (going || (game.loading && !game.backdrop)) return;
       game.audio?.ui('click');
       if (reduced) { game.enterRegion(n.id); return; }
       going = n;
@@ -232,7 +232,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
     live = handle;
     const step = (now) => {
       if (dead) return;
-      if ((mounted && !root.isConnected) || game.loading) return dispose();
+      if ((mounted && !root.isConnected) || (game.loading && !game.backdrop)) return dispose();
       raf = requestAnimationFrame(step);
       if (!root.isConnected) return;
       mounted = true;

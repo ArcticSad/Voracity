@@ -3,6 +3,7 @@ import { BUILDINGS } from '../config/buildings.js';
 import { RES, RI } from '../config/resources.js';
 import { UNITS } from '../config/units.js';
 import { emit } from './util.js';
+import { QUICKENING } from './world.js';
 import { mul, add, has } from './mods.js';
 import { spawnUnit, handleUnitCommand, queryUnits } from './units.js';
 import { offload, refreshTopology, BUFFER } from './logistics.js';
@@ -164,7 +165,7 @@ function stepHatchery(world, b, dt) {
   }
   b.working = true;
   b.stall = null;
-  const time = def.time * mul(team, 'hatch.time');
+  const time = def.time * mul(team, 'hatch.time') / (world.quickening ? QUICKENING.hatchRate : 1);
   b.craft = Math.min(1, b.craft + (time > 0 ? dt / time : 1));
   if (b.craft < 1 - 1e-9) return;
   if (!hatch(world, b)) { b.working = false; b.stall = 'blocked'; return; }
@@ -200,7 +201,7 @@ export function stepProduction(world, dt) {
   for (const b of world.lists.heart) {
     const pool = world.teams[b.team].pool;
     const def = BUILDINGS.heart;
-    if (b.hp < b.maxHp && world.time - (b.hurtAt ?? -99) >= def.regen.after) b.hp = Math.min(b.maxHp, b.hp + def.regen.rate * dt);
+    if (!world.quickening && b.hp < b.maxHp && world.time - (b.hurtAt ?? -99) >= def.regen.after) b.hp = Math.min(b.maxHp, b.hp + def.regen.rate * dt);
     for (const r in def.income) {
       const rate = r === 'biomass' && world.teams[b.team].psyche < def.desperate.psyche ? def.desperate.biomass : def.income[r];
       pool[RI[r]] = Math.max(pool[RI[r]], Math.min(def.storage, pool[RI[r]] + rate * dt));

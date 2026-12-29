@@ -50,8 +50,26 @@ export function createControls(game) {
     const w = game.world, v = w.vis?.[me()];
     return v ? v[Math.floor(y) * w.W + Math.floor(x)] : 2;
   };
-  function pickAt(g) {
+  /** the body drawn under the pointer: bodies stand above the soil, fliers well above, and small ones need slack */
+  function unitAtScreen(sx, sy, g, foesOnly) {
+    let best = null, bd = 1;
+    for (const u of game.world.units.values()) {
+      if (Math.abs(u.x - g.x) > 6 || Math.abs(u.y - g.y) > 6) continue;
+      if (u.team === me() ? foesOnly : tileVis(u.x, u.y) !== 2 || !perceives(me(), u)) continue;
+      const lift = UNITS[u.kind]?.fly ? 1.6 : 0.35, r = UNITS[u.kind]?.radius || u.radius || 0.4;
+      const p = toScreen(u.x, u.y, lift), top = toScreen(u.x, u.y, lift + r);
+      if (!p || !top) continue;
+      const d = Math.hypot(p.x - sx, p.y - sy) / Math.max(14, Math.hypot(top.x - p.x, top.y - p.y) * 1.4);
+      if (d < bd) { bd = d; best = u; }
+    }
+    return best;
+  }
+  function pickAt(g, at, foesOnly) {
     const w = game.world;
+    if (at) {
+      const u = (foesOnly && unitAtScreen(at.x, at.y, g, true)) || unitAtScreen(at.x, at.y, g);
+      if (u) return u;
+    }
     let best = null, bd = Infinity;
     for (const u of w.units.values()) {
       if (u.team !== me() && (tileVis(u.x, u.y) !== 2 || !perceives(me(), u))) continue;
@@ -125,7 +143,7 @@ export function createControls(game) {
     if (!mouse.in || drag) return setCursor('default');
     const g = ground();
     if (!g) return setCursor('default');
-    const t = pickAt(g);
+    const t = pickAt(g, mouse, myUnits().length > 0);
     if (myUnits().length) {
       if (t && t.team !== me()) return setCursor('attack');
       const w = game.world, i = Math.floor(g.y) * w.W + Math.floor(g.x);
@@ -254,9 +272,9 @@ export function createControls(game) {
   }
 
   // ---- orders ----
-  function orderAt(x, y, queue) {
+  function orderAt(x, y, queue, at) {
     const units = myUnits(), hatch = myHatcheries();
-    const target = pickAt({ x, y });
+    const target = pickAt({ x, y }, at, true);
     if (units.length) {
       if (target && target.team !== me()) game.issue({ t: 'attack', units, target: target.id, queue });
       else game.issue({ t: 'move', units, x, y, queue });
@@ -269,9 +287,9 @@ export function createControls(game) {
     }
   }
   /** resolve a pending targeted order (attack-move, rally, power) */
-  function targetAt(x, y, keep) {
+  function targetAt(x, y, keep, at) {
     if (mode === 'attack') {
-      const units = myUnits(), target = pickAt({ x, y });
+      const units = myUnits(), target = pickAt({ x, y }, at, true);
       if (target && target.team !== me()) game.issue({ t: 'attack', units, target: target.id, queue: keep });
       else game.issue({ t: 'amove', units, x, y, queue: keep });
       game.ui?.mark?.(x, y, 'attack');
@@ -302,11 +320,11 @@ export function createControls(game) {
         return;
       }
       if (cancel()) return;
-      if (g) orderAt(g.x, g.y, e.shiftKey);
+      if (g) orderAt(g.x, g.y, e.shiftKey, mouse);
       return;
     }
     if (e.button !== 0) return;
-    if (mode === 'attack' || mode === 'rally' || mode === 'power') { if (g) targetAt(g.x, g.y, e.shiftKey); return; }
+    if (mode === 'attack' || mode === 'rally' || mode === 'power') { if (g) targetAt(g.x, g.y, e.shiftKey, mouse); return; }
     if (mode === 'vein') {
       if (g) {
         const body = bodyAt(g);
@@ -401,7 +419,7 @@ export function createControls(game) {
       return;
     }
     const g = ground(e.clientX, e.clientY);
-    const t = g && pickAt(g);
+    const t = g && pickAt(g, { x: e.clientX, y: e.clientY });
     const now = performance.now();
     if (!t) { if (!e.shiftKey) game.selection.clear(); return; }
     const double = lastClick.id === t.id && now - lastClick.t < 320;
@@ -504,7 +522,7 @@ export function createControls(game) {
     if (!game.rig || !game.world || game.ui?.blocking) return;
     let dx = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
     let dy = (held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0);
-    if ((game.settings?.edgePan ?? true) && document.hasFocus() && mouse.inWindow) {
+    if ((game.settings?.edgePan ?? true) && document.hasFocus() && mouse.inWindow && !mouse.onHud) {
       if (mouse.x <= 2) dx -= 1; else if (mouse.x >= innerWidth - 3) dx += 1;
       if (mouse.y <= 2) dy -= 1; else if (mouse.y >= innerHeight - 3) dy += 1;
     }
@@ -519,7 +537,12 @@ export function createControls(game) {
 
   const track = (e) => { mouse = { ...mouse, x: e.clientX, y: e.clientY, inWindow: true }; };
   const leave = () => { if (mouse) mouse.inWindow = false; };
-  const moveAll = (e) => { move(e); mouse.inWindow = true; };
+  // a pointer resting on a control is using it, not asking the camera to move
+  const HUD = 'button, input, select, .panel, .res, .psyche, .clock, .minimap, .build, .selection';
+  const moveAll = (e) => { move(e); mouse.inWindow = true; // bars stop a few pixels short of the screen edge: look just inside it for what the pointer is over
+    const under = e.clientY <= 2 ? document.elementFromPoint(e.clientX, 26) : e.target;
+    mouse.onHud = !!under?.closest?.(HUD);
+  };
   const blur = () => { held.clear(); drag = null; boxEl.hidden = true; };
   const noMenu = (e) => e.preventDefault();
   let bound = null;

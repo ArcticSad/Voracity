@@ -87,8 +87,6 @@ export class Game {
 
   async boot(params) {
     window.__game = this.debug();
-    this.progress(0.02, 'Shaping bodies');
-    await prewarm((p) => this.progress(p * 0.8));
     const quick = params.get('quick');
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
@@ -140,7 +138,7 @@ export class Game {
   }
 
   enterRegion(id) {
-    if (this.loading || !this.run) return;
+    if ((this.loading && !this.backdrop) || !this.run) return;
     if (this.run.reward) return this.ui.show('event', this.run.reward);
     const node = available(this.run).find((n) => n.id === id);
     if (!node) return;
@@ -169,6 +167,14 @@ export class Game {
 
   async startBattle(region) {
     const node = typeof region === 'string' ? this.run.nodes.find((n) => n.id === region) : region;
+    if (this.backdrop) {
+      // the title's diorama is still growing: say so and wait, so the click is not lost
+      if (this.queued) return;
+      this.queued = true;
+      $('loading').hidden = false;
+      await this.backdrop;
+      this.queued = false;
+    }
     if (this.loading || !node || !enterRegion(this.run, node.id)) return;
     const cfg = battleConfig(this.run, node);
     await this.load({ ...cfg, aiFactory: createAI }, node.name || 'Descending');
@@ -199,10 +205,10 @@ export class Game {
   }
 
   /** build world and every view, with real progress on the loading screen */
-  async load(opts, title) {
+  async load(opts, title, quiet = false) {
     this.loading = true;
     this.disposeSession();
-    $('loading').hidden = false;
+    $('loading').hidden = quiet;
     $('loading-title').textContent = title;
     this.progress(0.05, 'Shaping bodies');
     await tick();
@@ -230,7 +236,7 @@ export class Game {
     this.buildingsView = session.buildings;
     this.rig = new CameraRig(this.engine.camera, { W: world.W, H: world.H, heightAt: terrain.heightAt, domElement: this.canvas });
     this.session = session;
-    this.progress(0.9, 'Quickening');
+    this.progress(0.9, 'Waking the flesh');
     await tick();
     this.engine.resize();
     try { await this.engine.renderer.compileAsync(this.engine.scene, this.engine.camera); } catch (e) { console.warn(e); }
@@ -343,9 +349,16 @@ export class Game {
   // ---------- title diorama ----------
   async showTitle() {
     this.ui.show('title');
-    if (this.session) { $('loading').hidden = true; return; }
-    await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [], hazards: false }, 'VORACITY');
-    this.stageDiorama();
+    $('loading').hidden = true;
+    if (this.session || this.backdrop) return this.backdrop;
+    // the menu is usable at once; the living diorama grows in behind it
+    const grow = async () => {
+      await tick();
+      await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [], hazards: false }, 'VORACITY', true);
+      this.stageDiorama();
+    };
+    this.backdrop = grow().finally(() => { this.backdrop = null; });
+    return this.backdrop;
   }
 
   stageDiorama() {
@@ -587,6 +600,7 @@ export class Game {
       get world() { return game.world; },
       skipTo: (m) => game.skipTo(m),
       reveal: (on = true) => { game.revealed = on; },
+      spawn: (team, kind, x, y) => spawnUnit(game.world, team, kind, x, y).id,
       give: (n = 1000) => { const pool = game.world?.teams[game.local].pool; if (pool) for (let i = 0; i < pool.length; i++) pool[i] += n; },
       win: () => game.fell(1 - game.local),
       hazard: (kind) => !!triggerHazard(game.world, kind),

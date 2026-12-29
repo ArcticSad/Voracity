@@ -15,7 +15,9 @@
   #loading-title { font-size: 30px; letter-spacing: .2em; }
   /* let the living diorama show behind the title menu */
   #vui .screens > .screen.title { background: linear-gradient(90deg, rgba(16,8,5,.93) 0%, rgba(16,8,5,.7) 30%, rgba(16,8,5,.08) 62%, rgba(16,8,5,.25) 100%); }
-  #vui .screens > .screen.title .title-art { display: none; }
+  #vui .screens > .screen.title.live .title-art { display: none; }
+  #loading-bar i { animation: throb 1.2s ease-in-out infinite alternate; }
+  @keyframes throb { to { opacity: .45; } }
 </style>
 </head>
 <body>

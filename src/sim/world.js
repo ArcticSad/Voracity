@@ -2,6 +2,7 @@
 import { BUILDINGS } from '../config/buildings.js';
 import { RES, RI } from '../config/resources.js';
 import { STRAINS } from '../config/strains.js';
+import { rivalMight } from '../config/units.js';
 import { mulberry32, emit } from './util.js';
 import { generateMap } from './mapgen.js';
 import { recompute, applyBoon } from './mods.js';
@@ -22,6 +23,8 @@ import { initMilestones, stepMilestones, pickBoon, rerollOffer, banishOffer } fr
 export const DT = 1 / 20;
 export const EVENT_CAP = 4000;
 const DEFAULT_START = { biomass: 220, calcite: 80 };
+/** The stalemate breaker: from `at` the Hearts stop mending, organs soften and hatcheries quicken. */
+export const QUICKENING = { at: 14 * 60, organDamage: 0.12, hatchRate: 1.25 };
 
 function makeTeam(id, kind, strain) {
   return {
@@ -80,6 +83,7 @@ export class World {
       team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
       const skill = opts.skill?.[team.id] ?? difficulty;
       team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 0.67 + (skill - 0.8) * 0.65)) : 1; // 0.8 at difficulty 1, whole from 1.3
+      team.might = team.kind === 'ai' && team.id === 1 ? rivalMight(skill) : 1;
       recompute(this, team.id);
       // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
       if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
@@ -170,6 +174,7 @@ export class World {
     const cmds = this.cmds;
     this.cmds = [];
     for (const [teamId, cmd] of cmds) this.runCommand(teamId, cmd);
+    if (!this.quickening && this.time >= QUICKENING.at) this.quicken();
     build.stepGrowth(this, DT);
     stepPsyche(this);
     stepProduction(this, DT);
@@ -186,6 +191,12 @@ export class World {
     if (this.tick % 10 === 0) stepMilestones(this);
     this.checkWin();
     if (this.events.length > EVENT_CAP) this.events.splice(0, this.events.length - EVENT_CAP);
+  }
+
+  quicken() {
+    this.quickening = true;
+    emit(this, 'quickening', {});
+    emit(this, 'alert', { msg: 'The Quickening: Hearts no longer mend, organs soften, broods hurry', team: 0 });
   }
 
   checkWin() {

@@ -433,3 +433,6 @@ img.portrait { transform: scale(1.22); }
 /* signature creature on the strain cards */
 #vui .strain .sig { display: flex; gap: 8px; align-items: center; text-align: left; font-size: 13px; line-height: 1.3; margin: 12px 0 10px; }
 #vui .strain .sig .portrait { width: 52px; height: 52px; flex: none; background: rgba(44,26,16,.82); border-radius: 50%; }
+
+#vui .quickening { font-variant: small-caps; letter-spacing: .08em; color: #ff8a6a; border: 1px solid #b5443a; padding: 1px 8px; white-space: nowrap; }
+#vui .quickening[hidden] { display: none; }

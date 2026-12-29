@@ -1,6 +1,7 @@
 // Headless bot-vs-bot battles: the balance harness.
 // node scripts/duel.mjs --seeds 1-4 --biome dunes --size 112 --a choir --b rot --diff 1 --minutes 20 [--json]
 // --diffA / --diffB give one side its own difficulty.
+// --boons N / --boonsB N give side A / B random evolutions; --layer L picks all of a run layer's settings.
 // --proxy makes side A a stand-in for a mid-skill human (slow, no scouting or flanking); --boons N
 // gives it N random evolutions; --boss makes side B the boss fight.
 // --rush makes side A a scripted early rusher: tier 1 only, everything at the Heart from 3:30.
@@ -11,7 +12,7 @@ import { rollBoons } from '../src/config/boons.js';
 import { mulberry32 } from '../src/sim/util.js';
 
 function parseArgs(argv) {
-  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false, rush: false, proxy: false, boss: false, boons: 0 };
+  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, diffA: 0, diffB: 0, minutes: 20, json: false, rush: false, proxy: false, boss: false, boons: 0, boonsB: 0, layer: -1 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i].replace(/^--/, '');
     if (k === 'json' || k === 'rush' || k === 'proxy' || k === 'boss') o[k] = true;
@@ -22,12 +23,23 @@ function parseArgs(argv) {
   return o;
 }
 
-export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0 } = {}) {
-  const skill = [diffA || diff, diffB || diff];
+// --layer 0..5 sets what a real run would: difficulty, map size, evolutions on both sides, the boss.
+export const LAYER = { diff: [0.7, 0.85, 1.05, 1.25, 1.5, 1.9], size: [96, 96, 104, 112, 120, 128], boons: [0, 5, 9, 13, 17, 20], rival: [0, 1, 2, 3, 5, 7] };
+export const layerOpts = (l) => ({ diff: LAYER.diff[l], size: LAYER.size[l], boons: LAYER.boons[l], boonsB: LAYER.rival[l], boss: l === 5 });
+
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0, boonsB = 0 } = {}) {
+  // a stand-in human is as good in the first region as in the last
+  const skill = [diffA || (proxy ? 1 : diff), diffB || diff];
+  // one at a time, so stacking and prerequisites work as in a run
+  const evolve = (s, strain, n) => {
+    const rng = mulberry32(s), team = { boons: [], strain };
+    for (let i = 0; i < n; i++) team.boons.push(...rollBoons(rng, team, 1));
+    return team.boons;
+  };
   const ais = [];
   const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
   const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, boss,
-    boons: [boons ? rollBoons(mulberry32(seed * 31 + 5), { boons: [] }, boons) : [], []], start: { biomass: 220, calcite: 80 } });
+    boons: [evolve(seed * 31 + 5, a, boons), evolve(seed * 53 + 11, b, boonsB)], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
   const aiMs = [0, 0];
@@ -134,7 +146,7 @@ function print(r) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const o = parseArgs(process.argv.slice(2));
-  const results = o.list.map((seed) => duel({ ...o, seed }));
+  const results = o.list.map((seed) => duel({ ...o, ...(o.layer >= 0 ? layerOpts(o.layer) : {}), seed }));
   if (o.json) console.log(JSON.stringify(results.length === 1 ? results[0] : results));
   else results.forEach(print);
 }

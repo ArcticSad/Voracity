@@ -19,12 +19,12 @@ const attacking = (f) => [...f.world.units.values()].some((u) => u.team === f.me
 export const STEPS = [
   { id: 'gnaw', title: 'Feed', body: 'Press B then Q and place a Gnawer on the red biomass near your Heart. It must touch your creep.', done: (f) => f.count('gnawer') > 0 },
   { id: 'vein', title: 'Carry it home', body: 'Drag from the Gnawer to the Heart to lay a vein. Matter only moves along veins.', done: (f) => (f.stats.delivered?.[0] || 0) > 0 || (f.stats.delivered?.[1] || 0) > 0 },
-  { id: 'pit', title: 'A womb for war', body: 'Press B then 1 and grow a Brood Pit on your creep.', done: (f) => f.count('broodpit') + f.count('warden') > 0 },
+  { id: 'pit', title: 'A womb for war', body: 'Press B then 1 and grow a Brood Pit on your creep. Newborns slip through your own organs, but not through Carapace walls. One Spine Cluster already guards your Heart.', done: (f) => f.count('broodpit') + f.count('warden') > 0 },
   { id: 'feed', title: 'Feed the womb', body: 'Place a Siphon (B, H) against the Heart, then drag from it into the Brood Pit.', done: (f) => (f.stats.hatched || 0) > 0 },
   { id: 'rally', title: 'Gather the brood', body: 'Select the Brood Pit and right-click the ground to set where newborns go.', done: (f) => f.of('broodpit').some((b) => b.rally) || (f.stats.hatched || 0) >= 14 || (f.stats.kills || 0) > 0 || attacking(f) },
-  { id: 'polyp', title: 'Spread', body: 'Organs grow only on creep. Plant a Polyp (B, P) toward the next deposits.', done: (f) => f.count('polyp') > 0 },
+  { id: 'polyp', title: 'Spread', body: 'Organs grow only on creep. Plant a Polyp (B, P) toward the next deposits. A Ventricle (B, K) beside them saves a long vein home.', done: (f) => f.count('polyp') > 0 },
   { id: 'chitin', title: 'Refine chitin', body: 'Feed a Gizzard (B, Z) calcite and biomass, then drag from the Gizzard back to the Heart.', done: (f) => (f.stats.produced?.[4] || 0) > 0 || (f.stats.kills || 0) >= 30 },
-  { id: 'war', title: 'Exterminate', body: 'F2 selects your whole army. Press A and click the rival on the map: they fight everything on the way.', done: (f) => (f.stats.kills || 0) >= 5 },
+  { id: 'war', title: 'Exterminate', body: 'F2 selects your whole army. Press A and click the rival on the map: they fight everything on the way. Plated organs need Ravagers or Bombards, and an idle Heart regrows.', done: (f) => (f.stats.kills || 0) >= 5 },
 ];
 
 const ESSENTIAL = 4;

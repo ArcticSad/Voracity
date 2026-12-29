@@ -1,5 +1,6 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
 import { el, btn, text, fmtTime, cap } from './dom.js';
+import { QUICKENING } from '../sim/world.js';
 import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
@@ -85,7 +86,7 @@ export function createScreens(game, ui) {
           el('span', 'family', s.title),
           el('span', 'bdesc', s.desc),
           el('span', 'sig', el('img', { class: 'portrait', src: game.portrait?.(SIGNATURE[id]) || '', alt: '' }), el('span', null, s.signature)),
-          el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'} — or remember it` : 'Awaken'));
+          el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'}. Or remember it.` : 'Awaken'));
         c.style.setProperty('--strain', s.color);
         if (locked) c.setAttribute('aria-disabled', 'true');
         return c;
@@ -133,7 +134,7 @@ export function createScreens(game, ui) {
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate wide',
         el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
-        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.` : `The chorus breaks after ${clock(data.time ?? world?.time)}. Voracity feeds on what you were.`),
+        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.` : `Your brood falls still after ${clock(data.time ?? world?.time)}. Voracity feeds on what you were.`),
         spared ? el('p', 'story', `The memory holds: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands. It will not happen twice.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), el('span', null, `peak ${peak.n} at ${clock(peak.t)}`))) : '',
@@ -225,7 +226,17 @@ export function createScreens(game, ui) {
     const body = el('div', 'codex-body');
     const entry = (art, name, sub, desc, ...extra) => el('article', 'entry', art, el('div', null, el('h3', null, name), sub ? el('div', 'lbl', sub) : '', el('p', null, desc), ...extra));
     const stat = (list) => el('div', 'stats num', list.filter((x) => x[1]).map(([k, v]) => el('span', null, `${k} ${v}`)));
+    const heart = BUILDINGS.heart, port = BUILDINGS.ventricle;
+    const notes = [
+      ['Through living flesh', 'Your creatures slip through your own organs, though they prefer open ground. Carapace walls stop them.'],
+      ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
+      ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
+      ['Plated organs', 'Plate blunts small bites. Bring Ravagers or Bombards to tear organs down.'],
+      ['Hearts regrow', `A Heart left unhurt for ${heart.regen.after} seconds mends ${heart.regen.rate} health a second. Press the attack until it stops.`],
+      ['The Quickening', `At ${fmtTime(QUICKENING.at)} of a battle Hearts stop mending, organs soften more with every minute and broods hatch ${Math.round((QUICKENING.hatchRate - 1) * 100)}% faster.`],
+    ];
     const pages = {
+      'Field Notes': () => notes.map(([name, desc]) => entry(el('span', { class: 'portrait', html: glyph('event') }), name, '', desc)),
       Creatures: () => Object.entries(UNITS).map(([k, u]) => entry(portraitNode(game, k, u.name), u.name, u.strain ? `Signature of ${STRAINS[u.strain].name}` : u.cost && Object.keys(u.cost).length ? (u.fly ? 'Flying brood' : 'Brood') : 'Wild fauna', u.desc || '',
         stat([['hp', u.hp], ['damage', u.dmg], ['range', u.range], ['speed', u.speed], ['armour', u.armor], ['psyche', u.psyche]]), costNode(u.cost || {}))),
       Organs: () => Object.entries(BUILDINGS).map(([k, b]) => entry(portraitNode(game, k, b.name), b.name, b.cat, b.desc, recipeNode(b) || '', stat([['hp', b.hp]]), costNode(b.cost))),

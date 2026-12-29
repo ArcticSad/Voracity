@@ -8,6 +8,7 @@ import { killBuilding } from './build.js';
 import { queryUnits, navState } from './pathing.js';
 import { spawnUnit } from './units.js';
 import { spawnProjectile } from './projectiles.js';
+import { QUICKENING } from './world.js';
 
 const BCELL = 8;
 const caches = new WeakMap();
@@ -199,6 +200,7 @@ export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
+  if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - QUICKENING.at) / 60;
   b.hp -= dmg;
   b.hurtAt = world.time;
   const c = cache(world);

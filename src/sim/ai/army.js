@@ -55,7 +55,8 @@ export class Army {
     this.mine = [];
     this.foesVisible = [];
     this.log = { firstWave: null, firstContact: null };
-    this.harassAt = difficulty < 1 ? 600 : 240;
+    this.ease = Math.max(0, Math.min(1, (1.15 - difficulty) / 0.45));
+    this.harassAt = 240 + 360 * this.ease;
     this.final = false;
     this.allIn = false;
     this.packAt = 0;
@@ -256,7 +257,7 @@ export class Army {
     // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
     const pace = Math.min(1, this.difficulty);
     this.escalation = Math.max(0, Math.min(1, (t * pace - 720) / 180));
-    this.allIn = !this.rushAt && !this.gentle && t * pace > 900;
+    this.allIn = !this.rushAt && ((this.gentle < 0.5 && t * pace > 900) || !!world.quickening);
 
     // defence first
     if (this.threat && !this.allIn) {
@@ -302,7 +303,7 @@ export class Army {
   stepWave(home, wave, rally) {
     const { world, params } = this, t = world.time;
     const esc = this.escalation;
-    this.final = !this.gentle && (t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720));
+    this.final = !!world.quickening || this.gentle < 0.5 && (t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720));
     const rushing = this.rushAt > 0 && t >= this.rushAt;
     if (rushing) this.final = true;
     if (this.allIn || rushing) {
@@ -328,8 +329,8 @@ export class Army {
     // hold back the waves for a while when a guardian blocks the way to brimstone
     const hunting = this.wantNest?.alive && this.wantNest.level === 3 && t > 420 && t < 660 && this.waves >= 1;
     if (this.state !== 'attack' && !this.threat && !this.clearNest && !hunting) {
-      const first = this.difficulty < 1 ? 300 + (1 - this.difficulty) * 200
-        : (340 - params.aggression * 60) / Math.min(1.15, this.difficulty);
+      const keen = (340 - params.aggression * 60) / Math.max(1, Math.min(1.15, this.difficulty));
+      const first = keen + (360 - keen) * this.ease;
       const need = Math.min(900, 220 + this.waves * 180 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35) * (1 - 0.5 * esc);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
       const ratio = (1.55 - params.aggression * 0.35) * (1 - 0.45 * esc);
@@ -367,7 +368,7 @@ export class Army {
     const c = centroid(wave);
     const str = sumStr(wave);
     // reinforce with fresh batches
-    if (!this.threat && !this.gentle && (this.final ? home.length >= 12 : home.length >= 10 && sumStr(home) > 260)) {
+    if (!this.threat && this.gentle < 0.5 && (this.final ? home.length >= 12 : home.length >= 10 && sumStr(home) > 260)) {
       for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
     }
     if (this.flank && (dist(c.x, c.y, this.flank.x, this.flank.y) < 10 || dist(c.x, c.y, this.foe.x, this.foe.y) < 34)) this.flank = null;
