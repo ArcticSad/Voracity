@@ -18,11 +18,18 @@ export function createFogUniforms() {
 export const sharedFogUniforms = createFogUniforms();
 export const FOG_GLSL = `
 uniform sampler2D uFowTex; uniform vec2 uFowSize;
+float fowN(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 vec3 applyFow(vec3 c, vec2 p){
-  vec2 f = texture2D(uFowTex, p / uFowSize).rg;
+  // a ragged, smoky boundary and a mottled murk beyond it
+  float a = fowN(p * 0.45), b = fowN(p * 1.3 + 17.0);
+  vec2 f = texture2D(uFowTex, (p + (vec2(a, b) - 0.5) * 1.6) / uFowSize).rg;
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec3 dim = mix(c, vec3(lum) * vec3(0.93, 0.97, 1.06), 0.62) * 0.34;
-  vec3 dark = vec3(0.0042, 0.0028, 0.002) + c * 0.012;
+  vec3 dark = vec3(0.0085, 0.0058, 0.0042) * (0.45 + 1.1 * fowN(p * 0.17 + 5.0) * (0.7 + 0.6 * a)) + c * 0.016;
   return mix(mix(dark, dim, f.g), c, f.r);
 }`;
 

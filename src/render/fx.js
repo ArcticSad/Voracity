@@ -145,8 +145,8 @@ export function createFx(ctx) {
         else if (e.kind === 'ravager') fx.dustSkirt(tx, tz, 0.45, [0.36, 0.25, 0.15], 4);
         else {
           fx.dustSkirt(tx, tz, 0.28, [0.4, 0.29, 0.18], 3);
-          P.spawn({ x: tx, y: g + 0.4, z: tz, frame: F.SPLAT, s0: 0.14, s1: 0.5, life: 0.16, rot: R(0, 6.28), a: 0.85, ground: g, ...fx.rgb([0.32, 0.03, 0.02]) });
-          fx.droplets(tx, g + 0.4, tz, 4, 2.2, [0.3, 0.025, 0.015], 0.055);
+          P.spawn({ x: tx, y: g + 0.4, z: tz, frame: F.SPLAT, s0: 0.2, s1: 0.75, life: 0.24, rot: R(0, 6.28), a: 0.85, ground: g, ...fx.rgb([0.32, 0.03, 0.02]) });
+          fx.droplets(tx, g + 0.4, tz, 6, 2.6, [0.3, 0.025, 0.015], 0.075);
           P.spawn({ x: tx, y: g + 0.35, z: tz, frame: F.SPARK, s0: 0.05, s1: 0.02, life: 0.12, rot: R(-1.2, 1.2), ax: R(-0.3, 0.3), ay: R(0.1, 0.4), az: R(-0.3, 0.3), lit: 0, add: 0.3, a: 0.7, ground: g, ...fx.rgb([1.1, 0.95, 0.7]) });
         }
         break;
@@ -263,7 +263,8 @@ export function createFx(ctx) {
       steps.set(u.id, time + (heavy ? 0.55 : 0.42));
       const side = (steps.size + Math.floor(time * 2)) & 1 ? 1 : -1, a = Math.atan2(u.y - u.py, u.x - u.px) + side * 1.57;
       const fx0 = u.x + Math.cos(a) * (heavy ? 0.7 : 0.45), fz = u.y + Math.sin(a) * (heavy ? 0.7 : 0.45);
-      fx.dustSkirt(fx0, fz, heavy ? 0.75 : 0.45, [0.42, 0.31, 0.19], heavy ? 9 : 5);
+      fx.dustSkirt(fx0, fz, heavy ? 1.3 : 0.8, [0.66, 0.5, 0.32], heavy ? 14 : 8);
+      if (heavy) fx.chunks(fx0, ground(fx0, fz) + 0.1, fz, 4, 2.2, 0x4a3522, 0.09, { life: 1.4 });
       if (heavy) { decal('crack', fx0, fz, 0.45); shake(0.07, u.x, u.y); }
     }
     if (steps.size > 200) steps.clear();

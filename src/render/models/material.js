@@ -350,6 +350,27 @@ export function createCreatureMaterial({ organ = false, vein = false, ghost = fa
   return { material, depth, uTime };
 }
 
+/** flat team-colour shape of a body, drawn only where terrain or props stand in front of it.
+ * Drawn after the ground (renderOrder 1) and before bodies and organs (2), so it never shows through them. */
+export function createSilhouetteMaterial({ gait = [0.12, 0.09, 0.14, 0], neck = 9, time } = {}) {
+  const material = new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false });
+  material.onBeforeCompile = sh => {
+    sh.uniforms.uTime = time || { value: 0 };
+    sh.uniforms.uGait = { value: new THREE.Vector4(...gait) };
+    sh.uniforms.uNeck = { value: neck };
+    sh.vertexShader = PARS + VARY + sh.vertexShader
+      .replace('#include <begin_vertex>', MOVE + '\nvFx = vec4(iFx, 0.0, 0.0, 0.0); vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;')
+      // pulled toward the eye, so feet sunk in the soil and pebbles do not count as cover
+      .replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz -= normalize(mvPosition.xyz) * 0.7; gl_Position = projectionMatrix * mvPosition;');
+    // a fixed two-in-five stipple reads as 40% and never doubles up where limbs overlap
+    sh.fragmentShader = VARY + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      if (vFx.x > 0.0 || mod(floor(gl_FragCoord.x) + 2.0 * floor(gl_FragCoord.y), 5.0) > 1.5) discard;
+      gl_FragColor = vec4(vTint * 1.15 + 0.06, 1.0);`);
+  };
+  material.customProgramCacheKey = () => 'silhouette';
+  return material;
+}
+
 /** add the per-instance attributes the creature shader expects */
 export function instanced(geometry, material, depth, capacity) {
   const g = geometry.clone();

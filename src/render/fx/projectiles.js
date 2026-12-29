@@ -48,8 +48,8 @@ export function createProjectileDrawer({ P, ground, lights }) {
       } else if (p.kind === 'sting') {
         seg(back(0.5), head, 0.11, c3(0.8, 0.7, 0.5), 0);
         seg(back(0.55), back(0.34), 0.14, c3(0.05, 0.025, 0.02), 0);
-        seg(back(1.3), back(0.45), 0.07, c3(0.32, 0.55, 0.42), 0.2, 0.4);
-        dot(x, y, z, 0.07, c3(0.35, 0.9, 0.7), 0.5, F.DROP, 0.9);
+        seg(back(1.3), back(0.45), 0.07, c3(0.22, 0.3, 0.2), 0, 0.35);
+        dot(x, y, z, 0.07, c3(0.12, 0.3, 0.18), 0, F.DROP, 0.9);
       } else if (p.kind === 'arc') {
         dot(x, y, z, 0.45, c3(0.5, 1.1, 2.8), 1);
         for (let i = 0; i < 3; i++) seg(head, [x + R(-0.4, 0.4), y + R(-0.4, 0.4), z + R(-0.4, 0.4)], 0.035, c3(1.5, 2.6, 4), 1);

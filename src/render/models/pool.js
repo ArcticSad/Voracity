@@ -14,15 +14,26 @@ export function teamColors(world) {
 }
 
 export class Pool {
-  constructor(scene, geometry, material, depth, capacity = 16) {
-    Object.assign(this, { scene, geometry, material, depth, n: 0 });
+  constructor(scene, geometry, material, depth, capacity = 16, silhouette = null) {
+    Object.assign(this, { scene, geometry, material, depth, silhouette, shade: null, n: 0 });
     this.lod = 0;
     this.ranges = geometry.userData.ranges || null; // [[start, count] hi, [start, count] lo]
     scene.add(this.mesh = this.make(capacity));
+    this.shadow();
+  }
+  /** second draw of the same instances for the see-through shape */
+  shadow() {
+    if (!this.silhouette) return;
+    if (this.shade) this.scene.remove(this.shade);
+    const s = this.shade = new THREE.InstancedMesh(this.mesh.geometry, this.silhouette, this.capacity);
+    s.instanceMatrix = this.mesh.instanceMatrix;
+    s.frustumCulled = false; s.renderOrder = 1; s.count = 0; s.visible = false;
+    this.scene.add(s);
   }
   make(capacity) {
     const mesh = instanced(this.geometry, this.material, this.depth, capacity);
     if (this.material.userData.ghost) mesh.castShadow = false;
+    mesh.renderOrder = 2;
     const ranges = this.ranges;
     if (ranges) {
       // shadows always use the light mesh; the colour pass follows the zoom level
@@ -46,6 +57,7 @@ export class Pool {
     this.scene.remove(old);
     old.geometry.dispose(); old.dispose();
     this.scene.add(this.mesh = mesh);
+    this.shadow();
   }
   begin() { this.n = 0; }
   push(matrix, color, a, b, c, d, fx, p = 0, q = 0, r = 0, t = 0) {
@@ -58,9 +70,13 @@ export class Pool {
     at.iPose.setXYZW(i, p, q, r, t);
     return i;
   }
-  end() { flush(this.mesh, this.n); }
+  end() {
+    flush(this.mesh, this.n);
+    if (this.shade) { this.shade.count = this.n; this.shade.visible = this.n > 0; }
+  }
   dispose() {
     this.scene.remove(this.mesh);
+    if (this.shade) this.scene.remove(this.shade);
     this.mesh.geometry.dispose(); this.mesh.dispose();
   }
 }

@@ -413,6 +413,7 @@ export function createBuildingsView(ctx, world) {
     rangeMat.color.set(tint); footMat.color.set(tint);
     const add = (geo, mat, x, y, z, ry = 0) => {
       const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 2;
       mesh.position.set(x, y, z);
       mesh.rotation.y = ry;
       ghost.add(mesh);

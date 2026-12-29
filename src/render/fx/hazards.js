@@ -77,15 +77,17 @@ void main(){
   // lit on one side and shadowed on the other, so the mounds read as swelling ground
   float slope = (heave(vPos.xz + vec2(0.35, 0.2)) - heave(vPos.xz - vec2(0.35, 0.2))) * reach;
   float pulse = 0.55 + 0.45 * sin(uTime * 7.0 - r * 9.0);
-  float rim = smoothstep(0.008, 0.003, abs(r - 0.975));
-  float lip = smoothstep(0.03, 0.0, abs(r - 0.95));
+  // a torn, upheaved lip rather than a drawn circle
+  float edge = r - 0.95 + (n(vPos.xz * 1.1) - 0.5) * 0.05 + (n(vPos.xz * 3.7) - 0.5) * 0.02;
+  float rim = smoothstep(0.02, 0.004, abs(edge - 0.008)) * (0.45 + 0.55 * smoothstep(0.3, 0.6, n(vPos.xz * 2.2 + 9.0)));
+  float lip = smoothstep(0.075, 0.01, abs(edge + 0.025));
   vec3 col = vec3(0.035, 0.004, 0.003);
   float a = (0.18 + 0.1 * r) * min(1.0, uProg * 2.0);
   col = mix(col, slope > 0.0 ? vec3(0.11, 0.035, 0.022) : vec3(0.006, 0.0, 0.0), clamp(abs(slope) * 1.4, 0.0, 0.8));
   a = max(a, clamp(abs(slope) * 0.9, 0.0, 0.45));
   col = mix(col, vec3(0.075, 0.003, 0.002), crack); a = max(a, crack * 0.92);
   col = mix(col, vec3(0.3, 0.012, 0.006) * (0.45 + 0.75 * pulse), core); a = max(a, core * 0.9);
-  col = mix(col, vec3(0.02, 0.0, 0.0), lip * 0.8); a = max(a * inside, lip * 0.6);
+  col = mix(col, mix(vec3(0.014, 0.004, 0.002), vec3(0.13, 0.065, 0.035), step(0.55, n(vPos.xz * 4.5))), lip * 0.95); a = max(a * inside, lip * 0.9);
   col = mix(col, vec3(0.55, 0.075, 0.035) * (0.8 + 0.2 * pulse), rim); a = max(a, rim * 0.95);
   a *= uAlpha;
   if (a < 0.01) discard;
@@ -99,12 +101,12 @@ void main(){
   float front = 1.0 - uProg;
   float body = smoothstep(front, front + 0.3, wet) * smoothstep(0.02, 0.12, vUv.x);
   float swirl = n(flow * 1.6 + uTime * 0.5);
-  float glint = smoothstep(0.72, 0.9, n(flow * 4.0 - uTime * 0.9));
+  float glint = smoothstep(0.75, 0.95, n(vPos.xz * 7.0 + uTime * vec2(0.6, -0.4)));
   float foam = smoothstep(0.08, 0.0, abs(wet - front - 0.12)) * smoothstep(0.35, 0.75, n(flow * 3.0 + uTime)) * step(0.02, vUv.x);
   vec3 col = mix(vec3(0.045,0.004,0.008), vec3(0.13,0.012,0.014), swirl);
-  col += vec3(0.08,0.026,0.022) * glint;
-  col = mix(col, vec3(0.25,0.09,0.08), foam);
-  float a = max(body * (0.6 + 0.2 * swirl), foam * 0.6) * uAlpha * step(0.01, vUv.x);
+  col += vec3(0.035,0.011,0.01) * glint;
+  col = mix(col, vec3(0.2,0.065,0.055), foam * step(0.45, n(vPos.xz * 8.0 - uTime)));
+  float a = max(body * (0.8 + 0.1 * swirl), foam * 0.45) * uAlpha * step(0.01, vUv.x);
   if (a < 0.01) discard;
   gl_FragColor = vec4(col, a);
 }`;
@@ -241,6 +243,12 @@ export function createHazardFx(ctx, kit) {
   function fissure(x, z, r, fill, hold) {
     const g = grid(Math.max(10, Math.ceil(r * 4)), Math.max(48, Math.ceil(r * 14)), (u, v) => [x + Math.cos(v * TAU) * r * u, z + Math.sin(v * TAU) * r * u, u, v], ground);
     marks.push({ mesh: addMesh(g.geo, telegraph(FISSURE, null, FISSURE_VERT)), t: 0, fill, hold, fade: 1.4 });
+    // the lip spits grit and dust all the way round
+    emitters.add(x, z, fill, 6 + r * 5, () => {
+      const a = R(0, TAU), px = x + Math.cos(a) * r * 0.96, pz = z + Math.sin(a) * r * 0.96, y = ground(px, pz);
+      puff(px, pz, [0.3, 0.19, 0.11], R(0.7, 1.4), { vy: R(0.3, 1), a: 0.5, life: R(0.8, 1.6), fadeIn: 0.1 });
+      fx.chunks(px, y + 0.1, pz, 1, 2.4, 0x3a2418, 0.11, { life: 1.6 });
+    });
   }
 
   function furrow(line, halfWidth, fill, hold) {

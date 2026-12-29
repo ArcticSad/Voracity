@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { UNITS } from '../config/units.js';
 import { getUnitModel } from './models.js';
 import { perceives } from '../sim/signatures.js';
-import { createCreatureMaterial } from './models/material.js';
+import { createCreatureMaterial, createSilhouetteMaterial } from './models/material.js';
 import { Pool, createOverlay, teamColors, selectionOf, cull } from './models/pool.js';
 
 const HOVER = 2;
@@ -24,7 +24,7 @@ export function createUnitsView(ctx, world) {
   const blotMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vUv; void main(){ float a = 0.55 * (1.0 - smoothstep(0.25, 1.0, length(vUv))); gl_FragColor = vec4(0.015, 0.008, 0.004, a); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ float a = 0.34 * (1.0 - smoothstep(0.25, 1.0, length(vUv))); gl_FragColor = vec4(0.015, 0.008, 0.004, a); }',
   });
   const blots = new THREE.InstancedMesh(blotGeo, blotMat, 256);
   blots.frustumCulled = false; blots.count = 0; blots.renderOrder = -1;
@@ -73,7 +73,8 @@ export function createUnitsView(ctx, world) {
     if (!e) {
       const model = getUnitModel(kind);
       const { material, depth } = createCreatureMaterial({ gait: model.gait, neck: model.neck, ghost, time });
-      pools.set(key, e = { model, material, depth, pool: new Pool(scene, model.geometry, material, depth, 32) });
+      const sil = ghost ? null : createSilhouetteMaterial({ gait: model.gait, neck: model.neck, time });
+      pools.set(key, e = { model, material, depth, sil, pool: new Pool(scene, model.geometry, material, depth, 32, sil) });
       e.pool.setLod(level);
       e.pool.begin();
     }
@@ -267,7 +268,7 @@ export function createUnitsView(ctx, world) {
   return {
     update, onEvent,
     dispose() {
-      for (const e of pools.values()) { e.pool.dispose(); e.material.dispose(); e.depth.dispose(); }
+      for (const e of pools.values()) { e.pool.dispose(); e.material.dispose(); e.depth.dispose(); e.sil?.dispose(); }
       pools.clear(); state.clear(); births.clear(); corpses.length = 0;
       scene.remove(dropMesh); dropGeo.dispose(); dropMat.dispose(); dropMesh.dispose();
       overlay.dispose();

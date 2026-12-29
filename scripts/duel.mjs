@@ -110,6 +110,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
   return {
     seed, biome, a, b,
     winner: world.winner,
+    withered: world.endedBy === 'wither',
     winnerStrain: world.winner < 0 ? 'draw' : [a, b][world.winner],
     duration: +(world.time / 60).toFixed(1),
     firstWave: ais.map((x) => x.debug.army.log.firstWave && Math.round(x.debug.army.log.firstWave)),
