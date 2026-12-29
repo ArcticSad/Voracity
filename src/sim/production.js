@@ -60,7 +60,7 @@ function stepExtractor(world, b, dt) {
   b.working = b.inv[r] < EXTRACT_BUFFER;
   b.stall = b.working ? null : 'blocked';
   if (b.working) {
-    b.craft += BUILDINGS[b.kind].rate * n * mul(world.teams[b.team], 'extract.rate') * dt;
+    b.craft += BUILDINGS[b.kind].rate * (r === RI.biomass ? 1.2 : 1) * n * mul(world.teams[b.team], 'extract.rate') * dt;
     while (b.craft >= 1 - 1e-9) {
       b.craft -= 1;
       const got = yieldFor(world, b, 1);

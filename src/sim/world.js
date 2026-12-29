@@ -25,7 +25,17 @@ export const DT = 1 / 20;
 export const EVENT_CAP = 4000;
 const DEFAULT_START = { biomass: 220, calcite: 80 };
 /** The stalemate breaker: from `at` the Hearts stop mending, organs soften and hatcheries quicken. */
-export const QUICKENING = { at: 14 * 60, organDamage: 0.12, hatchRate: 1.25, witherAt: 17 * 60, wither: 0.008 };
+export const QUICKENING = {
+  organDamage: 0.12, hatchRate: 1.25, witherAfter: 3 * 60, wither: 0.008,
+  // [up to this difficulty, seconds into the battle]: early regions are cut short soonest
+  at: [[0.9, 11 * 60], [1.4, 12.5 * 60], [Infinity, 14 * 60]],
+};
+export const quickeningAt = (difficulty) => QUICKENING.at.find(([d]) => difficulty <= d)[1];
+/** A rival in the first regions has a thinner Heart and weaker organ guns; whole from 1.05. */
+function frailty(d) {
+  const f = Math.max(0, Math.min(1, (d - 0.85) / 0.2));
+  return { heart: 0.68 + 0.32 * f, turret: 0.75 + 0.25 * f };
+}
 
 function makeTeam(id, kind, strain) {
   return {
@@ -48,6 +58,8 @@ export class World {
     this.seed = seed;
     this.biome = biome;
     this.difficulty = difficulty;
+    this.quickenAt = quickeningAt(difficulty);
+    this.witherAt = this.quickenAt + QUICKENING.witherAfter;
     this.tick = 0;
     this.time = 0;
     this.over = false;
@@ -85,6 +97,7 @@ export class World {
       const skill = opts.skill?.[team.id] ?? difficulty;
       team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 0.67 + (skill - 0.8) * 0.65)) : 1; // 0.8 at difficulty 1, whole from 1.3
       team.might = team.kind === 'ai' && team.id === 1 ? rivalMight(skill) : 1;
+      team.frail = team.kind === 'ai' && team.id === 1 ? frailty(skill) : null;
       recompute(this, team.id);
       // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
       if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
@@ -175,8 +188,8 @@ export class World {
     const cmds = this.cmds;
     this.cmds = [];
     for (const [teamId, cmd] of cmds) this.runCommand(teamId, cmd);
-    if (!this.quickening && this.time >= QUICKENING.at) this.quicken();
-    if (this.time >= QUICKENING.witherAt) this.wither(DT);
+    if (!this.quickening && this.time >= this.quickenAt) this.quicken();
+    if (this.time >= this.witherAt) this.wither(DT);
     build.stepGrowth(this, DT);
     stepPsyche(this);
     stepProduction(this, DT);
@@ -211,7 +224,7 @@ export class World {
     }
     const weak = a.hp / a.maxHp < b.hp / b.maxHp ? a : b;
     weak.hp -= weak.maxHp * QUICKENING.wither * dt;
-    if (weak.hp <= 0) { weak.hp = 0; killBuilding(this, weak, 1 - weak.team); }
+    if (weak.hp <= 0) { weak.hp = 0; this.endedBy = 'wither'; killBuilding(this, weak, 1 - weak.team); }
   }
 
   checkWin() {

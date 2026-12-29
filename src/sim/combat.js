@@ -200,7 +200,9 @@ export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
-  if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - QUICKENING.at) / 60;
+  if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - world.quickenAt) / 60;
+  // a thin early Heart still has its shell while it is young: no rush ends a battle
+  if (b.kind === 'heart' && world.time < 480 && world.teams[b.team]?.frail?.heart < 1) dmg *= 0.45;
   b.hp -= dmg;
   b.hurtAt = world.time;
   const c = cache(world);

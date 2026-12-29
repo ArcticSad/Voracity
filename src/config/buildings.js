@@ -8,7 +8,7 @@ export const BUILDINGS = {
     creepRadius: 13, storage: 3000, income: { biomass: 1.5 }, sight: 14,
     // a mind with few bodies left feeds them faster
     desperate: { psyche: 10, biomass: 3 }, homeGuard: { radius: 18, taken: 0.85 },
-    turret: { dmg: 16, range: 8, cd: 0.6, aoe: 0.8, minRange: 0, hitsAir: true, ground: true, proj: 'spine' },
+    turret: { dmg: 14, range: 8, cd: 0.6, aoe: 0.5, minRange: 0, hitsAir: true, ground: true, proj: 'spine' },
   },
   vein: {
     name: 'Vein', desc: 'Carries matter in the direction it faces, 8 items a second.',

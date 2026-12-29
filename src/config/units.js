@@ -7,7 +7,7 @@ const u = (o) => ({
 export const UNITS = {
   skitter: u({ name: 'Skitter', desc: 'Cheap fast biter. Strength in number.', hp: 45, dmg: 7, range: 0.6, cd: 0.7, speed: 3.7, radius: 0.28, psyche: 1, sight: 7, cost: { biomass: 8 }, time: 3.5 }),
   quill: u({ name: 'Quillback', desc: 'Throws barbs at ground and air.', hp: 55, dmg: 11, range: 5.5, cd: 1.3, speed: 2.8, radius: 0.33, psyche: 1, sight: 8, cost: { biomass: 7, calcite: 4 }, time: 5, proj: 'quill', hitsAir: true }),
-  ravager: u({ name: 'Ravager', desc: 'Plated brute that soaks and rends.', hp: 320, dmg: 24, range: 0.9, cd: 1.2, speed: 2.5, armor: 3, radius: 0.55, psyche: 3, sight: 7, cost: { biomass: 14, chitin: 9 }, time: 11, tier: 2 }),
+  ravager: u({ name: 'Ravager', desc: 'Plated brute that soaks and rends.', hp: 320, dmg: 24, range: 0.9, cd: 1.2, speed: 2.5, armor: 3, radius: 0.55, psyche: 3, sight: 7, cost: { biomass: 11, chitin: 9 }, time: 11, tier: 2 }),
   bombard: u({ name: 'Bombard', desc: 'Long-range bile siege. Ruinous to organs.', hp: 140, dmg: 45, range: 10, cd: 3.5, speed: 1.8, radius: 0.55, psyche: 3, sight: 10, cost: { chitin: 6, acid: 8 }, time: 15, aoe: 1.6, minRange: 3, vsBuilding: 1.75, proj: 'bile', tier: 2 }),
   stinger: u({ name: 'Stinger', desc: 'Winged harrier that stings from above.', hp: 90, dmg: 9, range: 3, cd: 0.8, speed: 4.6, radius: 0.4, psyche: 2, sight: 9, cost: { biomass: 8, neurogel: 5 }, time: 9, fly: true, proj: 'sting', hitsAir: true, tier: 2 }),
   weaver: u({ name: 'Weaver', desc: 'Knits wounded kin back together.', hp: 110, dmg: 0, range: 4.5, cd: 1, speed: 2.8, radius: 0.4, psyche: 2, sight: 8, cost: { neurogel: 7 }, time: 11, heal: 10, tier: 2 }),
@@ -26,7 +26,7 @@ export const UNITS = {
  * How hard the computer rival's bodies hit and hold, by difficulty: [difficulty, factor], linear between.
  * The knob that sets the win rate of each run layer (scripts/duel.mjs --layer).
  */
-export const RIVAL_MIGHT = [[0.7, 1.02], [0.85, 1.09], [1.05, 1.01], [1.25, 1.13], [1.5, 1.27], [1.9, 1.06]];
+export const RIVAL_MIGHT = [[0.7, 1.33], [0.85, 1.11], [1.05, 1.01], [1.25, 1.18], [1.5, 1.29], [1.9, 1.11]];
 export function rivalMight(d) {
   const t = RIVAL_MIGHT;
   if (d <= t[0][0]) return t[0][1];

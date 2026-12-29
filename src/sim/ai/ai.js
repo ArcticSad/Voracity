@@ -114,7 +114,8 @@ export function createAI(world, teamId, opts = {}) {
         budget--;
         for (const r in cost) reserved[r] = (reserved[r] ?? 0) + cost[r];
       }
-      if (hopeless) {
+      // turrets lost late in a battle stay lost
+      if (hopeless || (p.kind === 'spine' && world.time > 480)) {
         if (p.key) bad.set(p.key, world.time);
         drop(p);
       }
@@ -266,7 +267,7 @@ export function createAI(world, teamId, opts = {}) {
 
     const spines = count('spine');
     const wantSpines = Math.round(params.turtle * 2) + (army.threat ? 2 : 0); // besides the one every Heart starts with
-    if (spines < Math.min(wantSpines, 3) && (t < 780 || army.threat) && (t > 200 - params.turtle * 80 || army.threat)) {
+    if (spines < Math.min(wantSpines, 2) && (t < 780 || army.threat) && (t > 200 - params.turtle * 80 || army.threat)) {
       add(army.threat ? 92 : 54 + params.turtle * 20, 'spine', nearGoal('spine', () => (army.threat && spines % 2 === 0 ? army.threat : army.rallyPoint())));
     }
 
@@ -331,7 +332,7 @@ export function createAI(world, teamId, opts = {}) {
       else if (t > pauseUntil) { pauseReady = t + 45; pauseUntil = 0; lacking = []; }
     } else pauseUntil = 0;
     // with plate in store and no meat to go with it, the cheap broods wait: brutes are worth far more
-    const brutes = pool('biomass') < 45 && !army.threat && projects.some((p) => (p.role === 'ravager' && pool('chitin') > 60)
+    const brutes = pool('biomass') < (pool('chitin') > 80 ? 110 : 45) && !army.threat && projects.some((p) => (p.role === 'ravager' && pool('chitin') > 60)
       || (p.role === 'stinger' && pool('neurogel') > 60));
     const plate = pool('chitin');
     glut = plate > 140 || (glut && plate > 60);
@@ -345,7 +346,7 @@ export function createAI(world, teamId, opts = {}) {
     for (const u of army.mine) if (u.kind === 'skitter' || u.kind === 'quill') fry++;
     const crowded = !army.threat && t > 540 && fry > team.psycheCap * 0.4 && done('warden') > 0;
     // a gentle rival keeps its mind small: 22 psyche of bodies early, 40 later
-    const room = t < 480 ? 22 : t < 780 ? 40 : 60;
+    const room = t < 480 ? 30 : t < 780 ? 40 : 60;
     const full = gentle > 0 && (world.used?.[teamId] ?? team.psyche) >= room + (1 - gentle) * 60;
     // a mind with room to spare and matter banked feeds its broods before its ambitions
     const thin = t > 420 && team.psyche < team.psycheCap * 0.6;

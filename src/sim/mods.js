@@ -43,6 +43,8 @@ export function recompute(world, teamId) {
 
   if (team.might && team.might !== 1) for (const k of ['unit.hp', 'unit.dmg']) mods.mul[k] = (mods.mul[k] ?? 1) * team.might;
 
+  if (team.frail) mods.mul['turret.dmg'] = (mods.mul['turret.dmg'] ?? 1) * team.frail.turret;
+
   team.mods = mods;
   team.flags = flags;
   const old = team.powers ?? [];
@@ -58,7 +60,7 @@ export function recompute(world, teamId) {
   }
   for (const b of world.buildings?.values() ?? []) {
     if (b.team === team.id && BUILDINGS[b.kind]) // a gentle rival's Heart is as stout as any: a rush must not end a run early
-      rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp') * (b.hpMul ?? 1) / (b.kind === 'heart' && team.soft < 1 ? team.soft : 1));
+      rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp') * (b.hpMul ?? 1) / (b.kind === 'heart' && team.soft < 1 ? team.soft : 1) * (b.kind === 'heart' ? team.frail?.heart ?? 1 : 1));
   }
 }
 

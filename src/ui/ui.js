@@ -11,7 +11,7 @@ import { createOnboarding } from './onboarding.js';
 import { createScreens } from './screens.js';
 import { createOverlay } from './overlay.js';
 import { createRival } from './rival.js';
-import { weaker, whose, WARN_AT } from './wither.js';
+import { weaker, whose, warnAt } from './wither.js';
 import { loadSettings } from '../meta/save.js';
 
 /** grows with the window so 1440p and 4K keep the 900p proportions; narrow windows hold it back */
@@ -186,7 +186,7 @@ export function createUI(game) {
       boons.update();
       watch(world);
       // one minute's notice, with time still to change the answer
-      if (world.time >= WARN_AT && world.time < WARN_AT + 30 && warned !== world) {
+      if (world.time >= warnAt(world) && world.time < warnAt(world) + 30 && warned !== world) {
         const w = weaker(world, game.local || 0);
         if (w) {
           warned = world;

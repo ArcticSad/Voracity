@@ -1,8 +1,7 @@
-// The last word on a long battle: from 17:00 the weaker Heart withers. Which one that is, as the sim reads it.
-import { QUICKENING } from '../sim/world.js';
+// The last word on a long battle: in the end the weaker Heart withers. Which one that is, as the sim reads it.
 import { fmtTime } from './dom.js';
 
-export const WARN_AT = QUICKENING.witherAt - 60;
+export const warnAt = (world) => world.witherAt - 60;
 export const RULE = 'The weaker Heart is the one with the smaller share of its health left. On a tie, the rival\'s.';
 
 /** {mine, weak, you, them} with health in whole percent, or null while a Heart is missing */
@@ -19,7 +18,7 @@ export const whose = (w) => (w.mine ? 'yours' : "the rival's");
 
 export function markText(world, me) {
   const w = weaker(world, me);
-  if (!w || world.time < QUICKENING.at) return 'Quickening';
-  const when = world.time >= QUICKENING.witherAt ? 'Withering' : `Withers ${fmtTime(QUICKENING.witherAt)}`;
+  if (!w || world.time < world.quickenAt) return 'Quickening';
+  const when = world.time >= world.witherAt ? 'Withering' : `Withers ${fmtTime(world.witherAt)}`;
   return `${when}: ${whose(w)} (you ${w.you}%, rival ${w.them}%)`;
 }
