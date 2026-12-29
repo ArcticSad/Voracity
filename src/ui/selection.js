@@ -2,8 +2,18 @@ import { el, btn, text, toggle, width, keyed, show, cap } from './dom.js';
 import { BUILDINGS, UNITS, RES, resName, recipeOf, makesOf, costList } from './cfg.js';
 import { resIcon } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
+import { createMeter, needsOf } from './flow.js';
 
 const short = (list) => list.map(resName).join(' and ').toLowerCase();
+
+/** anything beside a siphon that could take its matter */
+function hasOutlet(world, b) {
+  return [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => {
+    const t = world.buildings.get(world.occ[(b.y + dy) * world.W + b.x + dx]);
+    const cat = t && t.team === b.team ? BUILDINGS[t.kind].cat : null;
+    return cat === 'refine' || cat === 'hatch' || (cat === 'logistics' && t.kind !== 'siphon' && !(t.kind === 'vein' && t.x + [1, 0, -1, 0][t.rot] === b.x && t.y + [0, 1, 0, -1][t.rot] === b.y));
+  });
+}
 
 /** Plain-language state of an organ: [text, severity] */
 export function organStatus(world, b) {
@@ -35,6 +45,7 @@ export function organStatus(world, b) {
   }
   if (b.kind === 'siphon') {
     if (!b.res && b.res !== 0) return ['Idle: choose what to draw', 'warn'];
+    if (!hasOutlet(world, b)) return ['Blocked: drag a vein out of it', 'warn'];
     const id = typeof b.res === 'number' ? RES[b.res] : b.res;
     if ((team.pool[RES.indexOf(id)] || 0) < 1) return [`Starved: reserves hold no ${resName(id).toLowerCase()}`, 'bad'];
     return [`Drawing ${resName(id).toLowerCase()} from the Heart`, 'ok'];
@@ -47,6 +58,8 @@ export function organStatus(world, b) {
 export function createSelection(game) {
   const node = el('section', { class: 'sel panel', hidden: true, 'aria-label': 'Selection' });
   let live = null; // updater for the current layout
+  const meter = createMeter();
+  let metered = null;
   const issue = (c) => game.issue(c);
   const world = () => game.world;
   const local = () => game.local || 0;
@@ -69,14 +82,14 @@ export function createSelection(game) {
     const mine = t.team === local();
     const hpBar = el('i'), hpTxt = el('span', 'num');
     const status = el('div', 'status'), prog = el('i'), progWrap = el('div', 'bar craft', prog);
-    const inv = el('div', 'inv');
+    const inv = el('div', 'inv'), supply = el('div', 'supply num');
     const extra = el('div', 'extra');
     const head = el('div', 'sel-id', portraitNode(game, t.kind, def.name),
       el('div', 'sel-hp', el('div', 'bar hp', hpBar), hpTxt));
     const body = el('div', 'sel-body',
       el('h2', null, def.name, t.team === 2 ? el('em', 'foe', 'wild') : mine ? '' : el('em', 'foe', 'rival')),
       el('p', 'desc', def.desc || ''),
-      isUnit ? statLine(def, [['Psyche', def.psyche || 0]]) : el('div', null, status, progWrap, inv, recipeNode(def) || ''),
+      isUnit ? statLine(def, [['Psyche', def.psyche || 0]]) : el('div', null, status, progWrap, supply, inv, makesOf(t.kind) ? '' : recipeNode(def) || ''),
       extra);
     if (mine && !isUnit) {
       const cat = def.cat;
@@ -118,7 +131,16 @@ export function createSelection(game) {
       const p = o.progress < 1 ? o.progress : o.craft;
       show(progWrap, mine && (o.progress < 1 || ['hatch', 'refine', 'extract'].includes(def.cat)));
       width(prog, p);
-      const held = mine && o.inv ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && t.kind !== 'heart') : [];
+      const needs = mine ? needsOf(o) : [];
+      const rows = needs.map(([r, n]) => {
+        const i = RES.indexOf(r), rate = meter.rate(o, i);
+        return [r, n, Math.floor(o.inv[i]), rate === null ? '…' : rate.toFixed(1)];
+      });
+      keyed(supply, rows.join(';') + o.make, () => rows.map(([r, n, have, rate]) =>
+        el('div', 'need' + (have < n ? ' short' : ''), el('span', { html: resIcon(r) }),
+          el('span', null, `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'} · holds ${have} · receiving ${rate}/s`))));
+      // machine outputs are the only stock not already listed above
+      const held = mine && o.inv && t.kind !== 'heart' ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && !needs.some(([r]) => r === e[0])) : [];
       keyed(inv, held.join(), () => held.map(([id, n]) => el('span', { class: 'c', title: resName(id), html: resIcon(id) }, el('span', 'num', n))));
       for (const b of extra.querySelectorAll('.brood')) toggle(b, 'on', (o.make || '') === b.dataset.k);
       const cur = typeof o.res === 'number' ? RES[o.res] : o.res;
@@ -158,6 +180,9 @@ export function createSelection(game) {
   }
 
   function update() {
+    const w = world();
+    if (w !== metered) { metered = w; meter.clear(); }
+    for (const b of w.buildings.values()) if (b.team === local() && (b.kind in BUILDINGS) && ['hatch', 'refine'].includes(BUILDINGS[b.kind].cat)) meter.sample(b, w.time);
     const list = [];
     for (const id of game.selection) {
       const t = thing(id);

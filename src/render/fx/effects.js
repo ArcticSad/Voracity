@@ -24,7 +24,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     const c = o.col, c1 = o.col1 || o.col;
     delete o.col; delete o.col1;
     return spawn({
-      x: x + ox, y: y + oy, z: z + oz, ground: ground(x + ox, z + oz), frame: frameOf(F.SMOKE, F.SMOKE_N),
+      x: x + ox, y: y + oy, z: z + oz, ground: ground(x + ox, z + oz), frame: Math.random() < 0.35 ? frameOf(F.DUST, F.DUST_N) : frameOf(F.SMOKE, F.SMOKE_N),
       rot: R(-0.5, 0.5), vrot: R(-0.25, 0.25),
       r: c[0] * shade, g: c[1] * shade, b: c[2] * shade, r1: c1[0] * shade, g1: c1[1] * shade, b1: c1[2] * shade, ...o,
     });
@@ -155,8 +155,8 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       for (let i = 0; i < 2; i++) {
         const ox = R(-w, w), oz = R(-w, w);
         puffAt(x, g + size * 0.25, z, ox, R(0, w), oz, w * 1.4, {
-          col, col1: [0.11, 0.095, 0.085], vx: ox * 0.4, vy: R(1.7, 2.7) * (1 - k * 0.35), vz: oz * 0.4, drag: 0.22, curl: 0.45, wind: 1,
-          s0: size * 0.22 * (1 - k * 0.3), s1: size * R(0.6, 0.95) * (1 - k * 0.2), life: R(3.6, 5.6), a: 0.9 * fade + 0.05,
+          col, col1: [0.075, 0.066, 0.062], vx: ox * 0.4, vy: R(1.7, 2.7) * (1 - k * 0.35), vz: oz * 0.4, drag: 0.22, curl: 0.45, wind: 1,
+          s0: size * 0.22 * (1 - k * 0.3), s1: size * R(0.6, 0.95) * (1 - k * 0.2), life: R(3.6, 5.6), a: (0.68 + Math.random() * 0.24) * fade + 0.05,
           heat: fire && i === 0 && Math.random() < 0.25 * (1 - k) ? 0.65 : 0, cool: 2.5, fadeIn: 0.07, hold: 0.45,
         });
       }
@@ -291,12 +291,12 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       });
     }
     spawn({ x, y: g + 0.3, z, frame: F.SPLAT, s0: r * 0.3, s1: r * 1.1, life: 0.3, rot: R(0, TAU), ground: g, a: 0.9, ...rgb(murk) });
-    for (let i = 0, n = Math.round(30 * Math.min(1.4, r)); i < n; i++) {
+    for (let i = 0, n = Math.round(17 * Math.min(1.4, r)); i < n; i++) {
       const a = R(0, TAU), e = Math.asin(Math.random()), d = Math.cbrt(Math.random()) * r * 0.5;
       const ox = Math.cos(a) * Math.cos(e) * d, oy = Math.sin(e) * d, oz = Math.sin(a) * Math.cos(e) * d;
       puffAt(x, g + r * 0.2, z, ox, oy, oz, r * 0.5, {
-        col: [0.1, 0.085, 0.035], col1: [0.25, 0.23, 0.14], vx: ox * R(1.5, 3.5), vy: oy * R(1, 2.5) + R(0.2, 0.9), vz: oz * R(1.5, 3.5),
-        drag: 2.4, curl: 0.45, wind: 0.5, s0: r * 0.18, s1: r * R(0.34, 0.62), life: R(1.8, 3.4), a: R(0.7, 0.95), age: -R(0, 0.12), hold: 0.3,
+        col: [0.045, 0.038, 0.014], col1: [0.11, 0.1, 0.062], frame: frameOf(Math.random() < 0.5 ? F.DUST : F.SMOKE, 2), vx: ox * R(1.5, 3.5), vy: oy * R(1, 2.5) + R(0.2, 0.9), vz: oz * R(1.5, 3.5), grav: -0.15,
+        drag: 2.4, curl: 0.45, wind: 0.5, s0: r * 0.15, s1: r * R(0.28, 0.52), life: R(1.4, 2.8), a: R(0.45, 0.75), age: -R(0, 0.12), hold: 0.25,
       });
     }
     emitters.add(x, z, 3.2, 12, k => {
@@ -314,12 +314,12 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
   function volatileBurst(x, z, r = 1.3) {
     const g = ground(x, z);
     flash(x, g + 0.4, z, r * 1.3, [2.6, 2, 0.35]);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 12; i++) {
       const a = R(0, TAU), e = R(0, 1.4), v = R(1, 4) * r;
       puffAt(x, g + 0.35, z, 0, 0, 0, r, {
         col: [0.1, 0.09, 0.025], col1: [0.2, 0.18, 0.07], vx: Math.cos(a) * Math.cos(e) * v, vy: Math.sin(e) * v, vz: Math.sin(a) * Math.cos(e) * v,
         drag: 4.5, grav: -0.3, curl: 0.6, frame: frameOf(F.FIRE, F.FIRE_N), s0: r * 0.25, s1: r * R(0.45, 0.75),
-        life: R(0.6, 1.8), heat: R(0.85, 1.3), cool: 2.2,
+        life: R(0.5, 1.4), heat: R(0.6, 1.0), cool: 3, a: 0.8,
       });
     }
     sparks(x, g + 0.4, z, 18, 5, [4, 3, 0.4], 0.04);
@@ -371,7 +371,7 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
       flash(x, g + 1, z, 2.5, [2.2, 0.25, 0.1]);
       for (let i = 0; i < 60; i++) {
         const a = i / 60 * TAU, d = r * R(0.85, 1.05);
-        spawn({ x, y: g + 0.3, z, vx: Math.cos(a) * d * 4, vz: Math.sin(a) * d * 4, drag: 4, frame: frameOf(F.DUST, F.DUST_N), s0: 0.2, s1: R(0.5, 1), life: R(0.5, 1.1), a: 0.5, ground: g, rot: R(0, TAU), ...rgb([0.38, 0.03, 0.015]) });
+        spawn({ x, y: g + 0.3, z, vx: Math.cos(a) * d * 4, vz: Math.sin(a) * d * 4, drag: 4, frame: frameOf(F.DUST, F.DUST_N), s0: 0.2, s1: R(0.5, 1), life: R(0.5, 1.1), a: 0.5, ground: g, rot: R(0, TAU), ...rgb([0.24, 0.022, 0.012]) });
       }
       for (let i = 0; i < 22; i++) {
         const a = R(0, TAU), d = Math.sqrt(Math.random()) * r;

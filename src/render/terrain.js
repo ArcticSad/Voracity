@@ -411,7 +411,7 @@ const GROUND_MAIN = `
     meat = mix(meat, vec3(0.062, 0.014, 0.018), smoothstep(0.45, 0.62, f3.g * 0.4 + d1.r * 0.6));
     meat *= 0.6 + 0.55 * f2.g + 0.35 * d1.r;
     // each hive's flesh takes its own hue, so borders between minds read at a glance
-    vec3 sat = max(mix(vec3(tl), tint, 1.25), vec3(0.002));
+    vec3 sat = max(mix(vec3(tl), tint, 1.35), vec3(0.002));
     vec3 hue = sat / max(tl, 0.04) * (0.02 + 0.085 * tl);
     meat = mix(meat, hue * (meat.r / 0.075), 0.75);
     // pale stretched membranes and dark crevices between them
@@ -454,7 +454,7 @@ const GROUND_MAIN = `
     vec2 fb = (f1.ba * 2.0 - 1.0) * 0.8 + unrot2(f2.ba * 2.0 - 1.0) * 0.4 + (f3.ba * 2.0 - 1.0) * 0.3;
     bump = mix(bump, (fb * (1.0 - memb * 0.5) * (1.0 - pus) + foldN + pusN) * (1.0 - far * 0.45), body);
     bump += fb * tendril * 0.5;
-    gEmit += tn * (vein * pulse * 0.014 + lip * 0.004) * body;
+    gEmit += tn * (vein * pulse * 0.02 + lip * (0.035 + 0.02 * pulse)) * body;
     rk *= 1.0 - body * 0.8;
   }
 
@@ -469,7 +469,7 @@ const GROUND_MAIN = `
     }
   }
 
-  gRough = clamp(gRough - uWet * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.4, 0.05, 1.0);
+  gRough = clamp(gRough - uWet * (1.0 - step(0.5, uIron) * 0.65) * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.4, 0.05, 1.0);
   vec3 nw = N + vec3(bump.x, 0.0, bump.y) * (0.55 + 0.45 * N.y);
   nw += rn * 0.8 * rk;
   gNormalW = normalize(nw);

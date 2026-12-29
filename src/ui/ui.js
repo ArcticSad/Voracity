@@ -9,6 +9,7 @@ import { createMinimap } from './minimap.js';
 import { createBoonScreen } from './boons.js';
 import { createOnboarding } from './onboarding.js';
 import { createScreens } from './screens.js';
+import { createOverlay } from './overlay.js';
 import { loadSettings } from '../meta/save.js';
 
 export function createUI(game) {
@@ -22,12 +23,14 @@ export function createUI(game) {
   const minimap = createMinimap(game);
   const boons = createBoonScreen(game);
   const guide = createOnboarding(game);
+  const overlay_ = createOverlay(game);
 
   const hudRoot = el('div', 'hud', hud.nodes, minimap.node, selection.node, build.node, guide.node);
   const screenRoot = el('div', 'screens');
   const overlayRoot = el('div', 'overlays');
   const toasts = el('div', { class: 'toasts', 'aria-live': 'polite' });
-  const root = el('div#vui', null, hudRoot, screenRoot, boons.node, overlayRoot, toasts);
+  const worldRoot = el('div', 'world', overlay_.node, overlay_.chooser);
+  const root = el('div#vui', null, worldRoot, hudRoot, screenRoot, boons.node, overlayRoot, toasts);
   document.body.append(root);
   hudRoot.addEventListener('contextmenu', (e) => e.preventDefault());
   // clicking a HUD button must not leave focus that swallows Space
@@ -64,13 +67,22 @@ export function createUI(game) {
     }
   }
 
+  /** at most two on screen, short-lived; rival evolutions share one line */
   function toast(msg, cls = '') {
-    for (const t of toasts.children) if (t.dataset.msg === msg) return;
-    const t = el('div', 'toast ' + cls, msg);
-    t.dataset.msg = msg;
-    toasts.append(t);
-    while (toasts.children.length > 4) toasts.firstChild.remove();
-    setTimeout(() => t.remove(), cls ? 6000 : 3200);
+    let t = [...toasts.children].find((c) => (cls === 'rival' ? c.classList.contains('rival') : c.dataset.msg === msg));
+    if (t && cls === 'rival') {
+      t._names.push(msg);
+      t.textContent = `The rival evolves: ${t._names.join(', ')}`;
+    } else if (t) return;
+    else {
+      t = el('div', 'toast ' + cls, cls === 'rival' ? `The rival evolves: ${msg}` : msg);
+      t.dataset.msg = msg;
+      t._names = [msg];
+      toasts.append(t);
+      while (toasts.children.length > 2) toasts.firstChild.remove();
+    }
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm' ? 3000 : 2200);
   }
 
   function alert(x, y, msg) {
@@ -97,9 +109,7 @@ export function createUI(game) {
     const rival = world.teams[1];
     if (rival?.boons.length > rivalSeen) {
       for (const id of rival.boons.slice(rivalSeen)) {
-        const b = BOONS[id];
-        const name = STRAINS[rival.strain?.id || rival.strain]?.name || 'The rival';
-        if (b) toast(`${name} evolves: ${b.name}. ${b.desc}`, 'rival');
+        if (BOONS[id]) toast(BOONS[id].name, 'rival');
       }
       rivalSeen = rival.boons.length;
     }
@@ -110,6 +120,7 @@ export function createUI(game) {
     organHp = new Map();
     rivalSeen = world.teams[1]?.boons.length || 0;
     toasts.replaceChildren();
+    overlay_.reset();
     boons.close();
     selection.node._sig = null;
     game.lastAlert = null;
@@ -125,6 +136,7 @@ export function createUI(game) {
       screen = name;
       const inBattle = name === 'battle';
       show(hudRoot, inBattle);
+      show(worldRoot, inBattle);
       screenRoot.replaceChildren();
       if (!inBattle) {
         boons.close();
@@ -145,6 +157,7 @@ export function createUI(game) {
       if (screen !== 'battle' || !world) return;
       if (world !== battleWorld) newBattle(world);
       minimap.update();
+      overlay_.update();
       const now = performance.now();
       if (now - last < 100) return;
       last = now;
@@ -156,6 +169,8 @@ export function createUI(game) {
       watch(world);
     },
     toast,
+    mark: (x, y, type) => overlay_.mark(x, y, type),
+    askSiphon: (x, y, res) => overlay_.askSiphon(x, y, res),
     /** optional: feed drained world events for richer alerts */
     event(e) {
       const me = game.local || 0;
@@ -206,5 +221,6 @@ export function createUI(game) {
   }, true);
 
   show(hudRoot, false);
+  show(worldRoot, false);
   return ui;
 }

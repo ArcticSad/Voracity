@@ -10,8 +10,8 @@ const biomeMods = import.meta.glob('../config/biomes.js', { eager: true });
 const FALLBACK = {
   dunes: { ground: ['#b98a50', '#d2a768', '#96683c'], rock: '#8c6444', sun: { color: '#ffd6a0', intensity: 3.4, elev: 30, azim: 130 }, sky: '#9fb4cc', fog: '#c9a77a' },
   boneflats: { ground: ['#b8ad98', '#cfc6b2', '#8f8270'], rock: '#8d8272', sun: { color: '#ffe2bc', intensity: 3.0, elev: 32, azim: 140 }, sky: '#a8b8c8', fog: '#c8bfae' },
-  redmarsh: { ground: ['#51402a', '#5c4c33', '#302820'], rock: '#4c4a3c', sun: { color: '#ffc28a', intensity: 3.4, elev: 27, azim: 120 }, sky: '#8a8a9a', fog: '#7a4a38' },
-  fungal: { ground: ['#6e6434', '#8a7a3c', '#474422'], rock: '#645a44', sun: { color: '#ffdc9c', intensity: 3.2, elev: 31, azim: 135 }, sky: '#90a89c', fog: '#8a8a58' },
+  redmarsh: { ground: ['#4e3526', '#5a422e', '#2c1f19'], rock: '#453c31', sun: { color: '#ffc28a', intensity: 3.4, elev: 27, azim: 120 }, sky: '#8a8a9a', fog: '#7a4a38' },
+  fungal: { ground: ['#80602e', '#96723a', '#503a20'], rock: '#645a44', sun: { color: '#ffdc9c', intensity: 3.2, elev: 31, azim: 135 }, sky: '#90a89c', fog: '#8a8a58' },
   caldera: { ground: ['#2c2724', '#3d3530', '#191615'], rock: '#3a3230', sun: { color: '#ffb676', intensity: 3.8, elev: 26, azim: 125 }, sky: '#8088a0', fog: '#4a3a34' },
 };
 

@@ -1,7 +1,24 @@
 // Classic RTS input. Owns selection, placement mode, the vein tool and targeted orders.
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, POWERS } from '../ui/cfg.js';
-import { findVeinPath } from './veinpath.js';
+import { planVein } from './veinpath.js';
+import { suggestRes } from '../ui/flow.js';
+import { mul } from '../ui/cfg.js';
+
+const cursor = (body, x, y, fallback) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>${body}</svg>`)}") ${x} ${y}, ${fallback}`;
+const ring = (c) => `<circle cx='16' cy='16' r='9' fill='none' stroke='#140a07' stroke-width='5'/><circle cx='16' cy='16' r='9' fill='none' stroke='${c}' stroke-width='2.5'/>`;
+const CURSORS = {
+  default: 'default',
+  pick: 'pointer',
+  attack: cursor(`${ring('#ff6a52')}<path d='M16 2v10M16 20v10M2 16h10M20 16h10' stroke='#ff6a52' stroke-width='2.5'/>`, 16, 16, 'crosshair'),
+  move: cursor(`${ring('#b6ec6a')}<circle cx='16' cy='16' r='2.5' fill='#b6ec6a'/>`, 16, 16, 'crosshair'),
+  target: 'crosshair',
+  invalid: cursor(`${ring('#ff6a52')}<path d='M10 10l12 12' stroke='#ff6a52' stroke-width='3'/>`, 16, 16, 'not-allowed'),
+  build: 'cell',
+};
+const BELTLIKE = new Set(['vein', 'crossvein', 'ganglion', 'valve', 'tendon']);
+const DRAG_SOURCES = new Set(['extract', 'refine']);
 
 export function createControls(game) {
   const me = () => game.local || 0;
@@ -10,8 +27,9 @@ export function createControls(game) {
   let mode = null; // null | 'place' | 'vein' | 'attack' | 'rally' | 'power'
   let powerId = null;
   let mouse = { x: innerWidth / 2, y: innerHeight / 2, in: false };
-  let drag = null; // {kind:'box'|'vein'|'pan'|'paint', ...}
-  let ghostKey = '', veinCells = [];
+  let drag = null; // {kind:'box'|'vein'|'pan'|'paint'|'erase', ...}
+  let ghostKey = '', plan = null;
+  let preview = null; // read by the on-screen overlay
   let lastClick = { t: 0, id: null }, lastRecall = { t: 0, n: null };
   const held = new Set();
   const boxEl = document.createElement('div');
@@ -71,7 +89,7 @@ export function createControls(game) {
   }
 
   // ---- modes ----
-  function clearGhost() { ghostKey = ''; veinCells = []; game.buildingsView?.setGhost?.(null); }
+  function clearGhost() { ghostKey = ''; plan = null; preview = null; game.buildingsView?.setGhost?.(null); }
   function cancel() {
     if (!mode) return false;
     mode = null; powerId = null; drag = null;
@@ -80,9 +98,27 @@ export function createControls(game) {
     setCursor();
     return true;
   }
-  function setCursor() {
+  function setCursor(name) {
     const el = dom();
-    if (el) el.style.cursor = mode === 'attack' || mode === 'power' || mode === 'rally' ? 'crosshair' : mode ? 'cell' : 'default';
+    if (!el) return;
+    const c = CURSORS[name || (mode === 'attack' ? 'attack' : mode === 'power' || mode === 'rally' ? 'target' : mode ? 'build' : 'default')];
+    if (el._cursor !== c) { el._cursor = c; el.style.cursor = c; }
+  }
+  /** pick a cursor from what is under the mouse */
+  function hoverCursor() {
+    if (mode === 'place') return setCursor(preview && !preview.ok ? 'invalid' : 'build');
+    if (mode === 'vein') return setCursor(preview && !preview.ok ? 'invalid' : 'build');
+    if (mode) return setCursor();
+    if (!mouse.in || drag) return setCursor('default');
+    const g = ground();
+    if (!g) return setCursor('default');
+    const t = pickAt(g);
+    if (myUnits().length) {
+      if (t && t.team !== me()) return setCursor('attack');
+      const w = game.world, i = Math.floor(g.y) * w.W + Math.floor(g.x);
+      return setCursor(w.map.tile[i] ? 'invalid' : 'move');
+    }
+    setCursor(t ? 'pick' : 'default');
   }
   function enter(m) { cancel(); mode = m; setCursor(); }
   function place(kind) {
@@ -110,40 +146,97 @@ export function createControls(game) {
     const d = BUILDINGS[game.placement.kind];
     return { x: Math.round(g.x - d.size / 2), y: Math.round(g.y - d.size / 2) };
   }
+  const tileOf = (g) => [Math.floor(g.x), Math.floor(g.y)];
+  const organAt = (tx, ty) => {
+    const w = game.world;
+    return tx >= 0 && ty >= 0 && tx < w.W && ty < w.H ? w.buildings.get(w.occ[ty * w.W + tx]) : null;
+  };
+  function veinPlan(sx, sy, tx, ty) {
+    const team = game.world.teams[me()];
+    return planVein(game.world, me(), sx, sy, tx, ty, team.pool[0], mul(team, 'build.cost'));
+  }
   function updateGhost() {
     if (!game.placement || !game.world) return;
     const g = mouse.in ? ground() : null;
+    if (!g) return;
+    const w = game.world, pool = w.teams[me()].pool;
     if (mode === 'vein') {
-      if (!g) return;
-      const tx = Math.floor(g.x), ty = Math.floor(g.y);
-      const s = drag?.kind === 'vein' ? drag : { sx: tx, sy: ty };
-      const key = `v${s.sx},${s.sy},${tx},${ty},${game.world.buildings.size}`;
+      const [tx, ty] = tileOf(g);
+      const s = drag?.kind === 'vein' ? drag : null;
+      const key = `v${s?.sx},${s?.sy},${tx},${ty},${w.topo},${Math.floor(pool[0])},${drag?.kind}`;
       if (key === ghostKey) return;
       ghostKey = key;
-      veinCells = drag ? findVeinPath(game.world, me(), s.sx, s.sy, tx, ty) : [[tx, ty]];
-      game.buildingsView?.setGhost?.({ cells: veinCells });
+      if (s && (tx !== s.sx || ty !== s.sy)) {
+        plan = veinPlan(s.sx, s.sy, tx, ty);
+        preview = { type: 'vein', ...plan };
+        game.buildingsView?.setGhost?.(plan.ok ? { cells: plan.cells.map((c) => [c.x, c.y]) } : null);
+      } else {
+        plan = null;
+        const b = organAt(tx, ty);
+        const hover = b && b.team === me() ? b : null;
+        preview = { type: 'veinHover', x: tx, y: ty, rot: game.placement.rot, on: hover?.kind || null, erasing: drag?.kind === 'erase', ok: !w.map.tile[ty * w.W + tx] };
+        game.buildingsView?.setGhost?.(hover || drag?.kind === 'erase' ? null : { cells: [[tx, ty]] });
+      }
     } else if (mode === 'place') {
-      if (!g) return;
       const { kind, rot } = game.placement;
       const { x, y } = placementAt(g);
-      const ok = game.world.canPlace(me(), kind, x, y, rot).ok;
-      const key = `p${kind},${x},${y},${rot},${ok}`;
+      const check = w.canPlace(me(), kind, x, y, rot);
+      const def = BUILDINGS[kind];
+      let ores = 0, ore = 0;
+      if (def.ores) {
+        for (let j = 0; j < def.size; j++) for (let i = 0; i < def.size; i++) {
+          const o = w.map.ore[(y + j) * w.W + x + i];
+          if (def.ores.includes(o)) { ores++; ore = o; }
+        }
+      }
+      const res = kind === 'siphon' ? suggestRes(w, me(), x + 0.5, y + 0.5) : null;
+      preview = { type: 'place', kind, x, y, size: def.size, ok: check.ok, reason: check.reason, ores, ore, res };
+      const key = `p${kind},${x},${y},${rot},${check.ok}`;
       if (key === ghostKey) return;
       ghostKey = key;
-      game.buildingsView?.setGhost?.({ kind, x, y, rot, ok });
+      game.buildingsView?.setGhost?.({ kind, x, y, rot, ok: check.ok });
     }
   }
   function tryBuild(g, quiet) {
-    const { kind, rot, res } = game.placement;
+    const { kind, rot } = game.placement;
+    let { res } = game.placement;
     const { x, y } = placementAt(g);
     const check = game.world.canPlace(me(), kind, x, y, rot);
     if (!check.ok) {
       if (!quiet) { sound('deny'); game.ui?.toast?.(check.reason || 'Cannot grow there'); }
       return false;
     }
+    if (kind === 'siphon') res = suggestRes(game.world, me(), x + 0.5, y + 0.5);
     game.issue({ t: 'build', kind, x, y, rot, res });
+    if (kind === 'siphon') game.ui?.askSiphon?.(x, y, res);
     sound('place');
     return true;
+  }
+  /** grow what the preview shows */
+  function commitVein(p) {
+    if (!p.path.length) { sound('deny'); game.ui?.toast?.(`No vein: ${p.reason || 'no route'}`); return; }
+    if (p.ganglion) game.issue({ t: 'build', kind: 'ganglion', x: p.ganglion[0], y: p.ganglion[1], rot: 0 });
+    game.issue({ t: 'veinPath', cells: p.path });
+    if (!p.ok) game.ui?.toast?.(p.reason);
+    sound('place');
+  }
+  /** a click without a drag: turn the vein under it, or lay a single one */
+  function clickVein(tx, ty) {
+    const b = organAt(tx, ty);
+    if (b && b.team === me() && (b.kind === 'vein' || b.kind === 'valve')) { game.issue({ t: 'aim', id: b.id, rot: b.rot + 1 }); sound('click'); }
+    else if (!b) {
+      const check = game.world.canPlace(me(), 'vein', tx, ty, game.placement.rot);
+      if (check.ok) { game.issue({ t: 'build', kind: 'vein', x: tx, y: ty, rot: game.placement.rot }); sound('place'); }
+      else { sound('deny'); game.ui?.toast?.(check.reason); }
+    }
+  }
+  function eraseAt(g) {
+    const [tx, ty] = tileOf(g);
+    const b = organAt(tx, ty);
+    if (!b || b.team !== me() || !BELTLIKE.has(b.kind) || drag.done.has(b.id)) return;
+    drag.done.add(b.id);
+    game.issue({ t: 'demolish', ids: [b.id] });
+    sound('demolish');
   }
 
   // ---- orders ----
@@ -155,7 +248,11 @@ export function createControls(game) {
       else game.issue({ t: 'move', units, x, y, queue });
     }
     if (hatch.length) game.issue({ t: 'rally', ids: hatch, x, y });
-    if (units.length || hatch.length) sound('order');
+    if (units.length || hatch.length) {
+      sound('order');
+      const foe = units.length && target && target.team !== me();
+      game.ui?.mark?.(foe ? target.cx ?? target.x : x, foe ? target.cy ?? target.y : y, foe ? 'attack' : units.length ? 'move' : 'rally');
+    }
   }
   /** resolve a pending targeted order (attack-move, rally, power) */
   function targetAt(x, y, keep) {
@@ -163,9 +260,11 @@ export function createControls(game) {
       const units = myUnits(), target = pickAt({ x, y });
       if (target && target.team !== me()) game.issue({ t: 'attack', units, target: target.id, queue: keep });
       else game.issue({ t: 'amove', units, x, y, queue: keep });
+      game.ui?.mark?.(x, y, 'attack');
     } else if (mode === 'rally') game.issue({ t: 'rally', ids: myHatcheries(), x, y });
     else if (mode === 'power') game.issue({ t: 'power', id: powerId, x, y });
     else return;
+    if (mode !== 'attack') game.ui?.mark?.(x, y, mode === 'rally' ? 'rally' : 'attack');
     sound('order');
     if (!keep || mode !== 'attack') cancel();
   }
@@ -181,13 +280,20 @@ export function createControls(game) {
     }
     const g = ground();
     if (e.button === 2) {
+      // in the vein tool, a right drag rips veins up; a plain right click puts the tool down
+      if (mode === 'vein') {
+        drag = { kind: 'erase', done: new Set(), x: e.clientX, y: e.clientY, moved: false };
+        if (g) eraseAt(g);
+        ghostKey = ''; updateGhost();
+        return;
+      }
       if (cancel()) return;
       if (g) orderAt(g.x, g.y, e.shiftKey);
       return;
     }
     if (e.button !== 0) return;
     if (mode === 'attack' || mode === 'rally' || mode === 'power') { if (g) targetAt(g.x, g.y, e.shiftKey); return; }
-    if (mode === 'vein') { if (g) { drag = { kind: 'vein', sx: Math.floor(g.x), sy: Math.floor(g.y) }; ghostKey = ''; updateGhost(); } return; }
+    if (mode === 'vein') { if (g) { drag = { kind: 'vein', sx: Math.floor(g.x), sy: Math.floor(g.y), x: e.clientX, y: e.clientY }; ghostKey = ''; updateGhost(); } return; }
     if (mode === 'place') {
       if (!g) return;
       const built = tryBuild(g);
@@ -195,7 +301,10 @@ export function createControls(game) {
       else if (built && !e.shiftKey) cancel();
       return;
     }
-    drag = { kind: 'box', x: e.clientX, y: e.clientY, moved: false };
+    // a drag that starts on a feeder organ draws a vein out of it
+    const under = g && organAt(...tileOf(g));
+    const feeder = under && under.team === me() && (DRAG_SOURCES.has(BUILDINGS[under.kind]?.cat) || under.kind === 'siphon') ? tileOf(g) : null;
+    drag = { kind: 'box', x: e.clientX, y: e.clientY, moved: false, feeder };
   }
   function move(e) {
     mouse = { x: e.clientX, y: e.clientY, in: e.target === dom() || !!drag };
@@ -205,13 +314,22 @@ export function createControls(game) {
       drag.x = e.clientX; drag.y = e.clientY;
     } else if (drag?.kind === 'box') {
       drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5;
-      if (drag.moved) {
+      if (drag.moved && drag.feeder && !e.shiftKey) {
+        const [sx, sy] = drag.feeder, { x, y } = drag;
+        enter('vein');
+        game.placement = { kind: 'vein', rot: 0, res: null };
+        drag = { kind: 'vein', sx, sy, x, y, once: true };
+      } else if (drag.moved) {
         boxEl.hidden = false;
         Object.assign(boxEl.style, {
           left: Math.min(drag.x, e.clientX) + 'px', top: Math.min(drag.y, e.clientY) + 'px',
           width: Math.abs(e.clientX - drag.x) + 'px', height: Math.abs(e.clientY - drag.y) + 'px',
         });
       }
+    } else if (drag?.kind === 'erase') {
+      drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5;
+      const g = ground();
+      if (g) eraseAt(g);
     } else if (drag?.kind === 'paint') {
       const g = ground();
       if (g) {
@@ -225,18 +343,25 @@ export function createControls(game) {
     const d = drag;
     if (!d) return;
     if (d.kind === 'pan') { if (e.button === 1) drag = d.prev; return; }
+    if (d.kind === 'erase') {
+      if (e.button !== 2) return;
+      drag = null; ghostKey = '';
+      if (!d.moved && !d.done.size) cancel(); else updateGhost();
+      return;
+    }
     if (e.button !== 0) return;
     drag = null;
     boxEl.hidden = true;
     if (!game.world) return;
     if (d.kind === 'vein') {
-      updateGhost();
-      // recompute from the drag origin with the release tile
       const g = ground(e.clientX, e.clientY);
-      const cells = g ? findVeinPath(game.world, me(), d.sx, d.sy, Math.floor(g.x), Math.floor(g.y)) : veinCells;
-      if (cells.length) { game.issue({ t: 'veinPath', cells }); sound('place'); }
-      else { sound('deny'); game.ui?.toast?.('No route for a vein there'); }
+      if (g && mode === 'vein') {
+        const [tx, ty] = tileOf(g);
+        if (tx !== d.sx || ty !== d.sy) commitVein(veinPlan(d.sx, d.sy, tx, ty));
+        else clickVein(tx, ty);
+      }
       ghostKey = '';
+      if (d.once) cancel(); else updateGhost();
       return;
     }
     if (d.kind === 'paint') { if (!e.shiftKey) cancel(); return; }
@@ -294,6 +419,7 @@ export function createControls(game) {
     const k = e.key.toLowerCase();
     const code = e.code;
     const eat = () => e.preventDefault();
+    if (game.ui?.buildArmed && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && game.ui.buildKey(k)) { eat(); return; }
     if (/^Digit\d$/.test(code)) { eat(); group(+code.slice(5), e.ctrlKey || e.metaKey); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (code.startsWith('Arrow')) { eat(); held.add(code); return; }
@@ -321,7 +447,12 @@ export function createControls(game) {
     }
     if (k === 'q' || k === 'e') { held.add(k); return; }
     if (k === 'r') {
-      if (game.placement) { game.placement.rot = (game.placement.rot + 1) % 4; ghostKey = ''; updateGhost(); }
+      if (!game.placement) return;
+      const g = mode === 'vein' && mouse.in ? ground() : null;
+      const b = g && organAt(...tileOf(g));
+      if (b && b.team === me() && (b.kind === 'vein' || b.kind === 'valve')) game.issue({ t: 'aim', id: b.id, rot: b.rot + 1 });
+      else game.placement.rot = (game.placement.rot + 1) % 4;
+      ghostKey = ''; updateGhost();
       return;
     }
     if (k === 'b') { game.ui?.armBuild(true); return; }
@@ -338,7 +469,7 @@ export function createControls(game) {
   function keyup(e) { held.delete(e.code); held.delete(e.key.toLowerCase()); }
 
   // ---- held camera keys and edge scroll, on our own frame clock ----
-  let raf = 0, prevT = performance.now();
+  let raf = 0, prevT = performance.now(), cursorT = 0;
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - prevT) / 1000);
@@ -355,6 +486,7 @@ export function createControls(game) {
     const yaw = (held.has('e') ? 1 : 0) - (held.has('q') ? 1 : 0);
     if (yaw) game.rig.rotate(yaw * 1.8 * dt);
     if (mode) updateGhost();
+    if (t - cursorT > 60) { cursorT = t; hoverCursor(); }
   }
   raf = requestAnimationFrame(frame);
 
@@ -385,6 +517,8 @@ export function createControls(game) {
   return {
     place, veinTool, attackMove, rally, power, cancel, orderAt, targetAt, attach,
     get mode() { return mode; },
+    /** what the current tool would do, for the overlay */
+    get preview() { return mode === 'place' || mode === 'vein' ? (mouse.in ? preview : null) : null; },
     get targeting() { return mode === 'attack' || mode === 'rally' || mode === 'power'; },
     update() { attach(); },
     /** call when a new battle begins */

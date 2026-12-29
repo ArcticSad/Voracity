@@ -94,7 +94,7 @@ export function addBuilding(world, teamId, kind, x, y, { rot = 0, done = false, 
     rot, hp: done ? maxHp : maxHp * 0.1, maxHp, progress: done ? 1 : 0, res, link: null, linkFrom: null,
     make: def.makes ? def.makes[0] : null, craft: 0, crafting: false, crafts: 0, inv: new Float32Array(RES.length),
     items: [], cd: 0, targetId: null, rally: null, working: false, stall: null, dead: false,
-    paid, rr: 0, lastFrom: -1, waitFrom: -1, waitTick: -9,
+    paid, recv: new Float64Array(RES.length), rr: 0, lastFrom: -1, waitFrom: -1, waitTick: -9,
   };
   world.buildings.set(b.id, b);
   world.lists[kind].push(b);
@@ -246,6 +246,12 @@ const owned = (world, teamId, id) => {
   return b && b.team === teamId ? b : null;
 };
 
+/** Turn a friendly vein, valve or tendon to face another way. */
+export function reaim(world, teamId, id, rot) {
+  const b = owned(world, teamId, id);
+  if (b && (b.kind === 'vein' || b.kind === 'valve')) aim(world, b, ((rot % 4) + 4) % 4);
+}
+
 export function demolish(world, teamId, ids) {
   for (const id of ids ?? []) {
     const b = owned(world, teamId, id);
@@ -323,7 +329,7 @@ export function killBuilding(world, b, killerTeam = -1) {
   }
   removeBuilding(world, b);
   emit(world, 'destroyed', { id: b.id, kind: b.kind, size: b.size, team: b.team, x: b.cx, y: b.cy });
-  team.stats.lost++;
+  team.stats.organsLost++;
   const killer = killerTeam !== b.team && (killerTeam === 0 || killerTeam === 1) ? world.teams[killerTeam] : null;
   if (killer) {
     killer.stats.organsKilled++;

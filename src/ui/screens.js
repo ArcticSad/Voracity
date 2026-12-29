@@ -163,7 +163,7 @@ export function createScreens(game, ui) {
     const b = data.rivalStats || world?.teams[1]?.stats || {};
     const sum = (x) => (x ? Array.from(x).reduce((s, v) => s + v, 0) : 0);
     const rows = [['Matter delivered', sum(a.delivered), sum(b.delivered)], ['Matter refined', sum(a.produced), sum(b.produced)],
-      ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.lost, b.lost], ['Organs destroyed', a.organsKilled, b.organsKilled]];
+      ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.unitsLost, b.unitsLost], ['Organs lost', a.organsLost, b.organsLost], ['Organs destroyed', a.organsKilled, b.organsKilled]];
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate',
         el('h1', null, won ? 'Their Heart is yours' : 'Your Heart is still'),

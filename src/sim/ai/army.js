@@ -12,7 +12,7 @@ export function unitStrength(kind) {
 }
 const STR = Object.fromEntries(Object.keys(UNITS).map((k) => [k, unitStrength(k)]));
 const sumStr = (list) => list.reduce((s, u) => s + STR[u.kind] * (u.maxHp ? 0.4 + 0.6 * u.hp / u.maxHp : 1), 0);
-const NEST_STR = [0, 220, 450, 1100];
+const NEST_STR = [0, 220, 400, 650];
 
 function centroid(units) {
   let x = 0, y = 0;
@@ -258,7 +258,7 @@ export class Army {
   stepNest(home, clearing) {
     const n = this.clearNest;
     if (n) {
-      if (!n.alive || !clearing.length || sumStr(clearing) < this.clearStart * 0.5) {
+      if (!n.alive || this.final || this.world.time - this.clearAt > 100 || !clearing.length || sumStr(clearing) < this.clearStart * 0.5) {
         this.clearing.clear();
         this.clearNest = null;
         delete this.orderAt.nest;
@@ -269,11 +269,12 @@ export class Army {
       return;
     }
     const want = this.wantNest;
-    if (!want?.alive || this.threat || this.world.time < (this.nestCooldown ?? 0)) return;
+    if (!want?.alive || this.final || this.threat || this.world.time < (this.nestCooldown ?? 0)) return;
     const usable = home.filter((u) => !UNITS[u.kind].heal);
-    if (sumStr(usable) < NEST_STR[want.level] * 1.5) return;
+    if (sumStr(usable) < NEST_STR[want.level] * (want.level === 3 ? 1.25 : 1.5)) return;
     this.clearNest = want;
     this.clearStart = sumStr(usable);
+    this.clearAt = this.world.time;
     for (const u of usable) this.clearing.add(u.id);
   }
 
@@ -284,15 +285,18 @@ export class Army {
     const readyStr = sumStr(ready);
     const team = world.teams[this.team];
     const capped = team.psyche >= team.psycheCap - 3;
-    if (this.state !== 'attack' && !this.threat && !this.clearNest) {
+    // hold back the waves for a while when a guardian blocks the way to brimstone
+    const hunting = this.wantNest?.alive && this.wantNest.level === 3 && t > 420 && t < 660 && this.waves >= 1;
+    if (this.state !== 'attack' && !this.threat && !this.clearNest && !hunting) {
       const first = (300 - params.aggression * 90) / Math.min(1.5, this.difficulty);
-      const need = Math.min(1100, 150 + this.waves * 190 + Math.max(0, t - 420) * 0.5) * (1.25 - params.aggression * 0.4);
+      const need = Math.min(800, 150 + this.waves * 160 + Math.max(0, t - 420) * 0.3) * (1.35 - params.aggression * 0.35);
       const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
-      const ratio = 1.25 - params.aggression * 0.35;
+      const ratio = 1.55 - params.aggression * 0.35;
       const eager = t >= first && ready.length >= 6
         && (readyStr >= Math.max(need, known * ratio)
           || (capped && readyStr > need * 0.5)
-          || (t - this.lastWave > 170 && readyStr >= need * 0.8 && readyStr > known * 0.7));
+          || (t - this.lastWave > 150 && readyStr >= need * 0.8 && readyStr > known * 0.7)
+          || (t - this.lastWave > 240 && ready.length >= 12));
       if (this.state === 'retreat') {
         const c = centroid(wave);
         if (!wave.length || dist(c.x, c.y, rally.x, rally.y) < 9 || t > this.retreatUntil) {

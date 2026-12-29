@@ -142,7 +142,7 @@ export function killUnit(world, u, src) {
   const def = UNITS[u.kind];
   const team = world.teams[u.team];
   emit(world, 'death', { id: u.id, kind: u.kind, a: u.a, x: u.x, y: u.y, team: u.team });
-  if (team?.stats) team.stats.lost = (team.stats.lost ?? 0) + 1;
+  if (team?.stats) team.stats.unitsLost = (team.stats.unitsLost ?? 0) + 1;
 
   const killer = src && src.team !== u.team ? world.teams[src.team] : null;
   if (killer && src.team < 2) {

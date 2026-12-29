@@ -8,7 +8,7 @@ import { DX, DY } from '../util.js';
 const EXTRACT = new Set(['gnawer', 'proboscis']);
 const PRODUCER = new Set(['gnawer', 'proboscis', 'gizzard', 'cortex', 'bilevat', 'helix']);
 const NONE = 0, OUT = 1, IN = 2, CROSS = 3;
-const MAX_STATES = 9000;
+const MAX_STATES = 30000;
 
 export class Layout {
   constructor(world, teamId) {
@@ -36,6 +36,12 @@ export class Layout {
   heartB() { return this.world.buildings.get(this.world.teams[this.team].heartId); }
 
   nearNest(x, y, r = 10) { return this.danger.some((n) => (n.x - x) ** 2 + (n.y - y) ** 2 < r * r); }
+
+  onRim(x, y) {
+    const h = this.heart;
+    return (x >= h.x && x < h.x + h.size && (y === h.y - 1 || y === h.y + h.size))
+      || (y >= h.y && y < h.y + h.size && (x === h.x - 1 || x === h.x + h.size));
+  }
 
   inside(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
 
@@ -86,22 +92,62 @@ export class Layout {
         const bit = 1 << RI[res];
         this.rim(b.x, b.y, 1, (x, y, d) => {
           this.sipAdj[y * W + x] |= bit;
-          let v = this.at[y * W + x];
-          if (!v || v.kind !== 'vein' || v.rot === (d + 2) % 4) return;
-          // mark the input line fed by this siphon
-          let dir = v.rot, cx = x, cy = y;
-          for (let n = 0; n < 200 && v && (v.kind === 'vein' || v.kind === 'crossvein'); n++) {
-            this.inRes[cy * W + cx] |= bit;
-            if (v.kind === 'vein') dir = v.rot;
-            cx += DX[dir]; cy += DY[dir];
-            v = this.inside(cx, cy) ? this.at[cy * W + cx] : null;
-          }
+          this.markFed(x, y, d, bit);
         });
       }
+    }
+    // a splitter behaves like a tap of its own: nothing else may run beside it
+    for (const b of own) {
+      if (b.kind !== 'ganglion') continue;
+      const i = b.y * W + b.x;
+      this.cls[i] = IN;
+      this.rim(b.x, b.y, 1, (x, y) => { this.sipAdj[y * W + x] |= this.inRes[i]; });
     }
     for (const b of veins) {
       if (this.cls[b.y * W + b.x] === OUT) this.rim(b.x, b.y, 1, (x, y) => { this.outAdj[y * W + x] = 1; });
     }
+  }
+
+  /** Mark the input line(s) fed by something that offers items into (x,y) travelling `dir`. */
+  markFed(x, y, dir, bit) {
+    const stack = [[x, y, dir]];
+    for (let n = 0; n < 300 && stack.length; n++) {
+      const [cx, cy, d] = stack.pop();
+      if (!this.inside(cx, cy)) continue;
+      const i = cy * this.W + cx, v = this.at[i];
+      if (!v || (this.inRes[i] & bit)) continue;
+      if (v.kind === 'vein') {
+        if (v.rot === (d + 2) % 4) continue;
+        this.inRes[i] |= bit;
+        stack.push([cx + DX[v.rot], cy + DY[v.rot], v.rot]);
+      } else if (v.kind === 'crossvein') {
+        stack.push([cx + DX[d], cy + DY[d], d]);
+      } else if (v.kind === 'ganglion') {
+        this.inRes[i] |= bit;
+        for (let e = 0; e < 4; e++) if (e !== (d + 2) % 4) stack.push([cx + DX[e], cy + DY[e], e]);
+      }
+    }
+  }
+
+  /** Input veins of one resource that can be turned into a splitter to start a branch. */
+  taps(bit) {
+    const { W } = this, out = [];
+    for (const v of this.own) {
+      if (v.kind !== 'vein' && v.kind !== 'ganglion') continue;
+      const i = v.y * W + v.x;
+      if (this.inRes[i] !== bit || this.prodAdj[i] || (this.sipAdj[i] & ~bit)) continue;
+      let ok = true, source = v.kind === 'ganglion';
+      this.rim(v.x, v.y, 1, (x, y, d) => {
+        const j = y * W + x, o = this.at[j];
+        if (!o) return;
+        if (o.kind === 'siphon') { source = true; return; }
+        if (o.kind === 'vein' && o.rot === (d + 2) % 4) source = true;
+        if ((o.kind === 'vein' || o.kind === 'ganglion') && this.inRes[j] !== bit) ok = false;
+        if (o.kind === 'crossvein') ok = false;
+      });
+      if (ok && source) out.push(v);
+    }
+    return out;
   }
 
   /** Where does a vein tile eventually deliver? */
@@ -205,7 +251,7 @@ export class Layout {
    * isGoal(x,y,dir) -> true if a vein facing `dir` into (x,y) completes the line.
    * ok(i, terminal) -> may a new vein occupy tile i. hx/hy: heuristic target.
    */
-  route(starts, isGoal, ok, hx, hy, taken, sink = null) {
+  route(starts, isGoal, ok, hx, hy, taken, sink = null, toll = null) {
     const { W, world } = this;
     const gen = ++this.gen;
     const { best, from, stamp } = this;
@@ -249,7 +295,7 @@ export class Layout {
     for (const st of starts) {
       const i = st.y * W + st.x;
       if (taken.has(i) || !ok(i, true)) continue;
-      if (relax(st.x, st.y, st.dir, st.cost + 1, -1)) startInfo.set((i) * 4 + st.dir, st);
+      if (relax(st.x, st.y, st.dir, st.cost + 1 + (this.onRim(st.x, st.y) ? 9 : 0), -1)) startInfo.set((i) * 4 + st.dir, st);
     }
     let count = 0;
     while (heap.length && count++ < MAX_STATES) {
@@ -269,8 +315,7 @@ export class Layout {
         const cross = [];
         let ni = ny * W + nx;
         while (e === d || cross.length) {
-          const v = this.at[ni];
-          if (!v || v.kind !== 'vein' || v.rot % 2 === e % 2 || taken.has(ni) || this.prodAdj[ni] || this.sipAdj[ni] || this.hasFeeder(v)) break;
+          if (!this.crossable(ni, e, taken)) break;
           cross.push(ni);
           nx += DX[e]; ny += DY[e];
           if (!this.inside(nx, ny)) break;
@@ -281,9 +326,31 @@ export class Layout {
         if (cross.length && isGoal(nx, ny, e)) continue;
         if (taken.has(ni) || this.blocked[ni] || world.occ[ni] || !ok(ni, false)) continue;
         // turning on a cell right before a crossing is fine; the crossing itself is straight
-        let step = 1 + turn + cross.length * 4 + (world.map.ore[ni] ? 3 : 0) + (this.nearNest(nx, ny, 9) ? 8 : 0);
+        let step = 1 + turn + cross.length * 4 + (world.map.ore[ni] ? 3 : 0) + (this.nearNest(nx, ny, 9) ? 8 : 0)
+          // lines running along the Heart rim would wall off future siphons
+          + (this.onRim(nx, ny) ? 9 : 0) + (toll ? toll(nx, ny) : 0);
         relax(nx, ny, e, g + step, s, cross.length ? cross : null);
       }
+    }
+    return null;
+  }
+
+  /** Can a line travelling in direction e hop straight over the vein on tile ni? */
+  crossable(ni, e, taken) {
+    const v = this.at[ni];
+    return !!v && v.kind === 'vein' && v.rot % 2 !== e % 2 && !taken.has(ni)
+      && !this.prodAdj[ni] && !this.sipAdj[ni] && !this.hasFeeder(v);
+  }
+
+  /** First free cell leaving (x,y) in direction d, hopping over up to 3 veins: {x, y, pre} or null. */
+  beyond(x, y, d, taken) {
+    const pre = [];
+    for (let k = 0; k < 4; k++) {
+      const tx = x + DX[d] * k, ty = y + DY[d] * k;
+      if (!this.inside(tx, ty)) return null;
+      const i = ty * this.W + tx;
+      if (!this.crossable(i, d, taken)) return { x: tx, y: ty, pre };
+      pre.push(i);
     }
     return null;
   }
@@ -321,8 +388,10 @@ export class Layout {
       dir = e;
       cur = parent;
     }
-    const src = startInfo.get(cur)?.src ?? null;
-    return { cells: cells.reverse(), src };
+    const st = startInfo.get(cur), src = st?.src ?? null;
+    cells.reverse();
+    for (let k = (st?.pre?.length ?? 0) - 1; k >= 0; k--) cells.unshift({ kind: 'cross', x: st.pre[k] % W, y: (st.pre[k] / W) | 0, rot: st.dir });
+    return { cells, src };
   }
 
   /** Heart rim tiles where a siphon for resource r could go. */
@@ -331,14 +400,17 @@ export class Layout {
     const bit = 1 << r;
     this.rim(h.x, h.y, h.size, (x, y, d) => {
       const i = y * this.W + x;
-      if (this.blocked[i] || world.occ[i] || world.creep[i] !== mine || taken.has(i) || this.outAdj[i]) return;
-      let ok = true;
-      this.rim(x, y, 1, (ax, ay) => {
+      if (this.blocked[i] || world.occ[i] || world.creep[i] !== mine || taken.has(i)) return;
+      // veins beside the tap would drink from it, unless the new line turns that one into a crossing
+      let ok = true, must = null;
+      if (this.outAdj[i] || true) this.rim(x, y, 1, (ax, ay, side) => {
         const j = ay * this.W + ax;
         const c = this.cls[j];
-        if ((c === IN && this.inRes[j] !== bit) || c === CROSS) ok = false;
+        if (c === NONE || c === CROSS || (c === IN && this.inRes[j] === bit)) return;
+        if (must === null && this.crossable(j, side, taken)) must = side;
+        else ok = false;
       });
-      if (ok) out.push({ x, y, d });
+      if (ok) out.push({ x, y, d, must });
     });
     return out;
   }
@@ -375,16 +447,27 @@ export class Layout {
       if (feeding >= 3) continue;
       this.rim(sp.x, sp.y, 1, (tx, ty, d) => starts.push({ x: tx, y: ty, dir: d, cost: 0, src: null }));
     }
+    for (const v of this.taps(bit)) {
+      const piece = { kind: 'ganglion', x: v.x, y: v.y, rot: 0 };
+      if (touching(v.x, v.y)) return v.kind === 'ganglion' ? [] : [piece];
+      this.rim(v.x, v.y, 1, (tx, ty, d) => {
+        starts.push({ x: tx, y: ty, dir: d, cost: 3, src: v.kind === 'ganglion' ? null : piece });
+      });
+    }
     for (const sp of this.siphonSpots(r, taken)) {
       // a new siphon right against the organ needs no vein at all
-      if (touching(sp.x, sp.y)) {
+      if (sp.must === null && touching(sp.x, sp.y)) {
         const piece = { kind: 'siphon', x: sp.x, y: sp.y, rot: 0, res };
         taken.add(sp.y * W + sp.x);
         return [piece];
       }
       this.rim(sp.x, sp.y, 1, (tx, ty, d) => {
-        if (inTarget(tx, ty) || (tx >= this.heart.x && ty >= this.heart.y && tx < this.heart.x + 5 && ty < this.heart.y + 5)) return;
-        starts.push({ x: tx, y: ty, dir: d, cost: 8, src: sp });
+        if (sp.must !== null && d !== sp.must) return;
+        const from = this.beyond(tx, ty, d, taken);
+        if (!from || inTarget(from.x, from.y)) return;
+        const h = this.heart;
+        if (from.x >= h.x && from.y >= h.y && from.x < h.x + h.size && from.y < h.y + h.size) return;
+        starts.push({ x: from.x, y: from.y, pre: from.pre, dir: d, cost: 8 + from.pre.length * 4, src: { kind: 'siphon', x: sp.x, y: sp.y, rot: 0, res } });
       });
     }
     const found = this.route(
@@ -397,9 +480,8 @@ export class Layout {
     if (!found) return null;
     const pieces = [];
     if (found.src) {
-      const sp = found.src;
-      pieces.push({ kind: 'siphon', x: sp.x, y: sp.y, rot: 0, res });
-      taken.add(sp.y * W + sp.x);
+      pieces.push(found.src);
+      taken.add(found.src.y * W + found.src.x);
     }
     for (const c of found.cells) { pieces.push(c); taken.add(c.y * W + c.x); }
     return pieces;
@@ -422,7 +504,7 @@ export class Layout {
     // the Heart rim is where siphons go: after a few trunks, everything else has to merge into one
     let entries = 0;
     this.rim(h.x, h.y, h.size, (tx, ty) => { if (this.cls[ty * W + tx] === OUT) entries++; });
-    const crowded = entries >= 4;
+    const crowded = entries >= 3;
     const byHeart = (tx, ty) => (tx >= h.x && tx < h.x + h.size && (ty === h.y - 1 || ty === h.y + h.size))
       || (ty >= h.y && ty < h.y + h.size && (tx === h.x - 1 || tx === h.x + h.size));
     const found = this.route(
@@ -434,7 +516,9 @@ export class Layout {
         return this.cls[i] === OUT && v.kind === 'vein' && v.rot !== (dir + 2) % 4;
       },
       (i) => !this.sipAdj[i] && !sipNear(i % W, (i / W) | 0) && !this.blocked[i] && !this.world.occ[i] && !(crowded && byHeart(i % W, (i / W) | 0)),
-      h.x + 2, h.y + 2, taken,
+      h.x + 2, h.y + 2, taken, null,
+      // extractor trunks keep out of the Heart's yard where organs will need siphon lines: they merge further out
+      s === 2 ? (tx, ty) => (Math.max(Math.abs(tx - h.x - 2), Math.abs(ty - h.y - 2)) <= 7 ? 2.5 : 0) : null,
     );
     if (!found) return null;
     for (const c of found.cells) taken.add(c.y * W + c.x);
@@ -448,7 +532,7 @@ export class Layout {
     for (const p of lines) {
       pieces.push(p);
       this.addCost(cost, p.kind === 'cross' ? 'crossvein' : p.kind);
-      len += p.kind === 'siphon' ? 4 : p.kind === 'cross' ? 3 : 1;
+      len += p.kind === 'siphon' ? 6 : p.kind === 'cross' ? 3 : 1;
     }
     return { organ, pieces, cost, len };
   }

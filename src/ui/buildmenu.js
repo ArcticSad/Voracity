@@ -107,6 +107,8 @@ export function createBuildMenu(game) {
       : game.placement ? `Placing ${BUILDINGS[game.placement.kind]?.name} · R rotate · Shift repeat · right-click cancel`
       : 'B then a letter · V draws veins');
     toggle(node, 'armed', armed);
+    // make room for the selection panel on small windows
+    toggle(node, 'mini', !armed && !game.placement && (innerWidth < 1450 || innerHeight < 760) && [...game.selection].some((id) => world.units.has(id)));
     if (tipKind && !kinds.includes(tipKind)) hideTip();
   }
 

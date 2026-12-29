@@ -13,13 +13,13 @@ export const BIOMES = {
   },
   redmarsh: {
     id: 'redmarsh', name: 'The Red Marsh', desc: 'Dark blood-mud broken by still pools.',
-    ground: ['#51402a', '#5c4c33', '#302820'], rock: '#4c4a3c', creepTint: '#8a2638',
-    sun: { color: '#ffd4a4', intensity: 3.1, elev: 22, azim: 150 }, sky: '#93a29a', fog: '#616a58',
+    ground: ['#4e3526', '#5a422e', '#2c1f19'], rock: '#453c31', creepTint: '#8a2638',
+    sun: { color: '#ffd4a4', intensity: 3.1, elev: 22, azim: 150 }, sky: '#9aa0a2', fog: '#66645a',
     oreMul: 1.1, rockDensity: 0.55, wet: true, poolMul: 2.2, props: ['deadtree', 'thornbush', 'fungus', 'tuft', 'skull', 'boulder'],
   },
   fungal: {
     id: 'fungal', name: 'The Sporewood', desc: 'An ochre-green forest of fruiting towers.',
-    ground: ['#6f6a35', '#8b8040', '#4a4a26'], rock: '#565038', creepTint: '#74303a',
+    ground: ['#80602e', '#96723a', '#503a20'], rock: '#565038', creepTint: '#74303a',
     sun: { color: '#ffe3a8', intensity: 2.7, elev: 26, azim: 125 }, sky: '#a19a6a', fog: '#7f7c52',
     oreMul: 1.15, rockDensity: 0.8, props: ['fungus', 'thornbush', 'tuft', 'deadtree', 'boulder', 'rib'],
   },

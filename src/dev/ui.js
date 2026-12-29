@@ -27,7 +27,7 @@ function fakeWorld() {
     id, strain, kind: id ? 'ai' : 'player', pool: Float64Array.from([342, 96, 12, 0, 54, 0, 3, 0]), boons: id ? [] : ['quick_clutch', 'carrion_feast'],
     mods: { mul: {}, add: {} }, flags: new Set(), psyche: 27, psycheCap: 42, picks: [],
     powers: id ? [] : [{ id: 'rage', cd: 0, ready: true }, { id: 'quake', cd: 31, ready: false }],
-    stats: { delivered: [164, 40, 0, 0, 0, 0, 0, 0], produced: [0, 0, 0, 0, 22, 0, 0, 0], kills: 7, hatched: 27, hatchedT3: 0, organsKilled: 0, alphaKills: 0, creepTiles: 640, lost: 5 },
+    stats: { delivered: [164, 40, 0, 0, 0, 0, 0, 0], produced: [0, 0, 0, 0, 22, 0, 0, 0], kills: 7, hatched: 27, hatchedT3: 0, organsKilled: 0, alphaKills: 0, creepTiles: 640, unitsLost: 5, organsLost: 1 },
     milestones: { done: new Set(), progress: {} },
   });
   const world = {

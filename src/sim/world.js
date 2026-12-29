@@ -26,7 +26,7 @@ function makeTeam(id, kind, strain) {
     psyche: 0, psycheCap: 30, heartId: 0, picks: [], powers: [], phoenixUsed: false,
     stats: {
       delivered: new Array(RES.length).fill(0), produced: new Array(RES.length).fill(0),
-      kills: 0, hatched: 0, hatchedT3: 0, organsKilled: 0, alphaKills: 0, creepTiles: 0, lost: 0,
+      kills: 0, hatched: 0, hatchedT3: 0, organsKilled: 0, alphaKills: 0, creepTiles: 0, organsLost: 0, unitsLost: 0,
     },
     milestones: { done: new Set(), progress: {} },
   };
@@ -104,6 +104,7 @@ export class World {
     switch (cmd.t) {
       case 'build': build.place(this, teamId, cmd.kind, cmd.x, cmd.y, cmd.rot ?? 0, cmd.res); break;
       case 'veinPath': build.veinPath(this, teamId, cmd.cells); break;
+      case 'aim': build.reaim(this, teamId, cmd.id, cmd.rot); break;
       case 'demolish': build.demolish(this, teamId, cmd.ids); break;
       case 'rally': build.setRally(this, teamId, cmd.ids, cmd.x, cmd.y); break;
       case 'make': build.setMake(this, teamId, cmd.id, cmd.unit); break;

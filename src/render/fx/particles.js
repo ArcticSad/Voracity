@@ -65,6 +65,7 @@ void main(){
   if (a < 0.004) discard;
   vec2 nxy = t.rg * 2.0 - 1.0;
   nxy = vec2(vRot.x * nxy.x - vRot.y * nxy.y, vRot.y * nxy.x + vRot.x * nxy.y);
+  nxy *= 1.0 - 0.38 * vLit; // soften: billows, not boulders
   vec3 n = vec3(nxy, sqrt(max(0.0, 1.0 - dot(nxy, nxy))));
   vec3 col = vCol.rgb;
   if (vLit > 0.001) {
@@ -72,7 +73,7 @@ void main(){
     float sky = clamp(dot(n, vUp) * 0.5 + 0.5, 0.0, 1.0);
     vec3 light = uSkyColor * (0.14 + 0.86 * sky * sky) + uSunColor * w * w * 1.55;
     light *= 0.45 + 0.55 * smoothstep(0.1, 0.65, sky); // dark undersides
-    float det = 0.62 + 0.75 * t.b;
+    float det = 0.78 + 0.42 * t.b;
     col = mix(col, col * light * det, vLit);
   }
   if (vHeat > 0.001) {

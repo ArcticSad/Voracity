@@ -59,6 +59,7 @@ export function offer(world, t, r, dir, over, team) {
   if (cat === 'refine' || cat === 'hatch') {
     if (t.inv[r] + 1 > capacity(t, r)) return false;
     t.inv[r] += 1;
+    if (t.recv) t.recv[r] += 1;
     return true;
   }
   if (cat !== 'logistics' || kind === 'siphon') return false;
