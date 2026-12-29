@@ -280,6 +280,16 @@ export function createProps(ctx, world) {
     return addSet(name, c.geo, mat, c.list, c.shadow);
   });
 
+  // growing things wilt as soon as creep reaches the next tile: its ragged edge overruns the grid
+  const PLANTS = new Set(['grass', 'tuft', 'thornbush']);
+  const smothered = (x, y) => {
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const k = (y + j) * W + x + i;
+      if (world.creep?.[k] > 0 && (world.creepAmt?.[k] ?? 1) > 0.15) return true;
+    }
+    return false;
+  };
+
   let clock = 1;
   return {
     group,
@@ -294,7 +304,8 @@ export function createProps(ctx, world) {
         let dirty = false;
         set.list.forEach((p, i) => {
           const k = p.i ?? Math.floor(p.y) * W + Math.floor(p.x);
-          const hide = world.occ[k] !== 0 || (isClutter && world.creep?.[k] > 0 && (world.creepAmt?.[k] ?? 1) > 0.5);
+          const hide = world.occ[k] !== 0 || (PLANTS.has(set.type) ? smothered(k % W, Math.floor(k / W))
+            : isClutter && world.creep?.[k] > 0 && (world.creepAmt?.[k] ?? 1) > 0.5);
           if (hide !== p.hidden) { p.hidden = hide; set.write(i); dirty = true; }
         });
         if (dirty) set.mesh.instanceMatrix.needsUpdate = true;

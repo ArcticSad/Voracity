@@ -410,10 +410,15 @@ const GROUND_MAIN = `
   float amt = max(cw.r, max(cw.g, cw.b));
   if (amt > 0.01) {
     float e = amt + (d2.r - 0.5) * 0.3 + (f1.r - 0.3) * 0.22;
-    float body = smoothstep(0.40, 0.48, e);
+    float ew = clamp(fwidth(e), 0.07, 0.3);
+    float body = smoothstep(0.44 - ew, 0.44 + ew, e);
     float fringe = smoothstep(0.08, 0.40, e) * (1.0 - body);
     int ti = cw.r >= cw.g ? (cw.r >= cw.b ? 0 : 2) : (cw.g >= cw.b ? 1 : 2);
-    vec3 hide = uPal[ti * 5], under = uPal[ti * 5 + 1], lig = uPal[ti * 5 + 2], pusC = uPal[ti * 5 + 3], rim = uPal[ti * 5 + 4];
+    vec3 tw = cw * cw; tw *= tw; tw /= max(tw.x + tw.y + tw.z, 1e-6);
+    vec3 hide = uPal[0] * tw.x + uPal[5] * tw.y + uPal[10] * tw.z, under = uPal[1] * tw.x + uPal[6] * tw.y + uPal[11] * tw.z;
+    vec3 lig = uPal[2] * tw.x + uPal[7] * tw.y + uPal[12] * tw.z, pusC = uPal[3] * tw.x + uPal[8] * tw.y + uPal[13] * tw.z;
+    vec3 rim = uPal[4] * tw.x + uPal[9] * tw.y + uPal[14] * tw.z;
+    float gloss = dot(vec3(uGloss[0], uGloss[1], uGloss[2]), tw);
     float pulse = 0.5 + 0.5 * sin(uTime * 1.5 - f1.g * 2.0 + mac2.r * 24.0);
     vec4 f3 = texture2D(uFlesh, unrot2(P) / 6.1 + 0.41);
     // broad swellings of hide, bruised in places
@@ -452,9 +457,9 @@ const GROUND_MAIN = `
              + unrot2(mk.rg * 2.0 - 1.0) * max(scarZ * 0.7, max(blD, blR));
     float anGloss = max(blD, fatZ * smoothstep(0.5, 0.9, lb.b));
     // torn membrane at the edge: a thin pale skirt full of holes
-    float lip = body * (1.0 - smoothstep(0.55, 0.8, e));
+    float lip = body * (1.0 - smoothstep(0.52, 0.85, e));
     float torn = smoothstep(0.38, 0.55, texture2D(uDetail, P / 2.9 + 0.5).r);
-    meat = mix(meat, mix(under * 0.4, rim, torn), lip);
+    meat = mix(meat, mix(under * 0.4, mix(meat, rim, 0.45), torn), lip);
     float tendril = fringe * smoothstep(0.45, 0.8, f3.r + f1.r * 0.5);
     col *= 1.0 - 0.55 * smoothstep(0.08, 0.4, e) * (1.0 - body);
     col = mix(col, lig * 0.5, tendril * 0.9);
@@ -473,9 +478,9 @@ const GROUND_MAIN = `
     float cov = clamp(body + tendril * 0.8, 0.0, 1.0) * (1.0 - onRock * 0.5);
     float slime = smoothstep(0.42, 0.62, texture2D(uDetail, rot2(P) / 8.0 + 0.2).r);
     float far = smoothstep(24.0, 60.0, distance(cameraPosition, vWPos));
-    float wetR = mix(uGloss[ti] + 0.38, uGloss[ti] + 0.16, slime) + trough * 0.2;
-    gRough = mix(gRough, mix(mix(wetR, uGloss[ti] * 0.6, anGloss), 0.76, far), cov);
-    gSpecCap = mix(gSpecCap, mix(0.09, 0.4, anGloss), cov);
+    float wetR = max(0.4, mix(gloss + 0.4, gloss + 0.2, slime)) + trough * 0.2;
+    gRough = mix(gRough, mix(mix(wetR, 0.34, anGloss), 0.76, far), cov);
+    gSpecCap = mix(gSpecCap, mix(0.06, 0.14, anGloss), cov);
     vec2 fb = (f1.ba * 2.0 - 1.0) * 1.25 + (f3.ba * 2.0 - 1.0) * 0.35;
     bump = mix(bump, (fb * (0.3 + 0.55 * swell) + vec2(0.83, 0.55) * cos(ph) * foldW * 0.4) * (1.0 - far * 0.4), body * (1.0 - onRock));
     bump += anN * body * (1.0 - far * 0.35);
@@ -503,16 +508,20 @@ const GROUND_MAIN = `
   if (P.x > 0.0 && P.y > 0.0 && P.x < uSize.x && P.y < uSize.y) {
     vec4 dc = texture2D(uDecals, P / uSize);
     if (dc.a > 0.004) {
-      vec3 c = dc.rgb / dc.a; c *= c;
-      col = mix(col, c * (0.75 + 0.5 * d2.r), dc.a);
-      float wet = step(c.b * 2.2, max(c.r, c.g)) * step(0.05, max(c.r, c.g) * 3.0);
-      gRough = mix(gRough, mix(0.95, 0.26, wet), dc.a);
+      vec3 c = min(dc.rgb / max(dc.a, 0.03), vec3(0.45)); c *= c;
+      float da = dc.a * smoothstep(0.004, 0.08, dc.a);
+      col = mix(col, c * (0.75 + 0.5 * d2.r), da);
+      float wet = smoothstep(1.6, 2.8, max(c.r, c.g) / (c.b + 1e-4)) * smoothstep(0.008, 0.025, max(c.r, c.g));
+      gRough = mix(gRough, mix(0.95, 0.42, wet), da);
+      gSpecCap = mix(gSpecCap, 0.1, da);
     }
   }
 
   gRough = clamp(gRough - uWet * (1.0 - step(0.5, uIron) * 0.65) * (1.0 - rk) * smoothstep(0.55, 0.35, mac2.r + d1.r - 0.5) * 0.4, 0.05, 1.0);
+  bump *= min(1.0, 0.95 / max(length(bump), 1e-4));
   vec3 nw = N + vec3(bump.x, 0.0, bump.y) * (0.55 + 0.45 * N.y);
   nw += rn * 0.8 * rk;
+  nw.y = max(nw.y, N.y * 0.35);
   gNormalW = normalize(nw);
   // specular anti-aliasing: roughen where the normal changes faster than a pixel
   gRough = clamp(gRough + min(0.3, length(fwidth(gNormalW)) * 0.45), 0.05, 1.0);
@@ -530,7 +539,7 @@ function groundMaterial(uniforms) {
       .replace('#include <common>', `#include <common>\n${GROUND_PARS}\n${FOG_GLSL}`)
       .replace('#include <map_fragment>', GROUND_MAIN)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(gSpecCap));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(gSpecCap));\nreflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(gSpecCap));')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormalW, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
