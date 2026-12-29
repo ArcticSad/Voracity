@@ -270,7 +270,8 @@ const GROUND_MAIN = `
     vec4 pa = texture2D(uDetail, P / 13.0 + (d1.r - 0.5) * 0.03);
     float zone = smoothstep(0.40, 0.55, mac2.r + (mac.r - 0.5) * 0.4) * flatG * uSalt;
     col = mix(col, uC2 * 1.12 + 0.03, zone * 0.55);
-    col = mix(col, vec3(0.78, 0.74, 0.66), pa.a * zone * 0.75);
+    col = mix(col, vec3(0.8, 0.77, 0.7), pa.a * zone * 0.8);
+    col *= 1.0 - (smoothstep(0.08, 0.45, pa.a) - smoothstep(0.55, 0.95, pa.a)) * zone * 0.24;
     col *= 1.0 - smoothstep(0.75, 1.0, pa.a) * zone * 0.2 * d2.r;
     bump *= 1.0 - zone * 0.6;
   }
@@ -372,7 +373,7 @@ const GROUND_MAIN = `
     float depth = max(smoothstep(0.52, 0.92, pm), pud * 0.45);
     vec3 water = mix(mix(col * 0.55, uLiquid * 2.2, 0.55), uLiquid * 0.7, depth);
     col = mix(col, water, liq);
-    gRough = mix(gRough, 0.06, liq);
+    gRough = mix(gRough, 0.12, liq);
     vec2 w1 = texture2D(uNormals, P / 6.0 + uTime * vec2(0.012, 0.007)).rg * 2.0 - 1.0;
     vec2 w2 = texture2D(uNormals, P / 3.3 - uTime * vec2(0.009, 0.014)).rg * 2.0 - 1.0;
     bump = mix(bump, (w1 + w2) * 0.16, liq);
@@ -420,7 +421,7 @@ const GROUND_MAIN = `
     col = mix(col, meat, body);
     float cov = clamp(body + tendril * 0.8 + film * 0.4, 0.0, 1.0);
     float sheen = smoothstep(0.35, 0.8, f2.g * 0.6 + memb * 0.5);
-    gRough = mix(gRough, mix(0.5, 0.14, sheen) + crev * 0.3, cov);
+    gRough = mix(gRough, mix(0.5, 0.22, sheen) + crev * 0.3, cov);
     vec2 fb = (f1.ba * 2.0 - 1.0) * 0.8 + unrot2(f2.ba * 2.0 - 1.0) * 0.4 + (f3.ba * 2.0 - 1.0) * 0.3;
     bump = mix(bump, fb * (1.0 - memb * 0.5), body);
     bump += fb * tendril * 0.5;
@@ -650,10 +651,13 @@ export function createTerrain(ctx, world) {
     return c.multiplyScalar(clamp(Math.pow(0.2 / Math.max(l, 0.004), 0.55), 0.95, 2.6));
   };
   const g = biome.ground;
+  // marsh stays a darker brown mud so it reads wet, not pink
+  const mud = (c) => (biome.id === 'redmarsh' ? c.multiply(new THREE.Color().setRGB(0.6, 0.66, 0.62))
+    : biome.id === 'boneflats' ? c.multiply(new THREE.Color().setRGB(0.77, 0.74, 0.69)) : c);
   const uniforms = {
     uDetail: { value: tex.detail }, uNormals: { value: tex.normals }, uFlesh: { value: tex.flesh },
     uOre: { value: oreTex }, uCreep: { value: creepTex }, uDecals: { value: ctx.decals.texture },
-    uSky: { value: color(biome.sky) }, uC1: { value: lift(color(g[0])) }, uC2: { value: lift(color(g[1])) }, uC3: { value: lift(color(g[2])) }, uRockCol: { value: lift(color(biome.rock)) },
+    uSky: { value: color(biome.sky) }, uC1: { value: mud(lift(color(g[0]))) }, uC2: { value: mud(lift(color(g[1]))) }, uC3: { value: mud(lift(color(g[2]))) }, uRockCol: { value: lift(color(biome.rock)) },
     uLiquid: { value: color({ redmarsh: '#4a1c16', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
     uTeam0: { value: teamCol(0) }, uTeam1: { value: teamCol(1) }, uTeam2: { value: teamCol(2) },
     uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },

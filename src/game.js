@@ -395,7 +395,8 @@ export class Game {
     const world = s.world;
     const running = !this.paused && !world.over;
     if (running) this.simulate(s, real, this.speed);
-    if (this.revealed) this.revealAll(world);
+    // the whole map shows once a Heart falls, so the death is seen
+    if (this.revealed || world.over) this.revealAll(world);
     this.drain(s);
     if (world.over && !s.ended) this.finishBattle();
     if (s.ended && s.endTimer > 0 && (s.endTimer -= real) <= 0) this.ui.show('result', s.result);

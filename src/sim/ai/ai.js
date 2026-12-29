@@ -1,0 +1,333 @@
+// The rival mind (and the balance bot): an economy planner over layout.js plus the army in army.js.
+// It acts only through world.issue / world.canPlace.
+import { BUILDINGS } from '../../config/buildings.js';
+import { UNITS } from '../../config/units.js';
+import { RI } from '../../config/resources.js';
+import { STRAINS } from '../../config/strains.js';
+import { mulberry32, dist } from '../util.js';
+import { Layout } from './layout.js';
+import { Army } from './army.js';
+
+const DEFAULT_PARAMS = { aggression: 0.5, expand: 0.5, tech: 0.5, air: 0.3, turtle: 0.3 };
+const HATCH = new Set(['broodpit', 'warden', 'crucible']);
+
+export function createAI(world, teamId, opts = {}) {
+  const team = world.teams[teamId];
+  const params = { ...DEFAULT_PARAMS, ...STRAINS[team.strain]?.ai, ...opts.params };
+  const difficulty = opts.difficulty ?? world.difficulty ?? 1;
+  const rng = mulberry32((world.seed * 7919 + teamId * 104729 + 17) >>> 0);
+  const layout = new Layout(world, teamId);
+  const army = new Army(world, teamId, params, rng, difficulty);
+  const projects = [];
+  const bad = new Map();      // extractor spots that could not be routed
+  const cooldown = new Map(); // goal id -> time it may be tried again
+  const thinkEvery = 0.6 / Math.max(0.3, difficulty);
+  let thinkT = 0.3 + teamId * 0.25, armyT = 0.2 + teamId * 0.15;
+  let pauseUntil = 0, pauseReady = 0;
+  const debug = { params, projects, army, goals: '', built: [], reached: {}, thinks: 0 };
+
+  const issue = (cmd) => world.issue(teamId, cmd);
+  const pool = (r) => team.pool[RI[r]];
+  const count = (kind, f) => projects.reduce((n, p) => n + (p.kind === kind && (!f || f(p)) ? 1 : 0), 0);
+  const organOf = (p) => {
+    const b = world.buildings.get(world.occ[p.organ.y * world.W + p.organ.x]);
+    return b && b.team === teamId && b.kind === p.kind && b.x === p.organ.x && b.y === p.organ.y ? b : null;
+  };
+  const done = (kind) => projects.filter((p) => p.kind === kind && organOf(p)?.progress >= 1).length;
+  const extractors = (res) => projects.filter((p) => p.res === res).length;
+
+  // ---------------- building ----------------
+
+  const affords = (cost, reserved) => Object.entries(cost).every(([r, n]) => pool(r) - (reserved[r] ?? 0) >= n);
+
+  function emitPiece(p) {
+    if (p.kind === 'cross') {
+      const b = world.buildings.get(world.occ[p.y * world.W + p.x]);
+      issue({ t: 'build', kind: b ? 'vein' : 'crossvein', x: p.x, y: p.y, rot: p.rot });
+    } else issue({ t: 'build', kind: p.kind, x: p.x, y: p.y, rot: p.rot ?? 0, res: p.res });
+  }
+
+  function execute(plan, info) {
+    // lines first (downstream end first), so the organ never emits into a half-built path
+    for (let i = plan.pieces.length - 1; i >= 0; i--) emitPiece(plan.pieces[i]);
+    projects.push({ kind: plan.organ.kind, organ: plan.organ, pieces: plan.pieces, born: world.time, broken: null, ...info });
+    debug.built.push([Math.round(world.time), plan.organ.kind, info.role ?? info.res ?? '']);
+    debug.reached[plan.organ.kind] ??= Math.round(world.time);
+  }
+
+  /** Is a planned piece present? */
+  function present(p) {
+    const b = world.buildings.get(world.occ[p.y * world.W + p.x]);
+    if (!b || b.team !== teamId) return false;
+    if (p.kind === 'cross') return b.kind === 'crossvein';
+    if (p.kind === 'vein') return b.kind === 'crossvein' || (b.kind === 'vein' && b.rot === p.rot);
+    return b.kind === p.kind;
+  }
+
+  function drop(project) {
+    projects.splice(projects.indexOf(project), 1);
+    const used = new Set();
+    for (const p of projects) for (const q of p.pieces) used.add(q.y * world.W + q.x);
+    const ids = [];
+    for (const q of project.pieces) {
+      const i = q.y * world.W + q.x;
+      if (used.has(i) || q.kind === 'cross' || !present(q)) continue;
+      // trunks that others may have joined stay; unused feeds and organs are reclaimed
+      if (q.kind === 'vein' && layout.cls[i] === 1) continue;
+      ids.push(world.occ[i]);
+    }
+    if (ids.length) issue({ t: 'demolish', ids });
+  }
+
+  /** Rebuild what was destroyed; give up on projects that cannot be restored. */
+  function maintain(reserved) {
+    for (const p of [...projects]) {
+      const missing = p.pieces.filter((q) => !present(q));
+      if (!missing.length) { p.broken = null; continue; }
+      p.broken ??= world.time;
+      let hopeless = world.time - p.broken > 75;
+      let budget = 40;
+      for (let k = missing.length - 1; k >= 0 && budget > 0; k--) {
+        const q = missing[k];
+        const kind = q.kind === 'cross' ? 'crossvein' : q.kind;
+        const cost = layout.cost(kind);
+        if (!affords(cost, reserved)) continue;
+        if (army.threat && dist(q.x, q.y, army.threat.x, army.threat.y) < 6) { hopeless = false; continue; }
+        if (q.kind !== 'cross' && !world.canPlace(teamId, kind, q.x, q.y, q.rot ?? 0).ok) continue;
+        emitPiece(q);
+        budget--;
+        for (const r in cost) reserved[r] = (reserved[r] ?? 0) + cost[r];
+      }
+      if (hopeless) {
+        if (p.key) bad.set(p.key, world.time);
+        drop(p);
+      }
+    }
+    // old routing failures get another chance
+    for (const [k, t] of bad) if (world.time - t > 90) bad.delete(k);
+  }
+
+  // ---------------- expansion ----------------
+
+  function expand(res, reserved) {
+    const h = layout.heart, foe = world.map.starts[1 - teamId];
+    const mine = teamId + 1;
+    if (projects.some((p) => p.kind === 'polyp' && organOf(p) && organOf(p).progress < 1)) return 'wait';
+    if (world.time < (cooldown.get('polyp') ?? 0)) return 'wait';
+    const nodes = world.map.nodes.filter((n) => n.res === res)
+      .map((n) => ({ n, d: dist(n.x, n.y, h.cx, h.cy), e: dist(n.x, n.y, foe.x, foe.y) }))
+      .filter((o) => o.d < o.e * 1.15)
+      .sort((a, b) => a.d - b.d);
+    let spots = null;
+    for (const { n } of nodes) {
+      const i = Math.floor(n.y) * world.W + Math.floor(n.x);
+      // covered but full: move on to the next patch
+      if (world.creep[i] === mine) {
+        spots ??= layout.extractorSpots(res);
+        if (!spots.some((s) => dist(s.x, s.y, n.x, n.y) < n.r + 3 && !bad.has(s.kind + s.x + ',' + s.y))) continue;
+      }
+      const guard = (x, y, r) => army.nests.find((m) => m.alive && dist(m.x, m.y, x, y) < r);
+      const nest = guard(n.x, n.y, 12);
+      if (nest) { army.wantNest = nest; continue; }
+      const cost = layout.cost('polyp');
+      if (!affords(cost, reserved)) return 'save';
+      cooldown.set('polyp', world.time + 7);
+      const plan = layout.planPolyp(layout.distanceField(n.x, n.y), 3);
+      if (!plan) continue;
+      const near = guard(plan.organ.x, plan.organ.y, 9);
+      if (near) { army.wantNest = near; continue; }
+      execute(plan, { role: 'to ' + res });
+      return 'built';
+    }
+    return 'skip';
+  }
+
+  // ---------------- goals ----------------
+
+  function extractorGoal(res) {
+    return (reserved) => {
+      const cost = layout.cost(res === 'biomass' || res === 'calcite' ? 'gnawer' : 'proboscis');
+      if (!affords(cost, reserved)) return ['save', cost];
+      if (world.time < (cooldown.get(res) ?? 0)) return ['skip'];
+      const plan = layout.planExtractor(res, bad);
+      if (!plan) {
+        const status = expand(res, reserved);
+        if (status === 'skip') cooldown.set(res, world.time + 12);
+        return [status, layout.cost('polyp')];
+      }
+      if (!affords(plan.cost, reserved)) return ['save', plan.cost];
+      execute(plan, { res, key: plan.key });
+      return ['built'];
+    };
+  }
+
+  function consumerGoal(kind, inputs, info = {}) {
+    return (reserved) => {
+      const cost = layout.cost(kind);
+      if (!affords(cost, reserved)) return ['save', cost];
+      const id = kind + inputs.join('');
+      if (world.time < (cooldown.get(id) ?? 0)) return ['skip'];
+      const plan = layout.planConsumer(kind, inputs);
+      if (!plan) { cooldown.set(id, world.time + 15); return ['skip']; }
+      if (!affords(plan.cost, reserved)) return ['save', plan.cost];
+      execute(plan, info);
+      return ['built'];
+    };
+  }
+
+  function nearGoal(kind, where) {
+    return (reserved) => {
+      const cost = layout.cost(kind);
+      if (!affords(cost, reserved)) return ['save', cost];
+      if (world.time < (cooldown.get(kind) ?? 0)) return ['skip'];
+      const at = where();
+      const plan = layout.planNear(kind, at.x, at.y);
+      if (!plan) { cooldown.set(kind, world.time + 12); return ['skip']; }
+      execute(plan, {});
+      return ['built'];
+    };
+  }
+
+  const hatchGoal = (kind, unit) => consumerGoal(kind, Object.keys(UNITS[unit].cost), { role: unit });
+
+  function goals() {
+    const t = world.time, g = [];
+    const add = (prio, id, fn, tech = false) => g.push({ prio, id, fn, tech });
+    const bio = extractors('biomass'), cal = extractors('calcite'), ich = extractors('ichor'), bri = extractors('brimstone');
+    const pits = count('broodpit'), giz = count('gizzard'), dens = count('warden');
+    const cortex = count('cortex'), vat = count('bilevat'), helix = count('helix'), cruc = count('crucible');
+    const techT = (base) => base * (1.3 - params.tech * 0.55);
+
+    if (bio < 2) add(100, 'bio', extractorGoal('biomass'));
+    if (bio >= 1 && pits < 1) add(96, 'pit', hatchGoal('broodpit', 'skitter'));
+    if (cal < 1) add(94, 'cal', extractorGoal('calcite'));
+    if (bio >= 2 && cal >= 1 && giz < 1 && t > 30) add(90, 'gizzard', consumerGoal('gizzard', ['calcite', 'biomass']), true);
+    if (giz >= 1 && cal < 2) add(88, 'cal2', extractorGoal('calcite'));
+    if (bio < 4 && t > 60) add(82, 'bio+', extractorGoal('biomass'));
+    if (giz >= 1 && dens < 1) add(86, 'warden', hatchGoal('warden', 'ravager'), true);
+
+    const cap = team.psycheCap;
+    if (cap < 160 && cap - team.psyche < 7 && pits + dens > 0 && count('synapse') < 11
+      && projects.every((p) => p.kind !== 'synapse' || !organOf(p) || organOf(p).progress >= 1)) {
+      add(84, 'synapse', nearGoal('synapse', () => ({ x: layout.heart.cx, y: layout.heart.cy })));
+    }
+
+    const spines = count('spine');
+    const wantSpines = Math.round(params.turtle * 4) + (army.threat ? 2 : 0) + (t > 420 ? 1 : 0);
+    if (spines < Math.min(wantSpines, 6) && (t > 200 - params.turtle * 80 || army.threat)) {
+      add(army.threat ? 92 : 54 + params.turtle * 20, 'spine', nearGoal('spine', () => (army.threat && spines % 2 === 0 ? army.threat : army.rallyPoint())));
+    }
+
+    if (giz >= 1 && t > techT(200)) {
+      if (ich < 1) add(80, 'ichor', extractorGoal('ichor'), true);
+      else if (ich < 3 && (cortex || vat)) add(ich < 2 ? 71 : 59, 'ichor+', extractorGoal('ichor'));
+    }
+    if (ich >= 1 && cortex < 1) add(76, 'cortex', consumerGoal('cortex', ['ichor', 'biomass']), true);
+    if (ich >= 1 && t > techT(300)) {
+      if (bri < 1) add(74, 'brim', extractorGoal('brimstone'), true);
+      else if (bri < 2 && vat) add(61, 'brim+', extractorGoal('brimstone'));
+    }
+    if (bri >= 1 && ich >= 1 && vat < 1) add(73, 'bilevat', consumerGoal('bilevat', ['brimstone', 'ichor']), true);
+    if (giz >= 1 && dens >= 1 && giz < 2 && t > 270) add(68, 'gizzard2', consumerGoal('gizzard', ['calcite', 'biomass']), true);
+    if (pits >= 1 && pits < 2 && t > 210 - params.aggression * 60) {
+      const unit = army.enemyAir || params.air > 0.45 ? 'quill' : params.aggression > 0.6 ? 'skitter' : 'quill';
+      add(66, 'pit2', hatchGoal('broodpit', unit));
+    }
+    if (dens === 1 && (cortex || vat || t > 420)) {
+      const air = params.air > 0.45 || army.enemyAir;
+      const unit = done('cortex') && (air || !done('bilevat')) ? 'stinger' : done('bilevat') ? 'bombard' : t > 420 ? 'ravager' : null;
+      if (unit) add(64, 'warden2', hatchGoal('warden', unit), true);
+    }
+    if (dens === 2 && t > 500) {
+      const have = (u) => count('warden', (p) => p.role === u) > 0;
+      const unit = done('bilevat') && !have('bombard') ? 'bombard' : done('cortex') && !have('stinger') ? 'stinger' : 'ravager';
+      add(44, 'warden3', hatchGoal('warden', unit));
+    }
+    if (done('cortex') && done('bilevat') && helix < 1 && t > techT(420)) add(75, 'helix', consumerGoal('helix', ['chitin', 'neurogel', 'acid']), true);
+    if (helix >= 1 && cruc < 1) add(77, 'crucible', hatchGoal('crucible', params.air > 0.45 ? 'mindreaver' : 'behemoth'), true);
+    if (cal < Math.min(5, 2 + giz + (t > 420 ? 1 : 0))) add(pool('calcite') < 50 ? 87 : 58, 'cal+', extractorGoal('calcite'));
+    if (bio < 8 && t > 120) add(pool('biomass') < 60 ? 70 : 42, 'bio++', extractorGoal('biomass'));
+    if (dens >= 1 && giz === 2 && pool('chitin') < 30 && t > 600) add(40, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
+    if (params.turtle > 0.5 && done('bilevat') && count('mortar') < 2) add(41, 'mortar', nearGoal('mortar', () => army.rallyPoint()));
+    return g.sort((a, b) => b.prio - a.prio);
+  }
+
+  // ---------------- hatchery throttle ----------------
+
+  /** While saving for tech, stop bodies from eating the matter it needs (never when exposed). */
+  function throttle(saving) {
+    const t = world.time;
+    let lacking = [];
+    const guard = Math.min(380, 60 + t * 0.6);
+    if (saving && !army.threat && army.totalStr >= guard && t >= pauseReady) {
+      lacking = Object.entries(saving).filter(([r, n]) => pool(r) < n).map(([r]) => r);
+    }
+    if (lacking.length) {
+      if (!pauseUntil) pauseUntil = t + 35;
+      else if (t > pauseUntil) { pauseReady = t + 30; pauseUntil = 0; lacking = []; }
+    } else pauseUntil = 0;
+    for (const p of projects) {
+      if (!HATCH.has(p.kind)) continue;
+      const b = organOf(p);
+      if (!b) continue;
+      const want = lacking.some((r) => r in UNITS[p.role].cost) ? null : p.role;
+      if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
+    }
+  }
+
+  // ---------------- main loop ----------------
+
+  function income(r) {
+    if (r === 'biomass') return true;
+    if (r === 'calcite' || r === 'ichor' || r === 'brimstone') return extractors(r) > 0;
+    return count({ chitin: 'gizzard', neurogel: 'cortex', acid: 'bilevat', strand: 'helix' }[r]) > 0;
+  }
+
+  function think() {
+    layout.analyze();
+    if (!layout.heart) return;
+    const reserved = {};
+    maintain(reserved);
+    let saving = null, tried = 0;
+    const trace = [];
+    for (const goal of goals()) {
+      if (tried >= 3) break;
+      const [status, cost] = goal.fn(reserved);
+      trace.push(goal.id + ':' + status);
+      if (status === 'built') break;
+      if (status === 'save' && cost) {
+        if (!saving && goal.tech) saving = cost;
+        // hold back only what is actually coming in, so nothing waits on a resource we never make
+        for (const [r, n] of Object.entries(cost)) if (income(r)) reserved[r] = (reserved[r] ?? 0) + n;
+      } else if (status === 'skip') tried++;
+    }
+    debug.goals = trace.join(' ');
+    throttle(saving);
+    // with a strong idle army, clear the nearest nest on our side
+    if (!army.wantNest?.alive && army.homeStr > 450) {
+      const near = (n) => dist(n.x, n.y, army.home.x, army.home.y);
+      army.wantNest = army.nests.filter((n) => n.alive && near(n) < dist(n.x, n.y, army.foe.x, army.foe.y) * 0.9)
+        .sort((a, b) => near(a) - near(b))[0] ?? null;
+    }
+  }
+
+  return {
+    debug,
+    step(dt) {
+      if (world.over) return;
+      armyT -= dt;
+      thinkT -= dt;
+      if (armyT <= 0) {
+        armyT = Math.max(0.4, 0.5 / difficulty);
+        army.step();
+      }
+      if (thinkT <= 0) {
+        thinkT = thinkEvery;
+        // weaker minds dawdle
+        if (difficulty < 1 && rng() > difficulty) { thinkT += 4.5 * (1 - difficulty); return; }
+        debug.thinks++;
+        think();
+      }
+    },
+  };
+}

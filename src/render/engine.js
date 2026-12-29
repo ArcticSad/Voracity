@@ -182,7 +182,7 @@ export function createEngine(canvas, opts = {}) {
   });
   const copyMat = pass('uniform sampler2D tColor; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tColor, vUv); }', { tColor: { value: rtLDR.texture } });
   const quad = new FullScreenQuad(gradeMat);
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.45, 1.5);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.4, 2.4);
   const smaa = new SMAAPass();
   smaa.renderToScreen = true;
 
@@ -275,7 +275,7 @@ export function createEngine(canvas, opts = {}) {
     buildEnv(sky.clone(), ground.clone(), sunCol.clone());
     // dark ground gets a longer exposure so ash and mud stay readable
     const lum = ground.r * 0.2126 + ground.g * 0.7152 + ground.b * 0.0722;
-    gradeMat.uniforms.uExposure.value = 1.22 * THREE.MathUtils.clamp(Math.pow(0.24 / lum, 0.22), 0.92, 1.35);
+    gradeMat.uniforms.uExposure.value = 1.22 * THREE.MathUtils.clamp(Math.pow(0.24 / lum, 0.22), 0.8, 1.35);
     scene.background.copy(new THREE.Color(bi.fog ?? '#b7946a')).multiplyScalar(0.55);
     return bi;
   }

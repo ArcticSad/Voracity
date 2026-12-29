@@ -20,18 +20,22 @@ export const fbm = (x, y, z) => noise3(x, y, z) * 0.62 + noise3(x * 2.3 + 7, y *
 
 // ---------- materials ----------
 // c: linear-ish sRGB hex, rough, glow, team (0..1 mix of team colour), grain (colour noise amount)
-const M = (hex, rough, glow = 0, team = 0, grain = 0.22) => ({ c: new THREE.Color(hex), rough, glow, team, grain });
+const M = (hex, rough, glow = 0, team = 0, grain = 0.22) => ({ c: new THREE.Color(hex), rough, glow, team, grain, reg: [0, 0, 0] });
 export const MAT = {
-  chitin: M(0x35282a, 0.46, 0, 0.1), chitinT: M(0x55403a, 0.4, 0, 0.82), plate: M(0x161114, 0.4, 0, 0.12),
+  chitin: M(0x35282a, 0.46, 0, 0.3), chitinT: M(0x55403a, 0.4, 0, 1.0), plate: M(0x161114, 0.4, 0, 0.12),
   flesh: M(0x8a4a40, 0.6, 0, 0.06, 0.38), raw: M(0xa8483c, 0.42), fleshT: M(0x96665a, 0.55, 0, 0.22, 0.38),
   rim: M(0x9c7a62, 0.45, 0, 0.3), pale: M(0xb08876, 0.55, 0, 0.05), bone: M(0xd8ccae, 0.62, 0, 0, 0.18), boneD: M(0x9a8768, 0.65), claw: M(0x241c18, 0.25),
-  tooth: M(0xe8ddc0, 0.4), membrane: M(0xa85a4c, 0.2, 0.05, 0.55, 0.3), sac: M(0x9fb33e, 0.12, 0.25, 0, 0.4),
-  acid: M(0x8fc43a, 0.1, 0.7), gel: M(0x4fb6c0, 0.12, 0.8), ember: M(0xe08a20, 0.2, 0.7), strand: M(0xe0588a, 0.2, 0.7),
-  eye: M(0xffb040, 0.15, 1.2, 0, 0), gland: M(0xd9b060, 0.2, 0.5), brain: M(0xb0707a, 0.35, 0.05, 0.15),
+  tooth: M(0xe8ddc0, 0.4), membrane: M(0x8a5044, 0.2, 0.02, 0.5, 0.3), sac: M(0x7a6a28, 0.14, 0.12, 0, 0.4),
+  acid: M(0x8a761f, 0.1, 0.4), gel: M(0x6c8a84, 0.15, 0.3), ember: M(0xb0661c, 0.2, 0.5), strand: M(0x9c6468, 0.22, 0.2),
+  eye: M(0xffb040, 0.15, 1.2, 0, 0), gland: M(0xa88450, 0.2, 0.22), brain: M(0x946a62, 0.4, 0.02, 0.15),
   sand: M(0xb8965c, 0.6, 0, 0, 0.3), sandD: M(0x6e5434, 0.5), sandB: M(0xd8c49a, 0.65),
   wood: M(0x584534, 0.85), rock: M(0x77695a, 0.9, 0, 0, 0.35), fungus: M(0xb5793a, 0.7), fungusG: M(0x8f9442, 0.6),
   stem: M(0xc9b994, 0.7), leaf: M(0x6e6a30, 0.8), thorn: M(0x4a3428, 0.7), black: M(0x140d0d, 0.3),
 };
+
+// surface type drives the shader's procedural detail: [chitin, bone, membrane]; none set = flesh
+for (const [i, names] of [['chitin', 'chitinT', 'plate', 'claw', 'black', 'thorn', 'rim'], ['bone', 'boneD', 'tooth', 'wood', 'rock', 'sandB'], ['membrane', 'sac', 'acid', 'gel', 'strand', 'gland', 'eye', 'ember']].entries())
+  for (const n of names) MAT[n].reg[i] = 1;
 
 // ---------- SDF primitives ----------
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
@@ -246,7 +250,7 @@ function surfaceNets(prims, lo, hi, h) {
 // normals from SDF gradient, region colours, anim weights, cavity AO
 function shade(mesh, prims, size, rough) {
   const P = mesh.position, n = P.length / 3, h = mesh.h;
-  const normal = new Float32Array(n * 3), color = new Float32Array(n * 3), anim = new Float32Array(n * 4), surf = new Float32Array(n * 2);
+  const normal = new Float32Array(n * 3), color = new Float32Array(n * 3), anim = new Float32Array(n * 4), surf = new Float32Array(n * 2), reg = new Float32Array(n * 3);
   const adds = prims.filter(p => !p.sub), subs = prims.filter(p => p.sub);
   const e = h * 0.35, soft = Math.max(0.012, h * 0.45), aoStep = Math.max(h * 1.6, size * 0.035);
   const ds = new Float64Array(64), ps = new Array(64);
@@ -267,7 +271,7 @@ function shade(mesh, prims, size, rough) {
       if (cnt < 64) { ds[cnt] = v; ps[cnt] = p; cnt++; }
       if (v < dmin) dmin = v;
     }
-    let cr = 0, cg = 0, cb = 0, ro = 0, gl = 0, tm = 0, gr = 0, a0 = 0, a1 = 0, a2 = 0, W = 0, best = null, bestW = 0;
+    let g0 = 0, g1 = 0, g2 = 0, cr = 0, cg = 0, cb = 0, ro = 0, gl = 0, tm = 0, gr = 0, a0 = 0, a1 = 0, a2 = 0, W = 0, best = null, bestW = 0;
     for (let j = 0; j < cnt; j++) {
       const w = Math.exp(-(ds[j] - dmin) / soft);
       if (w < 0.01) continue;
@@ -399,6 +403,4 @@ function merge(parts, paint) {
   g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 2));
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingBox();
-  g.computeBoundingSphere();
-  return g;
-}
+  g.computeBounding

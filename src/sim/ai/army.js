@@ -1,0 +1,376 @@
+// Army control: scouting, nest clearing, staging, waves, retreat, defence, harassment and powers.
+// Enemy knowledge comes only from this team's vis map; orders are issued in batches.
+import { UNITS } from '../../config/units.js';
+import { BUILDINGS } from '../../config/buildings.js';
+import { POWERS } from '../../config/boons.js';
+import { dist } from '../util.js';
+
+export function unitStrength(kind) {
+  const d = UNITS[kind];
+  const dps = d.heal ? d.heal : (d.dmg / d.cd) * (d.aoe ? 1.8 : 1) * (d.chains ? 1.7 : 1) * (d.range > 3 ? 1.2 : 1);
+  return Math.sqrt(d.hp * (1 + d.armor * 0.1) * dps);
+}
+const STR = Object.fromEntries(Object.keys(UNITS).map((k) => [k, unitStrength(k)]));
+const sumStr = (list) => list.reduce((s, u) => s + STR[u.kind] * (u.maxHp ? 0.4 + 0.6 * u.hp / u.maxHp : 1), 0);
+const NEST_STR = [0, 160, 300, 620];
+
+function centroid(units) {
+  let x = 0, y = 0;
+  for (const u of units) { x += u.x; y += u.y; }
+  const n = units.length || 1;
+  return { x: x / n, y: y / n };
+}
+
+export class Army {
+  constructor(world, team, params, rng, difficulty) {
+    Object.assign(this, { world, team, params, rng, difficulty });
+    this.enemy = 1 - team;
+    this.home = world.map.starts[team];
+    this.foe = world.map.starts[this.enemy];
+    this.seenUnits = new Map();
+    this.seenOrgans = new Map();
+    this.nests = world.map.nests.map((n) => ({ ...n, alive: true }));
+    this.wantNest = null;
+    this.wave = new Set();
+    this.harass = new Set();
+    this.clearing = new Set();
+    this.clearNest = null;
+    this.scout = null;
+    this.scoutAt = 25;
+    this.state = 'gather';
+    this.waves = 0;
+    this.waveStart = 0;
+    this.lastWave = 0;
+    this.lastFlank = -1;
+    this.flank = null;
+    this.threat = null;
+    this.threatStr = 0;
+    this.hpSeen = new Map();
+    this.orderAt = {};
+    this.rallyAt = -99;
+    this.homeStr = 0;
+    this.totalStr = 0;
+    this.enemyStr = 0;
+    this.enemyAir = false;
+    this.mine = [];
+    this.foesVisible = [];
+    this.log = { firstWave: null, firstContact: null };
+    this.harassAt = 240;
+  }
+
+  issue(cmd) { this.world.issue(this.team, cmd); }
+
+  openPoint(x, y) {
+    const { world } = this, W = world.W;
+    for (let r = 0; r < 10; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const tx = Math.floor(x) + dx, ty = Math.floor(y) + dy;
+          if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= world.H - 1) continue;
+          const i = ty * W + tx;
+          if (world.map.tile[i] === 0 && !(world.occ[i] && world.buildings.get(world.occ[i])?.team === this.team)) return { x: tx + 0.5, y: ty + 0.5 };
+        }
+      }
+    }
+    return { x, y };
+  }
+
+  rallyPoint() {
+    const dx = this.foe.x - this.home.x, dy = this.foe.y - this.home.y, d = Math.hypot(dx, dy);
+    return this.openPoint(this.home.x + (dx / d) * 13, this.home.y + (dy / d) * 13);
+  }
+
+  visibleAt(x, y) { return this.world.vis[this.team][Math.floor(y) * this.world.W + Math.floor(x)] === 2; }
+
+  observe() {
+    const { world, team } = this, t = world.time;
+    this.mine = [];
+    this.foesVisible = [];
+    this.neutrals = [];
+    for (const u of world.units.values()) {
+      if (u.team === team) this.mine.push(u);
+      else if (this.visibleAt(u.x, u.y)) {
+        if (u.team === 2) this.neutrals.push(u);
+        else {
+          this.foesVisible.push(u);
+          this.seenUnits.set(u.id, { kind: u.kind, x: u.x, y: u.y, t });
+          if (UNITS[u.kind].fly) this.enemyAir = true;
+        }
+      }
+    }
+    const visibleNow = new Set(this.foesVisible.map((u) => u.id));
+    for (const [id, m] of this.seenUnits) {
+      // forget old sightings, and ones whose spot we can see is now empty
+      if (t - m.t > 90 || (!visibleNow.has(id) && t - m.t > 3 && this.visibleAt(m.x, m.y))) this.seenUnits.delete(id);
+    }
+    for (const b of world.buildings.values()) {
+      if (b.team !== this.enemy || !this.visibleAt(b.cx, b.cy)) continue;
+      this.seenOrgans.set(b.id, { id: b.id, kind: b.kind, x: b.cx, y: b.cy });
+    }
+    for (const [id, m] of this.seenOrgans) if (this.visibleAt(m.x, m.y) && !world.buildings.has(id)) this.seenOrgans.delete(id);
+    this.enemyStr = sumStr([...this.seenUnits.values()]);
+    for (const n of this.nests) {
+      if (n.alive && this.visibleAt(n.x, n.y) && !this.neutrals.some((u) => dist(u.x, u.y, n.x, n.y) < 7)) n.alive = false;
+    }
+  }
+
+  turretStr(x, y, r) {
+    let s = 0;
+    for (const o of this.seenOrgans.values()) {
+      if (BUILDINGS[o.kind].turret && dist(o.x, o.y, x, y) < r) s += o.kind === 'heart' ? 60 : o.kind === 'mortar' ? 130 : 110;
+    }
+    return s;
+  }
+
+  findThreat() {
+    const { world, team } = this;
+    let at = null, str = 0, worst = 0;
+    const counted = new Set();
+    for (const b of world.buildings.values()) {
+      if (b.team !== team) continue;
+      const prev = this.hpSeen.get(b.id);
+      this.hpSeen.set(b.id, b.hp);
+      const hurt = prev !== undefined && b.hp < prev - 0.5;
+      if (BUILDINGS[b.kind].cat === 'logistics' && !hurt) continue;
+      let local = 0;
+      for (const u of this.foesVisible) {
+        if (dist(u.x, u.y, b.cx, b.cy) < 9) {
+          local += STR[u.kind];
+          if (!counted.has(u.id)) { counted.add(u.id); str += STR[u.kind]; }
+        }
+      }
+      if (hurt) for (const u of this.neutrals) if (dist(u.x, u.y, b.cx, b.cy) < 8) local += STR[u.kind];
+      let weight = local + (hurt ? 30 : 0);
+      if (b.kind === 'heart') weight *= 4;
+      if (weight > worst) { worst = weight; at = { x: b.cx, y: b.cy }; }
+    }
+    if (at) { this.threat = at; this.threatUntil = world.time + 4; this.threatStr = Math.max(str, 40); }
+    else if (world.time > (this.threatUntil ?? 0)) { this.threat = null; this.threatStr = 0; }
+  }
+
+  /** Re-send an order to a group: at once on change, later only to newcomers and idle bodies. */
+  order(tag, units, t, x, y, every = 3) {
+    if (!units.length) return;
+    const now = this.world.time;
+    const prev = this.orderAt[tag];
+    const changed = !prev || prev.t !== t || dist(prev.x, prev.y, x, y) > 4;
+    let send = units;
+    if (!changed) {
+      send = units.filter((u) => !prev.ids.has(u.id));
+      if (now - prev.at >= every) send = send.concat(units.filter((u) => prev.ids.has(u.id) && u.order.t === 'idle' && dist(u.x, u.y, x, y) > 4));
+    }
+    if (!send.length) return;
+    this.issue({ t, units: send.map((u) => u.id), x, y });
+    const ids = changed ? new Set() : prev.ids;
+    for (const u of send) ids.add(u.id);
+    this.orderAt[tag] = { t, x, y, ids, at: now };
+  }
+
+  chooseFlank() {
+    const { world } = this, W = world.W, H = world.H, off = W * 0.28 * 0.707;
+    const opts = [{ x: W / 2 + off, y: H / 2 - off }, { x: W / 2 - off, y: H / 2 + off }, { x: W / 2, y: H / 2 }];
+    let k = Math.floor(this.rng() * 3);
+    if (k === this.lastFlank) k = (k + 1) % 3;
+    this.lastFlank = k;
+    return this.openPoint(opts[k].x, opts[k].y);
+  }
+
+  pickTarget(from) {
+    // nearest known turret or hatchery near the enemy base, else the Heart itself
+    let best = null, bd = Infinity;
+    for (const o of this.seenOrgans.values()) {
+      const cat = BUILDINGS[o.kind].cat;
+      const w = o.kind === 'heart' ? 0.7 : cat === 'hatch' ? 0.85 : cat === 'defend' ? 1 : 0;
+      if (!w) continue;
+      const d = dist(o.x, o.y, from.x, from.y) * w;
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best ? { x: best.x, y: best.y, id: best.id } : { x: this.foe.x, y: this.foe.y };
+  }
+
+  step() {
+    const { world } = this, t = world.time;
+    this.observe();
+    this.findThreat();
+    const alive = new Map(this.mine.map((u) => [u.id, u]));
+    const group = (set) => {
+      const out = [];
+      for (const id of set) { const u = alive.get(id); if (u) out.push(u); else set.delete(id); }
+      return out;
+    };
+    const wave = group(this.wave), harass = group(this.harass), clearing = group(this.clearing);
+    if (this.scout && !alive.has(this.scout)) { this.scout = null; this.scoutAt = t + 90; }
+    const home = this.mine.filter((u) => u.id !== this.scout && !this.wave.has(u.id) && !this.harass.has(u.id) && !this.clearing.has(u.id));
+    this.homeStr = sumStr(home);
+    this.totalStr = sumStr(this.mine);
+    const rally = this.rallyPoint();
+
+    if (t - this.rallyAt > 8) {
+      this.rallyAt = t;
+      const ids = [];
+      for (const kind of ['broodpit', 'warden', 'crucible']) for (const b of world.lists[kind]) if (b.team === this.team) ids.push(b.id);
+      if (ids.length) this.issue({ t: 'rally', ids, x: rally.x, y: rally.y });
+    }
+
+    // scouting
+    if (!this.scout && t >= this.scoutAt) {
+      const s = home.find((u) => u.kind === 'skitter' || u.kind === 'stinger');
+      if (s) {
+        this.scout = s.id;
+        home.splice(home.indexOf(s), 1);
+        const nodes = world.map.nodes
+          .filter((n) => dist(n.x, n.y, this.foe.x, this.foe.y) < dist(n.x, n.y, this.home.x, this.home.y))
+          .sort((a, b) => a.id - b.id);
+        const route = [];
+        for (let k = 0; k < 2 && nodes.length; k++) route.push(nodes.splice(Math.floor(this.rng() * nodes.length), 1)[0]);
+        route.push(this.foe);
+        route.forEach((p, i) => this.issue({ t: 'move', units: [s.id], x: p.x, y: p.y, queue: i > 0 }));
+        this.scoutSent = t;
+      }
+    } else if (this.scout) {
+      const s = alive.get(this.scout);
+      if (s && s.order.t === 'idle' && !s.queue.length && t - this.scoutSent > 3) { this.scout = null; this.scoutAt = t + 75; }
+    }
+
+    // defence first
+    if (this.threat) {
+      const nearFoe = wave.length && wave.every((u) => dist(u.x, u.y, this.foe.x, this.foe.y) < 30);
+      const atHeart = dist(this.threat.x, this.threat.y, this.home.x, this.home.y) < 14;
+      if (wave.length && this.threatStr > this.homeStr * 1.2 && (!nearFoe || atHeart) && !this.final) {
+        this.wave.clear();
+        this.state = 'gather';
+      }
+      if (clearing.length && this.threatStr > this.homeStr) { this.clearing.clear(); this.clearNest = null; }
+      this.order('home', home, 'amove', this.threat.x, this.threat.y, 2);
+    } else this.order('home', home, 'amove', rally.x, rally.y, 6);
+
+    this.stepNest(home, group(this.clearing));
+    this.stepWave(home.filter((u) => !this.clearing.has(u.id)), group(this.wave), rally);
+    this.stepHarass(home, group(this.harass));
+    this.stepPowers(group(this.wave));
+  }
+
+  stepNest(home, clearing) {
+    const n = this.clearNest;
+    if (n) {
+      if (!n.alive || !clearing.length || sumStr(clearing) < NEST_STR[n.level] * 0.3) {
+        this.clearing.clear();
+        this.clearNest = null;
+        delete this.orderAt.nest;
+        if (n.alive) this.nestCooldown = this.world.time + 60;
+        return;
+      }
+      this.order('nest', clearing, 'amove', n.x, n.y, 3);
+      return;
+    }
+    const want = this.wantNest;
+    if (!want?.alive || this.threat || this.world.time < (this.nestCooldown ?? 0)) return;
+    const usable = home.filter((u) => !UNITS[u.kind].heal);
+    if (sumStr(usable) < NEST_STR[want.level] * 1.5) return;
+    this.clearNest = want;
+    for (const u of usable) this.clearing.add(u.id);
+  }
+
+  stepWave(home, wave, rally) {
+    const { world, params } = this, t = world.time;
+    this.final = t > 900 || (this.waves >= 4 && t > 720);
+    const ready = home.filter((u) => dist(u.x, u.y, this.home.x, this.home.y) < 34);
+    const readyStr = sumStr(ready);
+    const team = world.teams[this.team];
+    const capped = team.psyche >= team.psycheCap - 3;
+    if (this.state !== 'attack' && !this.threat && !this.clearNest) {
+      const first = (300 - params.aggression * 90) / Math.min(1.5, this.difficulty);
+      const need = Math.min(1100, 150 + this.waves * 190 + Math.max(0, t - 420) * 0.5) * (1.25 - params.aggression * 0.4);
+      const known = this.enemyStr + this.turretStr(this.foe.x, this.foe.y, 22);
+      const ratio = 1.25 - params.aggression * 0.35;
+      const eager = t >= first && ready.length >= 6
+        && (readyStr >= Math.max(need, known * ratio)
+          || (capped && readyStr > need * 0.5)
+          || (t - this.lastWave > 170 && readyStr >= need * 0.8 && readyStr > known * 0.7));
+      if (this.state === 'retreat') {
+        const c = centroid(wave);
+        if (!wave.length || dist(c.x, c.y, rally.x, rally.y) < 9 || t > this.retreatUntil) {
+          this.wave.clear();
+          this.state = 'gather';
+          delete this.orderAt.wave;
+        } else this.order('wave', wave, 'move', rally.x, rally.y, 4);
+      } else if (eager || (this.final && ready.length >= 3)) {
+        this.state = 'attack';
+        this.waves++;
+        this.lastWave = t;
+        this.log.firstWave ??= t;
+        for (const u of ready) this.wave.add(u.id);
+        this.waveStart = readyStr;
+        this.flank = this.chooseFlank();
+        delete this.orderAt.wave;
+        wave = ready;
+      }
+    }
+    if (this.state !== 'attack') return;
+    if (!wave.length) { this.state = 'gather'; this.lastWave = t; return; }
+    const c = centroid(wave);
+    const str = sumStr(wave);
+    // reinforce with fresh batches
+    if (!this.threat && (this.final ? home.length >= 3 : home.length >= 10 && sumStr(home) > 260)) {
+      for (const u of home) if (!this.wave.has(u.id)) { this.wave.add(u.id); wave.push(u); }
+    }
+    if (this.flank && (dist(c.x, c.y, this.flank.x, this.flank.y) < 10 || dist(c.x, c.y, this.foe.x, this.foe.y) < 34)) this.flank = null;
+    let local = this.turretStr(c.x, c.y, 12);
+    for (const u of this.foesVisible) if (dist(u.x, u.y, c.x, c.y) < 13) local += STR[u.kind];
+    if (local > 0) this.log.firstContact ??= t;
+    if (!this.final && local > str * 1.35 && str < this.waveStart * 0.65 && dist(c.x, c.y, this.home.x, this.home.y) > 30) {
+      this.state = 'retreat';
+      this.retreatUntil = t + 35;
+      this.lastWave = t;
+      this.order('wave', wave, 'move', rally.x, rally.y);
+      return;
+    }
+    if (this.flank) { this.order('wave', wave, 'amove', this.flank.x, this.flank.y, 3); return; }
+    const tg = this.pickTarget(c);
+    // bodies that have arrived at a visible organ are told to tear it down
+    if (tg.id && this.visibleAt(tg.x, tg.y)) {
+      const idle = wave.filter((u) => u.order.t === 'idle' && u.targetId == null && dist(u.x, u.y, tg.x, tg.y) < 12);
+      if (idle.length) this.issue({ t: 'attack', units: idle.map((u) => u.id), target: tg.id });
+    }
+    this.order('wave', wave, 'amove', tg.x, tg.y, 3);
+  }
+
+  stepHarass(home, harass) {
+    const { world, params } = this, t = world.time;
+    if (harass.length) {
+      const p = this.harassPoint;
+      this.order('harass', harass, 'amove', p.x, p.y, 4);
+      if (t > this.harassUntil) { this.harass.clear(); delete this.orderAt.harass; }
+      return;
+    }
+    if (params.aggression < 0.6 || t < this.harassAt || this.threat) return;
+    const raiders = home.filter((u) => (u.kind === 'skitter' || u.kind === 'stinger') && !this.wave.has(u.id) && !this.clearing.has(u.id));
+    if (raiders.length < 9) return;
+    const soft = [...this.seenOrgans.values()].filter((o) => (o.kind === 'gnawer' || o.kind === 'proboscis' || o.kind === 'polyp')
+      && dist(o.x, o.y, this.foe.x, this.foe.y) > 9);
+    const pool = soft.length ? soft : world.map.nodes.filter((n) => dist(n.x, n.y, this.foe.x, this.foe.y) < 26);
+    if (!pool.length) return;
+    this.harassPoint = pool[Math.floor(this.rng() * pool.length)];
+    this.harassUntil = t + 55;
+    this.harassAt = t + 110;
+    for (const u of raiders.slice(0, 5)) this.harass.add(u.id);
+  }
+
+  stepPowers(wave) {
+    const team = this.world.teams[this.team];
+    for (const p of team.powers) {
+      if (p.cd > 0) continue;
+      const def = POWERS[p.id];
+      // the spot with most enemy bodies (or, for rage, most of ours in a fight)
+      const prey = p.id === 'rage' ? wave.filter((u) => u.targetId != null) : this.foesVisible;
+      let best = null, n = 0;
+      for (const a of prey) {
+        let k = 0;
+        for (const b of prey) if (dist(a.x, a.y, b.x, b.y) <= def.r) k++;
+        if (k > n) { n = k; best = a; }
+      }
+      if (n >= 5) this.issue({ t: 'power', id: p.id, x: best.x, y: best.y });
+      else if (p.id === 'spawnrain' && this.threat) this.issue({ t: 'power', id: p.id, x: this.threat.x, y: this.threat.y });
+    }
+  }
+}

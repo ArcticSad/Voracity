@@ -1,0 +1,123 @@
+// Headless bot-vs-bot battles: the balance harness.
+// node scripts/duel.mjs --seeds 1-4 --biome dunes --size 112 --a choir --b rot --diff 1 --minutes 20 [--json]
+import { fileURLToPath } from 'node:url';
+import { World, DT } from '../src/sim/world.js';
+import { createAI } from '../src/sim/ai/ai.js';
+
+function parseArgs(argv) {
+  const o = { seeds: '1', biome: 'dunes', size: 112, a: 'choir', b: 'rot', diff: 1, minutes: 20, json: false };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i].replace(/^--/, '');
+    if (k === 'json') o.json = true;
+    else if (k in o) o[k] = typeof o[k] === 'number' ? Number(argv[++i]) : argv[++i];
+  }
+  const [lo, hi] = String(o.seeds).split('-').map(Number);
+  o.list = Array.from({ length: (hi ?? lo) - lo + 1 }, (_, i) => lo + i);
+  return o;
+}
+
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, minutes = 20 } = {}) {
+  const ais = [];
+  const aiFactory = (world, id) => { const ai = createAI(world, id); ais[id] = ai; return ai; };
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: diff, aiFactory, start: { biomass: 220, calcite: 80 } });
+
+  // time each AI without touching the sim
+  const aiMs = [0, 0];
+  let aiMax = 0;
+  for (const [i, ai] of ais.entries()) {
+    const step = ai.step;
+    ai.step = (dt) => {
+      const t = performance.now();
+      step(dt);
+      const d = performance.now() - t;
+      aiMs[i] += d;
+      if (d > aiMax) aiMax = d;
+    };
+  }
+
+  const made = [{}, {}], lost = [{}, {}], organsLost = [{}, {}];
+  const marks = [{}, {}], series = [];
+  let rejects = 0;
+  const mmss = () => Math.round(world.time);
+  const t0 = performance.now();
+  const limit = Math.round((minutes * 60) / DT);
+
+  const snapshot = () => {
+    series.push({
+      t: mmss(),
+      teams: [0, 1].map((id) => {
+        const team = world.teams[id];
+        const organs = {};
+        for (const x of world.buildings.values()) if (x.team === id) organs[x.kind] = (organs[x.kind] ?? 0) + 1;
+        const army = {};
+        for (const u of world.units.values()) if (u.team === id) army[u.kind] = (army[u.kind] ?? 0) + 1;
+        return {
+          psyche: team.psyche, cap: team.psycheCap, army, organs,
+          pool: Array.from(team.pool, Math.round),
+          delivered: team.stats.delivered.map(Math.round),
+          creep: team.stats.creepTiles,
+          heartHp: Math.round(world.buildings.get(team.heartId)?.hp ?? 0),
+        };
+      }),
+    });
+  };
+
+  while (!world.over && world.tick < limit) {
+    world.step();
+    for (const e of world.events) {
+      if (e.team !== 0 && e.team !== 1) continue;
+      const m = marks[e.team];
+      if (e.type === 'hatch') made[e.team][e.kind] = (made[e.team][e.kind] ?? 0) + 1;
+      else if (e.type === 'death') lost[e.team][e.kind] = (lost[e.team][e.kind] ?? 0) + 1;
+      else if (e.type === 'destroyed') organsLost[e.team][e.kind] = (organsLost[e.team][e.kind] ?? 0) + 1;
+      else if (e.type === 'grown') {
+        m[e.kind] ??= mmss();
+      } else if (e.type === 'reject') rejects++;
+    }
+    world.events.length = 0;
+    if (world.tick % Math.round(120 / DT) === 0) snapshot();
+  }
+  if (world.over || world.tick % Math.round(120 / DT) !== 0) snapshot();
+
+  return {
+    seed, biome, a, b,
+    winner: world.winner,
+    winnerStrain: world.winner < 0 ? 'draw' : [a, b][world.winner],
+    duration: +(world.time / 60).toFixed(1),
+    firstWave: ais.map((x) => x.debug.army.log.firstWave && Math.round(x.debug.army.log.firstWave)),
+    waves: ais.map((x) => x.debug.army.waves),
+    marks, made, lost, organsLost, series, rejects,
+    tickMs: +((performance.now() - t0) / world.tick).toFixed(3),
+    aiMs: aiMs.map((v) => +(v / world.tick).toFixed(3)),
+    aiMaxMs: +aiMax.toFixed(1),
+    wallS: +((performance.now() - t0) / 1000).toFixed(1),
+  };
+}
+
+const clock = (s) => (s == null ? '-' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+const list = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ') || '-';
+
+function print(r) {
+  console.log(`\n=== seed ${r.seed} ${r.biome} ${r.a} vs ${r.b}: winner ${r.winnerStrain} at ${r.duration} min (sim ${r.wallS}s, ${r.tickMs} ms/tick, ai ${r.aiMs.join('/')} ms/tick, ai max ${r.aiMaxMs} ms, rejects ${r.rejects})`);
+  for (const s of r.series) {
+    console.log(`  ${clock(s.t)}`);
+    s.teams.forEach((t, i) => {
+      const [bio, cal, ich, bri, chi, acid, gel, strand] = t.pool;
+      console.log(`    ${[r.a, r.b][i].padEnd(8)} psy ${t.psyche}/${t.cap} creep ${t.creep} heart ${t.heartHp} | army ${list(t.army)}`);
+      console.log(`             pool bio ${bio} cal ${cal} ich ${ich} bri ${bri} chi ${chi} acid ${acid} gel ${gel} str ${strand} | delivered ${t.delivered.join('/')}`);
+      console.log(`             organs ${list(Object.fromEntries(Object.entries(t.organs).filter(([k]) => !['vein', 'crossvein', 'heart'].includes(k))))} veins ${t.organs.vein ?? 0}`);
+    });
+  }
+  [0, 1].forEach((i) => {
+    const m = r.marks[i];
+    console.log(`  ${[r.a, r.b][i]}: gizzard ${clock(m.gizzard)} warden ${clock(m.warden)} cortex ${clock(m.cortex)} bilevat ${clock(m.bilevat)} helix ${clock(m.helix)} crucible ${clock(m.crucible)} firstWave ${clock(r.firstWave[i])} waves ${r.waves[i]}`);
+    console.log(`     made ${list(r.made[i])} | lost ${list(r.lost[i])} | organs lost ${list(r.organsLost[i])}`);
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const o = parseArgs(process.argv.slice(2));
+  const results = o.list.map((seed) => duel({ ...o, seed }));
+  if (o.json) console.log(JSON.stringify(results.length === 1 ? results[0] : results));
+  else results.forEach(print);
+}
