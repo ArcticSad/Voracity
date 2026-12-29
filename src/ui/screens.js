@@ -139,7 +139,7 @@ export function createScreens(game, ui) {
         el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : ''}Voracity feeds on what you were.`),
         spared ? el('p', 'story', `The memory holds: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands. It will not happen twice.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
-          el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), el('span', null, `peak ${peak.n} at ${clock(peak.t)}`))) : '',
+          el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), peak.n ? el('span', null, `peak ${peak.n} at ${clock(peak.t)}`) : '')) : '',
         el('table', 'num',
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flatWorld, grow, run, RI } from './helpers.js';
+import { UNITS } from '../src/config/units.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { removeBuilding } from '../src/sim/build.js';
 import { loadMeta, loadRun, loadSettings, unlockedStrains, recordRegion, remember, saveRun, DEFAULT_SETTINGS } from '../src/meta/save.js';
@@ -126,4 +127,19 @@ describe('elite spoils', () => {
     expect(choir.has('long_refrain') || choir.has('breaking_note')).toBe(true);
     for (const id of ['perennial', 'deep_taproot', 'unheard', 'clean_cut']) expect(choir.has(id)).toBe(false);
   });
+});
+
+describe('War Den', () => {
+  for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow']]) {
+    it(`hatches a ${kind} from stocked matter`, () => {
+      const w = flatWorld({ strains: [strain, 'rot'], hazards: false });
+      const den = grow(w, 'warden', 30, 30);
+      w.runCommand(0, { t: 'make', id: den.id, unit: kind });
+      const cost = UNITS[kind].cost;
+      for (const r in cost) den.inv[RI[r]] = cost[r];
+      run(w, 90);
+      expect([...w.units.values()].filter((u) => u.kind === kind && u.team === 0).length).toBe(1);
+      for (const r in cost) expect(den.inv[RI[r]]).toBeCloseTo(0, 5);
+    });
+  }
 });

@@ -152,6 +152,8 @@ export function createUI(game) {
       setOverlay(null);
       screen = name;
       const inBattle = name === 'battle';
+      // battle news does not follow the player onto the result and planet screens
+      if (!inBattle) toasts.replaceChildren();
       show(hudRoot, inBattle);
       show(worldRoot, inBattle);
       screenRoot.replaceChildren();

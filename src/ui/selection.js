@@ -128,7 +128,7 @@ export function createSelection(game) {
       if (!o) return;
       width(hpBar, o.hp / o.maxHp);
       toggle(hpBar, 'low', o.hp / o.maxHp < 0.35);
-      text(hpTxt, `${Math.ceil(o.hp)}/${Math.round(o.maxHp)}`);
+      text(hpTxt, `${Math.ceil(o.hp)}/${Math.ceil(o.maxHp)}`);
       if (isUnit) return;
       const [msg, sev] = organStatus(world(), o);
       text(status, msg);
