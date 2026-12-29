@@ -37,7 +37,7 @@ export function createRival(game) {
 
   function scan(warn) {
     const vis = world.vis[me()], seen = (x, y, min) => vis[Math.floor(y) * world.W + Math.floor(x)] >= min;
-    for (const b of world.buildings.values()) if (b.team === 1 && seen(b.cx, b.cy, 2)) known.organs.add(b.kind);
+    for (const b of world.buildings.values()) if (b.team === 1 && BUILDINGS[b.kind].cat !== 'logistics' && seen(b.cx, b.cy, 2)) known.organs.add(b.kind);
     for (const u of world.units.values()) if (u.team === 1 && seen(u.x, u.y, 2)) known.units.add(u.kind);
     const found = findWave(world, me());
     if (!found) { if (world.time - warnAt > 12) wave = null; return; }

@@ -402,3 +402,4 @@ img.portrait { transform: scale(1.22); }
 .sel-id img.portrait { transform: none; }
 .brood .portrait { width: 32px; height: 32px; }
 .overlays > .screen.codex { gap: 14px; }
+.plate thead th:first-child { text-align: left; }

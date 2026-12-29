@@ -141,7 +141,7 @@ export function createSelection(game) {
       });
       keyed(supply, rows.join(';') + o.make, () => rows.map(([r, n, have, rate, linked]) =>
         el('div', { class: 'need' + (have < n ? ' short' : ''), title: `Needs ${n} ${resName(r).toLowerCase()} per ${o.make && def.cat === 'hatch' ? 'creature' : 'cycle'}. Holds ${have}. ${linked ? `Receiving ${rate} a second.` : 'No vein brings it.'}` },
-          el('span', { html: resIcon(r) }), el('span', null, `${have}/${n} ${resName(r).toLowerCase()} · ${linked ? `+${rate}/s` : 'no vein brings it'}`))));
+          el('span', { html: resIcon(r) }), el('span', null, `${n} ${resName(r).toLowerCase()} each · ${have} held · ${linked ? `+${rate}/s` : 'no vein brings it'}`))));
       // machine outputs are the only stock not already listed above
       const held = mine && o.inv && t.kind !== 'heart' ? RES.map((id, i) => [id, Math.floor(o.inv[i])]).filter((e) => e[1] > 0 && !needs.some(([r]) => r === e[0])) : [];
       keyed(inv, held.join(), () => held.map(([id, n]) => el('span', { class: 'c', title: resName(id), html: resIcon(id) }, el('span', 'num', n))));

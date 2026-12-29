@@ -246,8 +246,8 @@ export class Army {
 
     // a game may not last for ever: pressure mounts after 13 minutes, everything goes after 17
     const pace = Math.min(1, this.difficulty);
-    this.escalation = Math.max(0, Math.min(1, (t * pace - 720) / 180));
-    this.allIn = t * pace > 900;
+    this.escalation = Math.max(0, Math.min(1, (t * pace - 780) / 240));
+    this.allIn = t * pace > 1020;
 
     // defence first
     if (this.threat && !this.allIn) {
@@ -371,7 +371,7 @@ export class Army {
     if (this.allIn && tg.id && this.visibleAt(tg.x, tg.y)) {
       const close = wave.filter((u) => u.targetId !== tg.id && !UNITS[u.kind].heal && dist(u.x, u.y, tg.x, tg.y) < 11);
       if (close.length) this.issue({ t: 'attack', units: close.map((u) => u.id), target: tg.id });
-      this.order('wave', wave.filter((u) => u.targetId !== tg.id && dist(u.x, u.y, tg.x, tg.y) >= 11), 'amove', tg.x, tg.y, 3);
+      this.order('wave', wave.filter((u) => u.targetId !== tg.id && dist(u.x, u.y, tg.x, tg.y) >= 11), 'move', tg.x, tg.y, 3);
       return;
     }
     // bodies that have arrived at a visible organ are told to tear it down
@@ -379,7 +379,8 @@ export class Army {
       const idle = wave.filter((u) => u.order.t === 'idle' && u.targetId == null && dist(u.x, u.y, tg.x, tg.y) < 12);
       if (idle.length) this.issue({ t: 'attack', units: idle.map((u) => u.id), target: tg.id });
     }
-    this.order('wave', wave, 'amove', tg.x, tg.y, 3);
+    // the last push runs past the other army and straight for the Heart
+    this.order('wave', wave, this.allIn && dist(c.x, c.y, tg.x, tg.y) > 16 ? 'move' : 'amove', tg.x, tg.y, 3);
   }
 
   stepHarass(home, harass) {

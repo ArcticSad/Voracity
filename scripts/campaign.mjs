@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const [cmd = 'play', arg] = process.argv.slice(2);
 
 if (cmd !== 'serve') {
-  const r = await fetch(`http://127.0.0.1:${PORT}/${cmd}?arg=${encodeURIComponent(arg ?? '')}`).catch((e) => ({ text: async () => `no player running: ${e.message}` }));
+  const r = await fetch(`http://127.0.0.1:${PORT}/${cmd === 'call' ? arg : cmd}?arg=${encodeURIComponent((cmd === 'call' ? process.argv[4] : arg) ?? '')}`).catch((e) => ({ text: async () => `no player running: ${e.message}` }));
   console.log(await r.text());
 } else {
   const { chromium } = await import('playwright');

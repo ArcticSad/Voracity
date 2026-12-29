@@ -24,7 +24,7 @@ export function chart(samples, mine, theirs) {
   const line = (team) => samples.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.army[team]).toFixed(1)}`).join('');
   const lost = (team) => samples.filter((p, i) => i && p.organs[team] < samples[i - 1].organs[team])
     .map((p) => `<path d="M${x(p.t) - 3} ${H - B - 3 - team * 8}l6 -6m-6 0l6 6" stroke="${team ? theirs : mine}" stroke-width="1.8"/>`).join('');
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<path d="M${x(end * f)} ${H - B}v3" stroke="#2c1a10"/><text x="${x(end * f)}" y="${H - 4}" text-anchor="middle">${clock(end * f)}</text>`).join('');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<path d="M${x(end * f)} ${H - B}v3" stroke="#2c1a10"/><text x="${x(end * f)}" y="${H - 4}" text-anchor="${f === 1 ? 'end' : 'middle'}">${clock(end * f)}</text>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Army sizes over the battle" style="width:100%;font:10px Georgia,serif;fill:#5a3a24">
     <path d="M${L} ${T}V${H - B}H${W - 4}" fill="none" stroke="#2c1a10" stroke-width="1.2"/>${ticks}
     <text x="${L - 4}" y="${y(top) + 8}" text-anchor="end">${top}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">0</text>

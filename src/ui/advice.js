@@ -27,6 +27,8 @@ export const STEPS = [
   { id: 'war', title: 'Exterminate', body: 'F2 selects your whole army. Press A and click the rival on the map: they fight everything on the way.', done: (f) => (f.stats.kills || 0) >= 5 },
 ];
 
+const ESSENTIAL = 4;
+
 const HOW = {
   biomass: 'a Gnawer on red ore, or a Siphon at the Heart',
   calcite: 'a Gnawer on pale ore, or a Siphon at the Heart',
@@ -109,7 +111,12 @@ export function advise(mem, f, ctx, now) {
   const next = list.find((t) => !mem.seen[t.id] && (t.urgent || now >= (mem.quietUntil || 0)));
   if (next) { mem.current = { id: next.id }; return { kind: 'trouble', ...next }; }
   for (const s of STEPS) if (!mem.done[s.id] && s.done(f)) mem.done[s.id] = 1;
-  const i = STEPS.findIndex((s) => !mem.done[s.id]);
+  let i = STEPS.findIndex((s) => !mem.done[s.id]);
+  // suggestions, unlike the four essentials, are dropped after a minute and a half
+  if (i >= ESSENTIAL) {
+    if (mem.step !== STEPS[i].id) { mem.step = STEPS[i].id; mem.since = now; }
+    else if (now - mem.since > 90 || now < mem.since) { mem.done[STEPS[i].id] = 1; i = STEPS.findIndex((s) => !mem.done[s.id]); }
+  }
   return i < 0 ? null : { kind: 'step', n: i + 1, of: STEPS.length, ...STEPS[i] };
 }
 

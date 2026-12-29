@@ -180,7 +180,7 @@ async function clickOrgan(ctx, b, button = 'left') {
 const WANT = ['symbiosis', 'twinbirth', 'bloodtithe', 'cannibal', 'volatile', 'homecreep', 'frenzy', 'longspine'];
 
 async function pickBoon(ctx, st) {
-  const names = await ctx.page.evaluate(() => [...document.querySelectorAll('.specimen .bname')].map((e) => e.textContent));
+  const names = await ctx.page.evaluate(() => [...document.querySelectorAll('.boons:not([hidden]) .specimen .bname')].map((e) => e.textContent));
   if (!names.length) return false;
   let i = st.offer ? WANT.map((id) => st.offer.indexOf(id)).find((n) => n >= 0) : undefined;
   if (i === undefined) i = 0;
@@ -248,8 +248,10 @@ async function act(ctx, st) {
           }
           return true;
         }
+        const fed = await page.evaluate(([id, r]) => import('/src/ui/flow.js').then((m) => m.suppliedTo(window.__game.world, window.__game.world.buildings.get(id)).has(r)), [pit.id, r]);
+        if (!fed && st.time > (f.laidAt ?? -99) + 8) f.linked = false;
         if (!f.linked && pool.biomass >= 8 && soon('v' + key, 6)) {
-          if (await vein(ctx, [sip.x, sip.y], [pit.cx - 0.5, pit.cy - 0.5], `${r} siphon to pit ${i + 1}`)) f.linked = true;
+          if (await vein(ctx, [sip.x + 0.5, sip.y + 0.5], [pit.cx, pit.cy], `${r} siphon to pit ${i + 1}`)) { f.linked = true; f.laidAt = st.time; }
           return true;
         }
       }
@@ -305,7 +307,7 @@ async function act(ctx, st) {
     if (!at) return false;
     return build(ctx, 'polyp', at);
   };
-  const psycheTight = st.psyche >= st.cap - 4 && st.cap < 100 && !of('synapse').some((b) => b.progress < 1);
+  const psycheTight = (st.cap < 66 ? st.psyche >= st.cap - 10 : st.psyche >= st.cap - 4 || st.pool[0] > 300) && st.cap < 112 && !of('synapse').some((b) => b.progress < 1);
 
   if (gnaw('biomass') < 1) return extractor('biomass');
   if (gnaw('biomass') < 2 && await extractor('biomass')) return true;
@@ -351,18 +353,29 @@ async function command(ctx, st) {
     await order(ctx, home[0][0], home[0][1], `defend: ${home.length} rivals at home, ${n} of mine`);
     return true;
   }
-  const full = st.psyche >= st.cap - 3;
-  if (!mem.attacking && (n >= 46 || (full && n >= 34))) {
-    mem.attacking = true;
-    mem.orderAt = 0;
-    ctx.log(`ATTACK with ${n} at ${Math.round(st.time)}s`);
-  }
-  if (mem.attacking && n < 12) { mem.attacking = false; ctx.log(`attack spent, ${n} left`); }
-  if (mem.attacking && st.time > (mem.orderAt || 0)) {
-    mem.orderAt = st.time + 16;
-    await order(ctx, st.foe.x, st.foe.y, `send ${n} at the rival Heart (hp ${Math.round(st.foe.hp * 100)}%)`);
+  // a ready power goes where the fighting is: its key, then a click on the map
+  const near = st.pos.filter(([x, y]) => Math.hypot(x - st.foe.x, y - st.foe.y) < 16).length;
+  if (near >= 8 && st.time > (mem.powerAt || 0) && await ctx.page.locator('.power.ready').count()) {
+    mem.powerAt = st.time + 20;
+    await calm(ctx.page);
+    await ctx.page.keyboard.press('z');
+    const p = await onMap(ctx.page, st.foe.x, st.foe.y);
+    await ctx.page.mouse.click(p.x, p.y);
+    ctx.log('power on the rival Heart');
     return true;
   }
+  // mass first, then one blow; no feeding newborns into the fight one by one
+  const full = st.psyche >= st.cap - 3;
+  if (!mem.attacking && (n >= 58 || (full && st.cap >= 66 && n >= 46))) {
+    mem.attacking = true;
+    mem.orderAt = -99;
+    mem.sent = st.time;
+    ctx.log(`ATTACK with ${n} at ${Math.round(st.time)}s`);
+    await order(ctx, st.foe.x, st.foe.y, `send ${n} at the rival Heart (hp ${Math.round(st.foe.hp * 100)}%)`);
+    mem.orderAt = st.time;
+    return true;
+  }
+  if (mem.attacking && st.time > mem.sent + 30 && near < 8) { mem.attacking = false; ctx.log(`wave spent, gathering again with ${n}`); }
   return false;
 }
 
@@ -470,4 +483,14 @@ export async function next(ctx) {
   log('next region: ' + JSON.stringify(info));
   await page.keyboard.press('p');
   await shot('region2');
+}
+
+/** from a lost or won battle back to the title, by clicking */
+export async function again(ctx) {
+  const { page, sleep, shot } = ctx;
+  for (const name of ['Continue', 'Return to the surface']) {
+    const b = page.getByRole('button', { name, exact: true });
+    if (await b.count()) { await b.click(); await sleep(1500); await shot(name === 'Continue' ? 'runend' : 'title'); }
+  }
+  await begin(ctx);
 }

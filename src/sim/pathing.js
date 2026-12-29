@@ -2,8 +2,8 @@
 import { BUILDINGS } from '../config/buildings.js';
 
 const states = new WeakMap();
-const MAX_FIELDS = 24;
-const FIELDS_PER_TICK = 1; // one whole-map Dijkstra is a few ms
+const MAX_FIELDS = 64;
+const FIELDS_PER_TICK = 2; // one whole-map Dijkstra is a few ms
 const ORGAN_COST = 60; // extra cost for chewing through an enemy organ tile
 const CELL = 2;
 
@@ -16,6 +16,7 @@ function state(world) {
       solid: new Uint8Array(n), // 0 open, 1 terrain, 2+team organ
       occCopy: new Int32Array(n).fill(-1),
       version: 0, fields: new Map(), budget: FIELDS_PER_TICK,
+      want: new Set(), // fields asked for when the budget was gone, first come first served
       cw: Math.ceil(world.W / CELL), ch: Math.ceil(world.H / CELL),
       head: null, next: new Int32Array(1024), list: [],
       heapN: new Int32Array(n * 8), heapK: new Int32Array(n * 8),
@@ -47,7 +48,26 @@ export function syncGrid(world) {
   return s;
 }
 
-export function resetBudget(world) { state(world).budget = FIELDS_PER_TICK; }
+export function resetBudget(world) {
+  const s = state(world);
+  s.budget = FIELDS_PER_TICK;
+  for (const key of s.want) {
+    if (s.budget <= 0) break;
+    s.want.delete(key);
+    build(s, key);
+  }
+}
+
+function build(s, key) {
+  const team = key % 4;
+  const f = compute(s, (key - team) / 4, team);
+  f.version = s.version;
+  s.budget--;
+  s.fields.delete(key);
+  s.fields.set(key, f);
+  if (s.fields.size > MAX_FIELDS) s.fields.delete(s.fields.keys().next().value);
+  return f;
+}
 export function navState(world) { return state(world); }
 
 export function solidAt(s, x, y) {
@@ -138,23 +158,24 @@ function compute(s, goal, team) {
   return { goal, team, dist, next };
 }
 
-/** Flow field toward a tile. Returns null when this tick's build budget is spent. */
+/**
+ * Flow field toward a tile. When this tick's build budget is spent an outdated field is handed out,
+ * or null if there is none, and the request is queued.
+ */
 export function getField(world, x, y, team) {
   const s = state(world);
   const tx = Math.max(0, Math.min(s.W - 1, Math.floor(x)));
   const ty = Math.max(0, Math.min(s.H - 1, Math.floor(y)));
-  const goal = ty * s.W + tx;
-  const key = goal * 4 + team;
-  let f = s.fields.get(key);
-  if (f && (f.version === s.version || s.budget <= 0)) { s.fields.delete(key); s.fields.set(key, f); return f; }
-  if (s.budget <= 0) return null;
-  s.fields.delete(key);
-  s.budget--;
-  f = compute(s, goal, team);
-  f.version = s.version;
-  s.fields.set(key, f);
-  if (s.fields.size > MAX_FIELDS) s.fields.delete(s.fields.keys().next().value);
-  return f;
+  const key = (ty * s.W + tx) * 4 + team;
+  const f = s.fields.get(key);
+  if (f) {
+    s.fields.delete(key);
+    s.fields.set(key, f);
+    if (f.version === s.version) return f;
+  }
+  if (s.budget > 0 && !s.want.size) return build(s, key);
+  s.want.add(key);
+  return f ?? null;
 }
 
 // ---------------- spatial hash ----------------

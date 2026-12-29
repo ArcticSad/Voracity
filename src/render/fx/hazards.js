@@ -76,16 +76,16 @@ void main(){
   // lit on one side and shadowed on the other, so the mounds read as swelling ground
   float slope = (heave(vPos.xz + vec2(0.35, 0.2)) - heave(vPos.xz - vec2(0.35, 0.2))) * reach;
   float pulse = 0.55 + 0.45 * sin(uTime * 7.0 - r * 9.0);
-  float rim = smoothstep(0.011, 0.004, abs(r - 0.975));
+  float rim = smoothstep(0.008, 0.003, abs(r - 0.975));
   float lip = smoothstep(0.03, 0.0, abs(r - 0.95));
   vec3 col = vec3(0.035, 0.004, 0.003);
   float a = (0.18 + 0.1 * r) * min(1.0, uProg * 2.0);
-  col = mix(col, slope > 0.0 ? vec3(0.22, 0.09, 0.05) : vec3(0.008, 0.0, 0.0), clamp(abs(slope) * 1.6, 0.0, 0.85));
-  a = max(a, clamp(abs(slope) * 1.3, 0.0, 0.55));
+  col = mix(col, slope > 0.0 ? vec3(0.11, 0.035, 0.022) : vec3(0.006, 0.0, 0.0), clamp(abs(slope) * 1.4, 0.0, 0.8));
+  a = max(a, clamp(abs(slope) * 0.9, 0.0, 0.45));
   col = mix(col, vec3(0.075, 0.003, 0.002), crack); a = max(a, crack * 0.92);
-  col = mix(col, vec3(0.5, 0.03, 0.012) * (0.45 + 0.75 * pulse), core); a = max(a, core * 0.9);
+  col = mix(col, vec3(0.3, 0.012, 0.006) * (0.45 + 0.75 * pulse), core); a = max(a, core * 0.9);
   col = mix(col, vec3(0.02, 0.0, 0.0), lip * 0.8); a = max(a * inside, lip * 0.6);
-  col = mix(col, vec3(0.78, 0.13, 0.06) * (0.8 + 0.2 * pulse), rim); a = max(a, rim * 0.95);
+  col = mix(col, vec3(0.55, 0.075, 0.035) * (0.8 + 0.2 * pulse), rim); a = max(a, rim * 0.95);
   a *= uAlpha;
   if (a < 0.01) discard;
   gl_FragColor = vec4(col, a);
@@ -520,7 +520,7 @@ export function createHazardFx(ctx, kit) {
     if (e.phase === 'roar') {
       fissure(e.hx, e.hy, e.r, e.warn, e.warn);
       fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 5, [1.3, 0.12, 0.05], 0.7);
-      fx.dustSkirt(e.hx, e.hy, 6, [0.3, 0.12, 0.1], 30);
+      fx.dustSkirt(e.hx, e.hy, 4, [0.16, 0.07, 0.05], 12);
       shake(0.8, e.hx, e.hy);
     } else if (e.phase === 'quake') {
       fx.power('quake', e.hx, e.hy, e.r);

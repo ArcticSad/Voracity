@@ -58,10 +58,22 @@ export function createControls(game) {
       if (d < 0.35 && d < bd) { bd = d; best = u; }
     }
     if (best) return best;
-    const tx = Math.floor(g.x), ty = Math.floor(g.y);
-    if (tx < 0 || ty < 0 || tx >= w.W || ty >= w.H) return null;
-    const b = w.buildings.get(w.occ[ty * w.W + tx]);
-    return b && (b.team === me() || tileVis(tx, ty) >= 1) ? b : null;
+    return bodyAt(g);
+  }
+  /**
+   * The organ under the pointer. Organs stand up from the ground, so a click on a body
+   * lands on the soil behind it: when that tile is bare, look a little toward the camera.
+   */
+  function bodyAt(g) {
+    const w = game.world, cam = game.ctx?.camera?.position;
+    const dx = cam ? cam.x - g.x : 0, dy = cam ? cam.z - g.y : 0, l = Math.hypot(dx, dy) || 1;
+    for (const back of cam ? [0, 0.6, 1.1] : [0]) {
+      const tx = Math.floor(g.x + (dx / l) * back), ty = Math.floor(g.y + (dy / l) * back);
+      if (tx < 0 || ty < 0 || tx >= w.W || ty >= w.H) continue;
+      const b = w.buildings.get(w.occ[ty * w.W + tx]);
+      if (b && (b.team === me() || tileVis(tx, ty) >= 1) && (!back || !BELTLIKE.has(b.kind))) return b;
+    }
+    return null;
   }
 
   const v = new THREE.Vector3();
@@ -294,7 +306,15 @@ export function createControls(game) {
     }
     if (e.button !== 0) return;
     if (mode === 'attack' || mode === 'rally' || mode === 'power') { if (g) targetAt(g.x, g.y, e.shiftKey); return; }
-    if (mode === 'vein') { if (g) { drag = { kind: 'vein', sx: Math.floor(g.x), sy: Math.floor(g.y), x: e.clientX, y: e.clientY }; ghostKey = ''; updateGhost(); } return; }
+    if (mode === 'vein') {
+      if (g) {
+        const body = bodyAt(g);
+        const feeds = body && body.team === me() && (DRAG_SOURCES.has(BUILDINGS[body.kind]?.cat) || body.kind === 'siphon');
+        const [sx, sy] = feeds ? [Math.floor(body.cx), Math.floor(body.cy)] : tileOf(g);
+        drag = { kind: 'vein', sx, sy, x: e.clientX, y: e.clientY }; ghostKey = ''; updateGhost();
+      }
+      return;
+    }
     if (mode === 'place') {
       if (!g) return;
       const built = tryBuild(g);
@@ -303,8 +323,8 @@ export function createControls(game) {
       return;
     }
     // a drag that starts on a feeder organ draws a vein out of it
-    const under = g && organAt(...tileOf(g));
-    const feeder = under && under.team === me() && (DRAG_SOURCES.has(BUILDINGS[under.kind]?.cat) || under.kind === 'siphon') ? tileOf(g) : null;
+    const under = g && bodyAt(g);
+    const feeder = under && under.team === me() && (DRAG_SOURCES.has(BUILDINGS[under.kind]?.cat) || under.kind === 'siphon') ? [Math.floor(under.cx), Math.floor(under.cy)] : null;
     drag = { kind: 'box', x: e.clientX, y: e.clientY, moved: false, feeder };
   }
   function move(e) {
