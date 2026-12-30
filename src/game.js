@@ -321,7 +321,7 @@ export class Game {
     sample(s.log, world, true);
     s.result = {
       won, withered: world.endedBy === 'wither', heard: world.endedBy === 'omens', stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
-      samples: s.log.samples, gained: gained(s.startBoons, team.boons), strain: this.run.strain, rival: s.node.rival,
+      samples: s.log.samples, gained: gained(s.startBoons, team.boons), strain: this.run.strain, rival: s.node.rival, seed: world.seed,
     };
     const run = this.run;
     const record = { ...s.result.stats, time: world.time };

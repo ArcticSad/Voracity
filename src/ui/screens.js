@@ -15,6 +15,7 @@ import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
@@ -334,6 +335,7 @@ export function createScreens(game, ui) {
         el('img', { class: 'plate-strand', src: art(won ? 'egg' : 'bones', won ? 11 : 4), alt: '' }),
         el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
         el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its code becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : data.heard ? ' The ground had chosen you.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : data.heard ? 'The ground had chosen the rival. ' : ''}Voracity feeds on what you were.`),
+        lineOf(data.rival, won ? 'dead' : 'won', data.seed ?? 0) ? el('p', { class: 'last-word', style: `color:${rival?.accent}` }, `“${lineOf(data.rival, won ? 'dead' : 'won', data.seed ?? 0)}”`) : '',
         spared ? el('p', 'story', `${spared.spore ? 'The Undying Spore opens' : 'The memory holds'}: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#e8d2b8') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), peak.n ? el('span', null, `peak ${peak.n} at ${clock(peak.t)}`) : '')) : '',

@@ -287,3 +287,8 @@
 .node .nlaw { display: block; font: italic 12.5px var(--serif); color: #ffd98a; text-shadow: 0 1px 4px #000; }
 .race { padding: 8px 12px; margin-bottom: 8px; display: grid; gap: 4px; font: 13px var(--sans); border-left: 3px solid #ffd25e; } .race[hidden] { display: none; } .race b { font: 16px var(--serif); color: #ffe7a3; } .race > div { display: flex; justify-content: space-between; align-items: center; }
 .pips { display: flex; gap: 5px; } .pips i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pip); opacity: .45; } .pips i.on { background: var(--pip); opacity: 1; box-shadow: 0 0 8px var(--pip); }
+.voice { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: 560px; padding: 9px 20px 10px 10px; pointer-events: none; background: linear-gradient(90deg, rgba(14,5,9,.94) 70%, rgba(14,5,9,.7)); border-left: 3px solid var(--voice); border-radius: 4px; }
+.voice[hidden] { display: none; } .voice.in { animation: speak 6.5s both; } .v-mark svg { width: 40px; height: 40px; display: block; }
+.voice b { display: block; font: 13px var(--sans); color: var(--voice); } .voice q { font: italic 19px/1.25 var(--serif); color: #f6e9da; }
+@keyframes speak { 0% { opacity: 0; translate: 0 8px; } 6%, 90% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+.last-word { font: italic 21px var(--serif); margin: 2px 0 6px; text-align: center; }

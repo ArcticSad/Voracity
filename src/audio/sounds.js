@@ -8,7 +8,7 @@ export const TRIM = {
   volatile: 3.37, arc: 5.82, heal: 1.08, hatch: 6.78, hatch_big: 1.54, hatch_huge: 1.06,
   place: 2.48, grown: 4.23, demolished: 7.08, craft: 11.34, power_rage: 1.36, power_miasma: 2.56,
   power_quake: 1.01, power_spawnrain: 1.44, power_replicate: 1.5, power_graft: 1.5, power_stasis: 1.4, power_unravel: 1.3, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
-  heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, heart_death: 1.38,
+  heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, throes: 1.9, heart_death: 1.38,
   hazard_worm_warn: 0.94, hazard_worm: 1.3, hazard_eruption_warn: 1.24, hazard_eruption: 1.23, hazard_leech_warn: 5.88, hazard_leech: 4.25,
   hazard_spores_warn: 3.47, hazard_spores: 1.81, hazard_bonewind_warn: 3.39, hazard_bonewind: 3.13, worm_breach: 1.83,
 };
@@ -90,6 +90,12 @@ export const SOUNDS = {
     for (const [i, f] of [43, 57, 86].entries()) s.growl(o, t + i * 0.08, { f, dur: 3.4, gain: 0.45, formants: [[280, 620], [800, 1150], [1500, 900]], rough: 17 + i * 6, attack: 0.5 });
     s.bed(o, t, { dur: 3.6, gain: 0.5, type: 'lowpass', f: 500, to: 120, src: 'brown', attack: 0.5, release: 1.8 });
     s.thump(o, t + 0.4, 60, 1.6, 0.8);
+  }],
+  throes: [1, 2, 4, (s, o, t) => {
+    // a fist closing, a held breath, then many small mouths
+    s.thump(o, t, 82, 0.3, 0.9); s.thump(o, t + 0.17, 64, 0.5, 0.9);
+    s.growl(o, t + 0.1, { f: 68, dur: 1.7, gain: 0.5, formants: [[420, 260], [1000, 620]], rough: 21, attack: 0.15 });
+    for (let i = 0; i < 7; i++) s.growl(o, t + 0.9 + i * 0.13, { f: 150 + (i * 53) % 120, dur: 0.5, gain: 0.11, formants: [[700, 1200], [1700, 2300]], rough: 30, attack: 0.04 });
   }],
   heart_death: [1, 2, 6, (s, o, t) => {
     // three failing beats, the burst, then the long sigh

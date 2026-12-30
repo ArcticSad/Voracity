@@ -1,4 +1,5 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import { createVoice } from './voice.js';
 import { OMEN_BY_ID } from '../config/omens.js';
 import './styles.css';
 import './genome.css';
@@ -37,8 +38,10 @@ export function createUI(game) {
   const hudRoot = el('div', 'hud', hud.nodes, rival.bossNode, minimap.node, selection.node, build.node, guide.node);
   const screenRoot = el('div', 'screens');
   const overlayRoot = el('div', 'overlays');
+  const voice = createVoice(game);
   const toasts = el('div', { class: 'toasts', 'aria-live': 'polite' });
   const worldRoot = el('div', 'world', overlay_.node, overlay_.chooser);
+  hudRoot.append(voice.node);
   const root = el('div#vui', null, worldRoot, hudRoot, screenRoot, boons.node, overlayRoot, toasts);
   document.body.append(root);
   hudRoot.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -189,6 +192,7 @@ export function createUI(game) {
       guide.update({ wave: rival.wave });
       boons.update();
       watch(world);
+      voice.update();
       // one minute's notice, with time still to change the answer
       if (world.time >= warnAt(world) && world.time < warnAt(world) + 30 && warned !== world) {
         const w = weaker(world, game.local || 0);
@@ -205,6 +209,7 @@ export function createUI(game) {
     /** optional: feed drained world events for richer alerts */
     event(e) {
       const me = game.local || 0;
+      voice.event(e);
       if (e.type === 'reject' && e.team === me) toast(e.reason);
       else if (e.type === 'alert' && e.x !== undefined && (e.team === undefined || e.team === me)) alert(e.x, e.y, e.msg);
       else if (e.type === 'alert' && e.x === undefined && (e.team === undefined || e.team === me)) {

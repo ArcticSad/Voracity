@@ -86,6 +86,10 @@ export function troubles(f, ctx = {}) {
       ? `Its ${name(res)} line is too thin. Add another source: ${HOW[res]}.`
       : `No vein brings it ${name(res)}. Lay one from ${HOW[res]}.`, at: { x: b.cx, y: b.cy } });
   }
+  for (const [id, title, body, t] of [['throes', 'It is not dead yet', 'The rival Heart has clenched shut: nothing hurts it for a while. Turn on the brood it has just born, then go back to the Heart.', 1 - me], ['mythroes', 'Your Heart fights back', 'It has clenched shut and born a last brood. Those bodies are yours: press F2 and throw them at the attackers while nothing can hurt it.', me]]) {
+    const h = world.buildings.get(world.teams[t].heartId);
+    if (h && world.time < h.clenchUntil) out.push({ id, title, body, urgent: true, at: { x: h.cx, y: h.cy } });
+  }
   const store = BUILDINGS.heart.storage ?? 3000;
   const full = RES.findIndex((r, i) => team.pool[i] >= store * 0.98);
   if (full >= 0) out.push({ id: 'full', title: 'The Heart is gorged', body: `It cannot hold more ${name(RES[full])}. Spend it: more hatcheries, defences, or a refinery that eats it.` });
