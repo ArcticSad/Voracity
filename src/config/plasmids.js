@@ -82,6 +82,12 @@ export const VIALS = [
   v('vial_stone', 'Vial of Stillness', 'Next battle: bodies that have stood still for 2s take 25% less damage.', 'You put it down an hour ago. It is still settling.', { flags: ['stonestill'] }),
   v('vial_crowd', 'Vial of Voices', 'Next battle: +16 psyche.', 'Hold it to your ear. Now hold it further away.', { adds: { 'psyche.cap': 16 } }),
   v('vial_roots', 'Vial of Roots', 'Next battle: extraction and refining are 18% faster.', 'The ground leans in.', { mods: { 'extract.rate': 1.18, 'refine.rate': 1.18 } }),
+  v('vial_lullaby', 'Vial of Lullaby', 'Next battle: a champion rises 4 minutes later.', 'It is humming in there. Do not hum back.', { adds: { 'champion.late': 240 } }),
+  v('vial_firsts', 'Vial of Firsts', 'Next battle: the first body of each kind you hatch has 80% more health and damage.', 'One drop each. There is only the one drop.', { flags: ['firstborn'] }),
+  v('vial_few', 'Vial of the Few', 'Next battle: while you have fewer than 14 bodies, they deal 30% more damage and take 25% less.', 'It is nearly empty. That is how it works.', { flags: ['bottleneck'] }),
+  v('vial_mercy', 'Vial of Endings', 'Next battle: your bodies deal +45% damage to bodies below 35% health.', 'It tastes of the last page.', { flags: ['mercy'] }),
+  v('vial_samples', 'Vial of Samples', 'Next battle: every 20 kills yield 8 neurogel and 2 Apex Strand.', 'Somebody has written your name on it, and a date.', { flags: ['samples'] }),
+  v('vial_nest', 'Vial of Stitches', 'Next battle: begins with 2 Stitchers at your side.', 'There are eyes in it. They are all from different people.', { units: { stitcher: 2 } }),
 ];
 export const VIAL_BY_ID = Object.fromEntries(VIALS.map((x) => [x.id, x]));
 export const PRICES = { common: 38, rare: 72, apex: 125, chimera: 115, plasmid: { common: 60, rare: 95, apex: 150 }, vial: 28, wrapped: 45, excise: 30, restock: 12 };

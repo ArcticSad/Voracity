@@ -35,6 +35,7 @@ const BY_ID = {
   lichen_map: ['polyp', 1], slick_lining: ['ventricle', 1], second_rind: ['carapace', 2], barb_script: ['quill', 1], cold_yolk: ['warden', 1], knit_scar: ['broodpit', 1], sour_blood: ['bombard', 1], pale_milk: ['weaver', 1], codon_mould: ['fungus*', 3], long_fuse: ['crucible', 1],
   seed_of_worlds: ['helix', 1], hush_crown: ['hollow', 1], vial_wings: ['stinger', 3], vial_ichor: ['proboscis', 1], vial_numb: ['mindreaver', 1], vial_mending: ['weaver', 1],
   long_needle: ['stitcher', 1], spare_parts: ['stitcher', 2], wrapped: ['~orb', 1], storm_glass: ['~orb', 1], star_chart: ['~eye', 1], hungry_ring: ['~lips', 1], heavy_crown: ['alpha', 1], siege_tongue: ['~tongue', 1], thin_wall: ['broodpit', 1], ground_treaty: ['fungus*', 1], empty_throne: ['~spur', 1],
+  vial_lullaby: ['cantor', 1], vial_firsts: ['broodpit', 1], vial_few: ['ravager', 1], vial_mercy: ['tooth*', 2], vial_samples: ['cortex', 1], vial_nest: ['stitcher', 2],
   vial_weather: ['~orb', 1], vial_star: ['~eye', 1], vial_stone: ['behemoth', 1], vial_crowd: ['synapse', 1],
   vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
   chitin_tide: ['skitter', 5], toxic_litter: ['skitter', 3], telepathy: ['mindreaver', 2], budding: ['broodpit', 3], runaway: ['skitter', 2], acid_plate: ['ravager', 1], thinking_stone: ['spine', 3], coral_reef: ['carapace', 3], living_fossil: ['behemoth', 1],
