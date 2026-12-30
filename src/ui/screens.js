@@ -4,6 +4,7 @@ import { el, btn, text, fmtTime, cap } from './dom.js';
 import { RULE } from './wither.js';
 import { autoScale } from './ui.js';
 import { QUICKENING } from '../sim/world.js';
+import { VOW_BY_ID, VOW_PRICE } from '../config/vows.js';
 import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
@@ -162,7 +163,7 @@ export function createScreens(game, ui) {
   const onward = () => ui.show(...game.nextPage());
   const purse = (run) => el('div', 'purse', codon(run.codons ?? 0), el('span', 'num dim', `${run.vials?.length || 0}/3 vials`));
   const art = (name, seed) => { try { return sceneArt(name || 'helix', seed); } catch (e) { console.warn('[scene art]', e.message); return ''; } };
-  const KIND = { feast: 'Feast', mutation: 'Mutation', rest: 'Dormancy', vault: 'Vault' };
+  const KIND = { feast: 'Feast', mutation: 'Mutation', rest: 'Dormancy', vault: 'Vault', vow: 'A vow' };
 
   function event(data) {
     const run = game.run;
@@ -475,6 +476,7 @@ export function createScreens(game, ui) {
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),
         el('div', null, el('div', 'lbl', 'Evolved in this battle'), data.gained?.length ? chips(data.gained) : el('span', 'dim', 'Nothing')),
+        data.sworn ? el('div', `sworn ${data.sworn.kept ? 'kept' : 'broken'}`, el('b', null, VOW_BY_ID[data.sworn.id].name), el('span', null, data.sworn.kept ? `Kept. ${[...data.sworn.gained.map((id) => BOONS[id]?.name ?? id), ...data.sworn.notes].join(' · ') || 'Paid'}` : `Broken: ${VOW_BY_ID[data.sworn.id].say.toLowerCase()}. ${VOW_PRICE} Codons lost.`)) : '',
         data.codons ? el('div', 'essence-gain num', el('span', 'lbl', 'Codons'), codon(`+${data.codons}`), el('b', null, `${data.codonsTotal} in hand`)) : '',
         data.essence ? el('div', 'essence-gain num', el('span', 'lbl', 'Essence'), data.essence.map(([k, n]) => el('span', null, `+${n} ${k}`)),
           el('b', null, gain ? `${data.essenceTotal} in memory` : `none gained · ${data.essenceTotal} in memory`)) : '',
@@ -600,6 +602,7 @@ export function createScreens(game, ui) {
       ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
       ['Champions', 'Every entrenched rival has one, and later some others do too: a single named body, sent for your Heart about nine minutes in. The planet map names it. Killing it pays 40 Codons and a choice of evolution. ' + CHAMPIONS.map((c) => `${c.name}: ${c.desc}`).join(' ')],
       ['Crossing beds', 'Lay two of your evolutions down together. Both are spent, and one of the four children in the square is born: a rare one after either parent, something of both, or two plain ones. For Codons you can rule one out first.'],
+      ['Vows', 'The Old Witness offers three. Swear one, and it is judged on the next battle you win: kept, it pays; broken, it costs 40 Codons. How it stands is shown beside the battle.'],
       ['Echoing halls', 'Twelve cells, six things, each said twice. Open two at a time: if they are the same, it is yours. You have seven tries and your own memory.'],
       ['The three faces', 'The First Hunger wears one of three faces, and the planet map says which from your first step. ' + Object.values(FACES).map((f) => `${f.name}: ${f.desc}`).join(' ')],
       ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],

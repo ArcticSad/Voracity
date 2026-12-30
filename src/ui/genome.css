@@ -347,3 +347,7 @@
 @media (max-width: 1500px) { .chromosome h2 { font-size: 17px !important; } .chromosome header { padding-right: 4px; } .locus span { font-size: 13.5px; min-width: 0; } #vui .locus { gap: 10px; } .mem-info { width: 250px; padding: 16px; } }
 .s-plasmid .genes, .s-vial .genes { flex-wrap: nowrap; gap: 12px; align-items: stretch; }
 #vui .s-plasmid .gene, #vui .s-vial .gene { flex: 0 1 236px; width: auto; min-width: 0; }
+.vow { padding: 8px 12px; margin-bottom: 8px; display: grid; gap: 3px; font: 13px var(--sans); border-left: 3px solid #e8d2b8; } .vow[hidden] { display: none; } .vow b { font: 16px var(--serif); color: #fff0dc; } .vow small { color: #cbb8a8; } .vow .num { color: #ffe0a8; }
+.vow.kept { border-left-color: #5be0b0; } .vow.kept .num { color: #8ff0c0; } .vow.broken { border-left-color: #d0442e; opacity: .75; } .vow.broken .num { color: #ff9a80; }
+.sworn { display: flex; gap: 14px; align-items: baseline; padding: 9px 12px; margin: 8px 0; border-left: 3px solid #5be0b0; background: rgba(12,6,10,.55); } .sworn b { font: 19px var(--serif); color: #fff0dc; } .sworn.broken { border-left-color: #d0442e; }
+.vow .om-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .vow .om-h b { white-space: nowrap; font-size: 15px; } .vow .om-h .num { white-space: nowrap; }

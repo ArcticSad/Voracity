@@ -1,3 +1,4 @@
+import { VOW_BY_ID } from '../config/vows.js';
 import { LAW_BY_ID } from '../config/laws.js';
 import { OMEN_BY_ID, OMEN_TIMING } from '../config/omens.js';
 import { STRAINS } from './cfg.js';
@@ -49,6 +50,16 @@ export function createHud(game, api) {
   omen.hidden = true;
   omen.title = 'Look at it. Bodies standing in the circle claim it.';
   const raceMine = el('span', 'pips'), raceFoe = el('span', 'pips'), race = el('div', { class: 'race panel', hidden: true, title: LAW_BY_ID.oracle.desc }, el('b', null, LAW_BY_ID.oracle.name), el('div', null, el('span', null, 'You'), raceMine), el('div', null, el('span', null, 'Rival'), raceFoe));
+  // what was sworn for this battle, and how it stands
+  const vowName = el('b'), vowSay = el('small'), vowState = el('span', 'num'), vowBox = el('div', { class: 'vow panel', hidden: true }, el('span', 'om-h', vowName, vowState), vowSay);
+  function updateVow(world) {
+    const vow = VOW_BY_ID[game.run?.vow];
+    show(vowBox, !!vow);
+    if (!vow) return;
+    const t = world.teams[game.local || 0], s = { ...t.stats, time: world.time, hungers: t.milestones.done.size }, ok = vow.kept(s);
+    text(vowName, vow.name); text(vowSay, vow.say); text(vowState, vow.most && !ok ? 'broken' : !vow.most && ok ? 'kept' : vow.show(s));
+    toggle(vowBox, 'broken', vow.most && !ok); toggle(vowBox, 'kept', !vow.most && ok);
+  }
   function updateRace(world) {
     const goal = LAW_BY_ID[world.law]?.omens?.race;
     show(race, !!goal);
@@ -62,6 +73,7 @@ export function createHud(game, api) {
   }
   function updateOmen(world) {
     updateRace(world);
+    updateVow(world);
     const a = world.omens?.active;
     show(omen, !!a);
     if (!a) return;
@@ -74,7 +86,7 @@ export function createHud(game, api) {
     width(omBar, open ? a.claim : 1 - a.left / OMEN_TIMING.warn);
     omBar.style.background = open && a.by >= 0 ? STRAINS[world.teams[a.by].strain]?.color ?? def.color : def.color;
   }
-  const left = el('aside', 'leftcol', race, omen,
+  const left = el('aside', 'leftcol', race, vowBox, omen,
     el('section', 'panel ms', msHead, msList), powers, evo);
 
   // ---- net rate: pool delta over a 5 s window of sim time ----

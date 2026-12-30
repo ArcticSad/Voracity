@@ -1,13 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld } from './helpers.js';
 import { World } from '../src/sim/world.js';
-import { newRun, battleConfig, dailyOf, claimReward, sell, sellPrice, costOf, strikePrice } from '../src/meta/run.js';
+import { newRun, battleConfig, dailyOf, claimReward, sell, sellPrice, costOf, strikePrice, enterRegion, available, completeRegion } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
 import { CHAMPIONS, CHAMPION } from '../src/config/champions.js';
 import { MEMORY } from '../src/config/memory.js';
 import { PLASMIDS, PRICES } from '../src/config/plasmids.js';
+import { VOWS, VOW_PRICE } from '../src/config/vows.js';
 import { RI } from '../src/config/resources.js';
 import { traitsOf } from '../src/config/boons.js';
 const world = (...boons) => flatWorld({ hazards: false, omens: false, boons: [boons, []] });
@@ -159,5 +160,25 @@ describe('the Road, and selling', () => {
     for (const type of ['rest', 'feast']) { expect([...counts([], type)]).toEqual([3]); expect([...counts(road, type)]).toEqual([4]); }
     expect(strikePrice(newRun(1, 'choir', []))).toBe(30);
     expect(strikePrice(newRun(1, 'choir', road))).toBe(0);
+  });
+});
+
+describe('vows', () => {
+  const swear = (id) => { const run = newRun(6, 'choir', []); run.vow = id; run.codons = 100; enterRegion(run, available(run)[0].id); return run; };
+  const good = { haste: { time: 700 }, mercy: { unitsLost: 100 }, listening: { omens: 2 }, greatness: { hatchedT3: 6 }, ruin: { organsKilled: 500 }, hunger: {}, restraint: { hatched: 300 } };
+  const bad = { haste: { time: 1200 }, mercy: { unitsLost: 900 }, listening: { omens: 1 }, greatness: { hatchedT3: 0 }, ruin: { organsKilled: 3 }, hunger: {}, restraint: { hatched: 900 } };
+  it.each(VOWS.map((x) => [x.id, x]))('%s pays when kept, costs when broken, and is settled once', (id, x) => {
+    const win = swear(id), lose = swear(id), plain = swear(undefined);
+    completeRegion(win, { stats: good[id], hungers: 9 }); completeRegion(lose, { stats: bad[id], hungers: 3 }); completeRegion(plain, { stats: bad[id], hungers: 3 });
+    expect(win.sworn.kept, x.say).toBe(true);
+    expect(win.boons.length + win.plasmids.length + (x.effect.codons ? 1 : 0)).toBeGreaterThan(0);
+    expect(lose.sworn).toMatchObject({ id, kept: false });
+    expect(plain.codons - lose.codons).toBe(VOW_PRICE);
+    for (const r of [win, lose]) expect(r.vow).toBeUndefined();
+  });
+  it('are found on the road, three at a time, and can always be refused', () => {
+    const stops = Array.from({ length: 60 }, (_, s) => newRun(s + 1, 'choir', []).nodes.filter((n) => n.type === 'vow')).flat();
+    expect(stops.length).toBeGreaterThan(20);
+    for (const n of stops) { expect(new Set(n.choices.map((c) => c.effect.vow)).size).toBe(4); expect(n.choices.at(-1).effect).toEqual({ codons: 25 }); }
   });
 });

@@ -300,7 +300,7 @@ describe('Depths', () => {
 
 describe('what a choice says', () => {
   it('names only things that exist', () => {
-    const verbs = new Set(['common', 'rare', 'apex', 'boon', 'plasmid', 'plasmids', 'vials', 'vialIds', 'pick', 'splice', 'lose', 'swap', 'codons', 'essence', 'bonus', 'rivalBoon', 'difficulty', 'gamble', 'tale', 'slay', 'unlaw']);
+    const verbs = new Set(['common', 'rare', 'apex', 'boon', 'plasmid', 'plasmids', 'vials', 'vialIds', 'pick', 'splice', 'lose', 'swap', 'codons', 'essence', 'bonus', 'rivalBoon', 'difficulty', 'gamble', 'tale', 'slay', 'unlaw', 'vow']);
     const check = (e, at) => {
       for (const k of Object.keys(e)) expect(verbs.has(k), `${at}: ${k}`).toBe(true);
       if (e.splice) expect(SPLICES[e.splice], `${at}: ${e.splice}`).toBeTruthy();

@@ -18,16 +18,16 @@ import { FACES } from '../config/faces.js';
 import { memoryEffects } from '../config/memory.js';
 import { createPlanetView } from '../render/planet.js';
 
-const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation', market: 'Gene Market', splice: 'Splicing pool', tangle: 'Tangled strand', echoes: 'Echoing hall', bed: 'Crossing bed', vault: 'Vault', rest: 'Dormancy' };
-const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event', market: 'market', splice: 'splice', tangle: 'tangle', echoes: 'echoes', bed: 'bed', vault: 'vault', rest: 'rest' };
+const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation', market: 'Gene Market', splice: 'Splicing pool', tangle: 'Tangled strand', echoes: 'Echoing hall', bed: 'Crossing bed', vault: 'Vault', rest: 'Dormancy', vow: 'The Old Witness' };
+const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event', market: 'market', splice: 'splice', tangle: 'tangle', echoes: 'echoes', bed: 'bed', vault: 'vault', rest: 'rest', vow: 'vow' };
 const REWARD = {
   battle: 'Codons and 2 essence', elite: 'More Codons, 4 essence, and a rare evolution or a plasmid from its Heart', boss: '10 essence, and the planet',
   feast: 'A lasting provision or an evolution · 1 essence', mutation: 'A bargain with something strange · 1 essence', event: 'A bargain · 1 essence',
-  market: 'Evolutions, plasmids and vials, for Codons', splice: 'Cut, copy or transmute an evolution', tangle: 'Up to a rare evolution, if you mend it well · 1 essence', echoes: 'Whatever you can pair from memory · 1 essence', bed: 'Two evolutions in, one child out · 1 essence', vault: 'One of two plasmids · 1 essence', rest: 'A dream, or a quiet advantage · 1 essence',
+  market: 'Evolutions, plasmids and vials, for Codons', splice: 'Cut, copy or transmute an evolution', tangle: 'Up to a rare evolution, if you mend it well · 1 essence', echoes: 'Whatever you can pair from memory · 1 essence', bed: 'Two evolutions in, one child out · 1 essence', vault: 'One of two plasmids · 1 essence', rest: 'A dream, or a quiet advantage · 1 essence', vow: 'Swear something about the next battle, and be paid if you keep it · 1 essence',
 };
 const STOP = {
   market: 'Something trades here. It has no teeth, which is how you know it is dangerous.', tangle: 'A gene that has been put back in the wrong order. Someone patient could turn it round.', echoes: 'A hall where everything has been said twice, and nothing in the same place.', bed: 'Warm ground, dug into a square. Two things lie down in it. One gets up.', splice: 'Still water that takes a strand apart without tearing it.',
-  vault: 'Old code, sealed by something that meant to come back.', rest: 'Nothing hunts here. The brood could sleep.', feast: 'No rival, only plenty.', mutation: 'No rival. Something else is here.',
+  vault: 'Old code, sealed by something that meant to come back.', rest: 'Nothing hunts here. The brood could sleep.', vow: 'Something old, with a great deal of time and one eye.', feast: 'No rival, only plenty.', mutation: 'No rival. Something else is here.',
 };
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 

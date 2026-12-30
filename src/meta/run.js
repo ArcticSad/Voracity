@@ -9,6 +9,7 @@ import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
 import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
 import { depthEffects } from '../config/depths.js';
+import { VOWS, VOW_BY_ID, VOW_REFUSE, VOW_PRICE, vowChoice } from '../config/vows.js';
 import { FACES, FACE_IDS } from '../config/faces.js';
 import { newTangle, turned, spent, prizeOf } from '../config/tangle.js';
 import { mulberry32 } from '../sim/util.js';
@@ -45,6 +46,7 @@ const PLACES = {
   tangle: ['The Knotted Gene', 'The Wrong Order', 'The Backward Spring'],
   splice: ['The Splicing Pool', 'The Open Table', 'The Seam'],
   vault: ['The Fossil Vault', 'The Amber Cache', 'The Sealed Clutch'],
+  vow: ['The Listening Stone', 'The Oath Pit', 'The Old Witness'],
   rest: ['The Still Cavern', 'The Dormant Hollow', 'The Warm Dark'],
   feast: ['The Carrion Field', 'The Fat Valley', 'The Open Larder'],
 };
@@ -137,7 +139,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
   steps.forEach((step, l) => {
     if (!step.stop) return;
     if (step.last) { layers[l][0].type = 'market'; return; }
-    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['echoes', 2], ['bed', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
+    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['echoes', 2], ['bed', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2], ['vow', 2]];
     since++;
     // the middle stop is reachable from most places, so what the run needs goes there
     for (const node of [layers[l][1], layers[l][0], layers[l][2]]) {
@@ -197,6 +199,10 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
       while (out.length < 3 + (fx.rest ?? 0)) out.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
       node.event = { id: 'rest', art: 'rest', title: 'Dormancy', text: 'Warm rock, slow water, nothing hunting. The brood folds itself small, and the code runs quietly without you.' };
       node.choices = out;
+    } else if (node.type === 'vow') {
+      const bag = [...VOWS], take = () => bag.splice(Math.floor(rng() * bag.length), 1)[0];
+      node.event = { id: 'vow', art: 'eye', title: 'The Old Witness', text: 'It has no use for you, but it likes to be told things and then watch. Say what you will do in the next battle you win.' };
+      node.choices = [vowChoice(take()), vowChoice(take()), vowChoice(take()), { ...VOW_REFUSE }];
     } else if (node.type === 'vault') {
       const [a, b] = rollPlasmids(rng, [], 2);
       node.event = { id: 'vault', art: 'amber', title: 'What Was Sealed Here', text: 'Rings of old code, wax-dark and patient. The seal will bear opening once.' };
@@ -276,6 +282,7 @@ export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = 
   if (FIGHT.has(node.type)) {
     run.front = frontOf(node) + 1;
     run.vials = [];
+    judge(run, { ...stats, hungers });
     const fx = plasmidEffects(run.plasmids);
     run.codons = (run.codons ?? 0) + Math.min(45, Math.round((run.codons ?? 0) * fx.interest)) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + memoryEffects(run.memory).pay + codons + hungers * (3 + fx.hunger);
   }
@@ -286,6 +293,18 @@ export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = 
   if (node.type === 'boss') run.won = true;
   if (FIGHT.has(node.type) || run.layer === LAYERS - 1) ripen(run);
   return run;
+}
+
+/** A battle won settles what was sworn before it. The verdict stays in `run.sworn` for the result page. */
+function judge(run, stats) {
+  delete run.sworn;
+  const vow = VOW_BY_ID[run.vow];
+  delete run.vow;
+  if (!vow) return;
+  const kept = vow.kept(stats), out = { gained: [], lost: [], notes: [] };
+  if (kept) applyEffect(run, vow.effect, mulberry32((run.seed ^ 0x564f57) + run.history.length * 7919 >>> 0), out);
+  else run.codons = Math.max(0, (run.codons ?? 0) - VOW_PRICE);
+  run.sworn = { id: vow.id, kept, gained: out.gained, notes: out.notes };
 }
 
 /** Something left behind catches up: after the next battle won, and always before the First Hunger. */
@@ -443,6 +462,7 @@ function applyEffect(run, e, rng, out) {
     if (e.slay) strip('champion', ahead.filter((n) => n.champion), 'A champion ahead will not rise', 'No champion was left to stop: +40 Codons');
     if (e.unlaw) strip('law', ahead, 'The next ground keeps no laws', 'The next ground had no laws: +40 Codons');
   }
+  if (e.vow) { run.vow = e.vow; out.notes.push(`Sworn: ${VOW_BY_ID[e.vow].say}`); }
   if (e.tale) (run.tales ??= []).push({ id: e.tale, due: run.front + 1 });
   if (e.pick) offerPick(run, e.pick, rng);
   if (e.splice) run.splice = { op: e.splice, uses: 1 };

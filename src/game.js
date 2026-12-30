@@ -359,6 +359,7 @@ export class Game {
       completeRegion(run, { boons: team.boons, stats: record, hungers: reached, codons: team.stats.codons ?? 0 });
       s.result.codons = run.won ? 0 : run.codons - purse;
       s.result.codonsTotal = run.codons;
+      s.result.sworn = run.sworn ?? null;
       earned.unshift([{ elite: 'Entrenched rival', boss: 'The First Hunger' }[s.node.type] ?? 'Region taken', run.essence - before]);
       if (!run.quick) { recordRegion(run); if (run.won) { recordRun(run, true); clearRun(); } else { bankEssence(run); saveRun(run); } }
     } else {

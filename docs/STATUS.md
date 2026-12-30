@@ -8,6 +8,7 @@ From play feedback: too fleshy, cards too plain, veins laid oddly, battles over 
 - [x] One or two stops between every pair of battles; Codons, Gene Markets, plasmids, vials, splicing, vaults, rests, Tales
 - [x] Throes: failing Hearts clench and birth a last brood, so a won clash is not yet a won battle
 - [x] Laws of the ground: nine rules a region can have, one of them a race for Omens that wins the battle
+- [x] Vows (`src/config/vows.js`, stop type `vow`), limits set from 24 measured wins
 - [x] Ancestral Memory: an eighth chromosome, the Road (64 genes); markets buy your plasmids
 - [x] Eight fourth-generation evolutions (immune, bottleneck, drift, samples, scarred, firstborn, letters, directed)
 - [x] Ten more encounters (72) and two returning tales (13); some change the map: `slay` silences a champion ahead, `unlaw` lifts the next laws

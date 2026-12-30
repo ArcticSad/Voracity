@@ -18,6 +18,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **Seven regions**, among them the Coiled Reef (fossil double helixes; rings that trade places) and the Cold Archive (ice that slows whoever leaves their own creep).
 - **Four rival minds**: the Rot Concord (numbers), the Glass Brood (wings), the Pale Tide (plate) and the Errant Code, which mutates every three minutes whether it earned it or not.
 - **Today's Strand**: one planet a day, the same seed and strain for everyone, with nothing remembered.
+- **Vows**: the Old Witness offers three promises about the next battle. Keep yours and it pays; break it and it costs.
 - **Crossing beds**: lay two evolutions down together, read the square of four children they could have, rule one out for Codons, and one is born.
 - **Champions**: entrenched rivals raise one named, oversized body and send it for your Heart. Killing it pays Codons and an evolution.
 - **Deeds** are feats that pay essence the first time you manage them.
