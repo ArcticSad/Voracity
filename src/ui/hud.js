@@ -141,7 +141,7 @@ export function createHud(game, api) {
       own.forEach((id) => (count[id] = (count[id] || 0) + 1));
       return [lineageRow(own), ...items.map(([it, cls]) => el('div', `evo-row k-${cls}`, el('b', null, it.name), el('small', null, it.desc))), ...Object.entries(count).map(([id, n]) => {
         const b = BOONS[id] || { name: id, desc: '' };
-        return el('div', `evo-row fam-${b.family}`, el('b', null, b.name + (n > 1 ? ` ×${n}` : '')), el('small', null, b.desc));
+        return el('div', `evo-row fam-${b.family}${b.cross ? ` x-${b.cross[1]}` : ''}`, el('b', null, b.name + (n > 1 ? ` ×${n}` : '')), el('small', null, b.desc));
       })];
     });
   }

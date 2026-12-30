@@ -6,7 +6,7 @@ import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { genePlate, GENE, hashOf } from '../render/geneart.js';
 
 export const FAMILY = { swarm: 'Swarm', carapace: 'Carapace', venom: 'Venom', mind: 'Mind', bloom: 'Bloom', helix: 'Helix' };
-export const RARITY = { common: 'Common', rare: 'Rare', apex: 'Apex' };
+export const RARITY = { common: 'Common', rare: 'Rare', apex: 'Apex', chimera: 'Chimera' };
 export const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map((p, i) => (i % 2 ? el('b', 'num', p) : p));
 
 const BY_FLAG = {
@@ -25,6 +25,8 @@ const BY_ID = {
   amber_bead: ['~orb', 1], old_tooth: ['tooth*', 1], wax_sheath: ['carapace', 1], spur: ['~spur', 1], stray_bases: ['~bases', 1], seer_stone: ['~eye', 1], black_lip: ['~lips', 1], market_tongue: ['~tongue', 1],
   lucky_codon: ['~codon', 1], split_tongue: ['~fork', 1], primordial_soup: ['bilevat', 1], undying_spore: ['fungus*', 1], golden_base: ['~bar', 1], second_strand: ['helix', 1],
   vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
+  chitin_tide: ['skitter', 5], toxic_litter: ['skitter', 3], telepathy: ['mindreaver', 2], budding: ['broodpit', 3], runaway: ['skitter', 2], acid_plate: ['ravager', 1], thinking_stone: ['spine', 3], coral_reef: ['carapace', 3], living_fossil: ['behemoth', 1],
+  neurotoxin: ['hollow', 1], rotting_field: ['polyp', 3], mutagen: ['alpha', 1], root_mind: ['ventricle', 1], open_genome: ['cortex', 1], tree_of_life: ['helix', 1],
   wide_brood: ['synapse', 1], deep_well: ['synapse', 3], mass_overmind: ['mindreaver', 3], world_womb: ['heart', 1], deep_maws: ['gnawer', 2], fat_roots: ['gnawer', 1], nitrogen_fixers: ['gnawer', 3], marrow_miners: ['proboscis', 1], arc_lineage: ['mindreaver', 2],
 };
 /** [model, how many] that best shows what a card does. */
@@ -57,7 +59,7 @@ export function plateFor(kind, id, big = false) {
   const [color, accent] = kind === 'boon' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
   const form = kind === 'plasmid' ? 'ring' : kind === 'vial' ? 'column' : subject ? FORMS[seed % 4] : 'open';
   try {
-    return genePlate({ subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w: big ? 560 : 460, h: big ? 460 : 380 });
+    return genePlate({ twin: item?.cross ? GENE[item.cross[1]][0] : null, subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w: big ? 560 : 460, h: big ? 460 : 380 });
   } catch (e) { console.warn('[card art]', e.message); return ''; }
 }
 
@@ -93,7 +95,7 @@ export function geneCard(kind, id, { owned = [], onclick, no, note = '', foot = 
   const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id] || { name: id, desc: '', rarity: 'common', family: 'helix' };
   const [color, accent] = kind === 'boon' ? GENE[item.family] ?? GENE.helix : kind === 'plasmid' ? RING[item.rarity] : VIAL;
   const have = kind === 'boon' ? owned.filter((x) => x === id).length : 0;
-  const what = kind === 'boon' ? `${FAMILY[item.family]} lineage` : kind === 'plasmid' ? 'Plasmid' : 'Vial';
+  const what = kind === 'boon' ? item.cross ? item.cross.map((f) => FAMILY[f]).join(' × ') : `${FAMILY[item.family]} lineage` : kind === 'plasmid' ? 'Plasmid' : 'Vial';
   const c = btn(`gene k-${kind} rar-${item.rarity || 'common'}${small ? ' small' : ''}`, onclick,
     el('span', 'gart', el('img', { src: plateFor(kind, id), alt: '', draggable: 'false' })),
     no ? el('kbd', null, no) : '',
@@ -103,9 +105,10 @@ export function geneCard(kind, id, { owned = [], onclick, no, note = '', foot = 
       el('span', { class: 'gbands', html: bands(id, color) }),
       el('span', 'gdesc', numbers(item.desc)),
       item.flavor && !small ? el('span', 'gflavor', item.flavor) : '',
-      el('span', 'gfoot', kind === 'boon' ? lineageLine(item.family, owned) : '', note ? el('span', 'gnote', note) : '', foot)));
+      el('span', 'gfoot', kind !== 'boon' ? '' : item.cross ? el('span', 'trait full', 'Counts toward both lineages') : lineageLine(item.family, owned), note ? el('span', 'gnote', note) : '', foot)));
   c.style.setProperty('--gene', color);
   c.style.setProperty('--gene-hi', accent);
+  if (item.cross) c.style.setProperty('--gene-two', GENE[item.cross[1]][0]);
   if (disabled) c.setAttribute('aria-disabled', 'true');
   return c;
 }

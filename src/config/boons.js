@@ -13,7 +13,7 @@ export const TRAITS = {
 /** {family: count} for a list of evolutions. */
 export function lineages(ids = []) {
   const n = {};
-  for (const id of ids) { const f = BOON_BY_ID[id]?.family; if (f) n[f] = (n[f] ?? 0) + 1; }
+  for (const id of ids) { const x = BOON_BY_ID[id]; for (const f of x?.cross ?? (x ? [x.family] : [])) n[f] = (n[f] ?? 0) + 1; }
   return n;
 }
 /** Traits expressed by a set of evolutions: [{family, tier, ...trait}]. */
@@ -21,7 +21,7 @@ export function traitsOf(ids = []) {
   const n = lineages(ids), ease = ids.includes('dominant_allele') ? 1 : 0;
   return FAMILIES.flatMap((f) => TRAITS[f].flatMap((t, i) => ((n[f] ?? 0) >= TRAIT_AT[i] - ease ? [{ family: f, tier: i + 1, ...t }] : [])));
 }
-export const RARITY_WEIGHT = { common: 70, rare: 25, apex: 5 };
+export const RARITY_WEIGHT = { common: 70, rare: 25, apex: 5, chimera: 22 };
 
 /** Active powers granted by boons. cd in seconds. */
 export const POWERS = {
@@ -39,6 +39,10 @@ const b = (id, name, family, rarity, desc, flavor, o = {}) => ({
   id, name, family, rarity, desc, flavor, mods: {}, adds: {}, flags: [], power: null,
   max: rarity === 'common' ? 3 : 1, ...o,
 });
+
+/** A chimera belongs to two lineages, and is only offered once both run at least this deep. */
+export const CHIMERA_AT = 2;
+const x = (id, name, one, two, desc, flavor, o) => b(id, name, one, 'chimera', desc, flavor, { cross: [one, two], ...o });
 
 export const BOONS = [
   // swarm
@@ -164,6 +168,22 @@ export const BOONS = [
   b('genesis', 'Genesis Event', 'helix', 'apex', 'When a tier III body hatches, every body you have heals fully and frenzies for 12s.', 'They felt it arrive.', { flags: ['genesis'] }),
   b('atavism', 'Atavism', 'helix', 'apex', 'Tier III bodies fall apart into 3 Ravagers when they die.', 'Scratch the god and find the beast.', { flags: ['atavism'], locked: 'ancestors4' }),
   b('founder_effect', 'Founder Effect', 'helix', 'apex', 'Units have +5% health and damage for every different lineage you carry.', 'A whole world, from a boatload.', { flags: ['founder'], locked: 'ancestors5' }),
+  // chimeras: one for every pair of lineages
+  x('chitin_tide', 'Chitin Tide', 'swarm', 'carapace', 'Skitters have +70% health and +2 armour.', 'The flood grew a shell and kept coming.', { mods: { 'skitter.hp': 1.7 }, adds: { 'skitter.armor': 2 } }),
+  x('toxic_litter', 'Toxic Litter', 'swarm', 'venom', 'Skitters burst on death for 14 damage, and whatever your bodies kill bursts for 16.', 'Nobody wins that room.', { flags: ['volatile', 'contagion'] }),
+  x('telepathy', 'One Thousand Ears', 'swarm', 'mind', '+30 psyche, and hatching takes 15% less time.', 'They heard the order before it was given.', { adds: { 'psyche.cap': 30 }, mods: { 'hatch.time': 0.85 } }),
+  x('budding', 'Budding', 'swarm', 'bloom', 'Every organ you finish growing, veins aside, drops 2 free Skitters.', 'The wall is also a womb.', { flags: ['budding'] }),
+  x('runaway', 'Runaway Selection', 'swarm', 'helix', 'Each kill gives a body +4% damage, up to +40%, and hatchings have a 12% chance of a free twin.', 'Too much of a good thing, copied.', { flags: ['selection', 'perfectcopy'] }),
+  x('acid_plate', 'Acid Blood', 'carapace', 'venom', 'Anything that bites one of your bodies takes 7 damage.', 'Go on. Have a taste.', { flags: ['acidblood'] }),
+  x('thinking_stone', 'Thinking Stone', 'carapace', 'mind', 'Turrets have +40% damage and +15% range. +10 psyche.', 'It has been watching the pass for some time.', { mods: { 'turret.dmg': 1.4, 'turret.range': 1.15 }, adds: { 'psyche.cap': 10 } }),
+  x('coral_reef', 'Coral Reef', 'carapace', 'bloom', 'Your organs, all but the Heart, regrow 1.2% health a second.', 'Broken ground is only new ground.', { flags: ['reef'] }),
+  x('living_fossil', 'Living Fossil', 'carapace', 'helix', 'Tier II and III bodies survive their first killing blow, and units have +1.5% health for every evolution you carry.', 'It worked the first time.', { flags: ['telomere', 'junkdna'] }),
+  x('neurotoxin', 'Neurotoxin', 'venom', 'mind', 'Every hit from your bodies and turrets slows its victim by 40% for 1.5s.', 'The legs forget first.', { flags: ['numbing'] }),
+  x('rotting_field', 'Rotting Field', 'venom', 'bloom', 'Rival bodies that walk your creep are 25% slower and lose 3 health a second.', 'The garden is not for walking in.', { flags: ['mirecreep', 'venomground'] }),
+  x('mutagen', 'Mutagen', 'venom', 'helix', 'All units deal +14% damage and attack 11% faster.', 'Change, by the mouthful.', { mods: { 'unit.dmg': 1.14, 'unit.cd': 0.9 } }),
+  x('root_mind', 'The Wood Wide Web', 'mind', 'bloom', 'Refining +25%, extraction +18%, and veins run 25% faster.', 'Every root is also a nerve.', { mods: { 'refine.rate': 1.25, 'extract.rate': 1.18, 'vein.speed': 1.25 } }),
+  x('open_genome', 'The Open Genome', 'mind', 'helix', 'Every evolution you take in battle also gives 25 neurogel and 5 Apex Strand, and heals your bodies by a quarter.', 'Read aloud, it does something.', { flags: ['insight'] }),
+  x('tree_of_life', 'Tree of Life', 'bloom', 'helix', 'Helix Wombs work 50% faster, tier III hatches 25% faster, and your Heart makes 3 more biomass a second.', 'Every branch is still attached.', { mods: { 'refine.helix': 1.5, 'hatch.t3': 0.75 }, adds: { 'heart.income': 3 } }),
 ];
 
 export const BOON_BY_ID = Object.fromEntries(BOONS.map((x) => [x.id, x]));
@@ -176,12 +196,14 @@ export function rollBoons(rng, team, n = 3, filter = null) {
     owned[id] = (owned[id] ?? 0) + 1;
     if (BOON_BY_ID[id]) families.add(BOON_BY_ID[id].family);
   }
+  const deep = lineages(team?.boons);
   const pool = BOONS.filter((x) =>
+    (!x.cross || x.cross.every((f) => (deep[f] ?? 0) >= CHIMERA_AT)) &&
     (!x.locked || team?.unlocked?.includes(x.locked)) && !team?.banished?.includes(x.id) && (!x.strain || x.strain === team?.strain) &&
     (owned[x.id] ?? 0) < x.max && (!x.needs || x.needs.every((q) => owned[q])) && (!filter || filter(x)));
   const count = {};
   for (const x of pool) count[x.rarity] = (count[x.rarity] ?? 0) + 1;
-  // rarity share is 70/25/5 regardless of how many boons each rarity holds
+  // rarity share is 70/25/5 (and 22 for a chimera, where one is possible) regardless of how many boons each rarity holds
   const keen = (x) => (owned.recombination && x.rarity !== 'common' ? 2 : 1);
   const weights = pool.map((x) => (RARITY_WEIGHT[x.rarity] * keen(x) / count[x.rarity]) * (families.has(x.family) ? 1.5 : 1));
   const out = [];

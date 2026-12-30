@@ -5,6 +5,8 @@ import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../src/config/events.js';
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
+import { rollBoons, lineages } from '../src/config/boons.js';
+import { mulberry32 } from '../src/sim/util.js';
 import { World } from '../src/sim/world.js';
 import { mul, add } from '../src/sim/mods.js';
 
@@ -137,6 +139,18 @@ describe('plasmids, vials and lineages in battle', () => {
     for (let i = 0; i < 1500; i++) w.step();
     for (const u of w.units.values()) expect(Number.isFinite(u.x + u.y + u.hp)).toBe(true);
     expect(w.teams[0].powers.length).toBe(8);
+  });
+});
+
+describe('chimeras', () => {
+  it('there is one for every pair of lineages, offered only when both run deep', () => {
+    const all = BOONS.filter((b) => b.cross), pairs = new Set(all.map((b) => [...b.cross].sort().join()));
+    expect(pairs.size).toBe(15); expect(all.length).toBe(15);
+    const rng = mulberry32(3), seen = (boons) => { const s = new Set(); for (let i = 0; i < 400; i++) for (const id of rollBoons(rng, { boons }, 3)) if (BOON_BY_ID[id].cross) s.add(id); return [...s]; };
+    expect(seen(['quick_clutch', 'quick_clutch', 'thick_hide'])).toEqual([]);
+    expect(seen(['quick_clutch', 'quick_clutch', 'thick_hide', 'thick_hide'])).toEqual(['chitin_tide']);
+    const n = lineages(['chitin_tide']);
+    expect([n.swarm, n.carapace]).toEqual([1, 1]);
   });
 });
 

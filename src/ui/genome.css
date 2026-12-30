@@ -250,3 +250,9 @@
 #vui .pips-row .pip.in { background: #571d33; color: #fff; } #vui .pips-row .pip.on { background: #d5426b; border-color: #ffb0c4; box-shadow: 0 0 12px rgba(255,90,130,.5); } #vui .pips-row .pip[aria-disabled] { opacity: .35; cursor: not-allowed; }
 .depths ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 26px; font-size: 13px; color: var(--bone-2); } .depths li { padding: 1px 0; break-inside: avoid; } .depths li.good { color: #8ff0c0; }
 .opened { padding: 8px 12px; border: 1px solid #a0436a; background: rgba(110,24,58,.35); } .opened b { font-weight: 400; color: #ffb0c4; }
+/* chimeras: one frame, two lineages */
+#vui .gene.rar-chimera { background: linear-gradient(115deg, color-mix(in srgb, var(--gene) 20%, #0d0609), #0d0609 45%, #0d0609 55%, color-mix(in srgb, var(--gene-two) 22%, #0d0609)); }
+#vui .gene.rar-chimera::after { box-shadow: none; border: 2px solid transparent; border-image: linear-gradient(100deg, var(--gene) 35%, var(--gene-two) 65%) 1; }
+#vui .gene.rar-chimera:hover:not([aria-disabled])::after, #vui .gene.rar-chimera:focus-visible::after { border-width: 3px; }
+.rar-chimera .grar { font-weight: 700; background: linear-gradient(90deg, var(--gene), var(--gene-two)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.swatch.cross { background: linear-gradient(115deg, var(--gene) 48%, var(--gene-two) 52%); }

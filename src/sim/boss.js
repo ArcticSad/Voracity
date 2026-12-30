@@ -214,10 +214,11 @@ function stepTendrils(world, heart) {
 }
 
 export function stepBoss(world, dt) {
-  if (has(world.teams[RIVAL], 'venomground')) {
+  for (const id of [0, 1]) {
+    if (!has(world.teams[id], 'venomground')) continue;
     for (const u of [...world.units.values()]) {
-      if (u.team === 0 && !UNITS[u.kind].fly && world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] === RIVAL + 1) {
-        damageUnit(world, u, VENOM_GROUND_DPS * dt, { team: RIVAL, kind: 'venomground' }, { pierceArmor: true });
+      if (u.team === 1 - id && !UNITS[u.kind].fly && world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] === id + 1) {
+        damageUnit(world, u, VENOM_GROUND_DPS * dt, { team: id, kind: 'venomground' }, { pierceArmor: true });
       }
     }
   }

@@ -159,6 +159,11 @@ export function damageUnit(world, u, dmg, src, opts) {
     u.hp = u.maxHp * 0.2;
     emit(world, 'heal', { x: u.x, y: u.y, team: u.team });
   }
+  if (src?.team < 2 && src.team !== u.team && src.maxHp) {
+    if (has(world.teams[src.team], 'numbing')) u.slow = Math.max(u.slow ?? 0, 1.5);
+    // teeth pay for what they touch
+    if (!isBuilding(src) && !src.dead && UNITS[src.kind] && !UNITS[src.kind].proj && has(world.teams[u.team], 'acidblood')) damageUnit(world, src, 7, { team: u.team, kind: 'acid' }, { pierceArmor: true });
+  }
   if (u.hp <= 0) killUnit(world, u, src);
   return real;
 }

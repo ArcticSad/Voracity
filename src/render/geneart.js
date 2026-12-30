@@ -16,7 +16,7 @@ function rng(seed) {
 export const hashOf = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 /** Follow a centre line and wind two strands around it. path(t) -> Vector3, t in 0..1. */
-export function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color, accent, rungs = 12, glow = 1, minor = 0.62, gap = null, r, up: tilt = [0.12, 1, 0.2] }) {
+export function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color, accent, rungs = 12, glow = 1, minor = 0.62, gap = null, r, up: tilt = [0.12, 1, 0.2], twin = null }) {
   const group = new THREE.Group();
   const N = Math.round(turns * 28);
   const frames = [];
@@ -31,17 +31,18 @@ export function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color,
     const open = gap ? 1 + 1.1 * Math.exp(-(((i / N) - gap) ** 2) / 0.008) : 1;
     return f.c.clone().addScaledVector(f.s, Math.cos(a) * radius * open).addScaledVector(f.u, Math.sin(a) * radius * open);
   };
-  for (const [off, col] of [[0, color], [TAU * minor * 0.72, accent]]) {
+  for (const [off, col] of [[0, color], [TAU * minor * 0.72, twin ?? accent]]) {
+    const own = off && twin ? twin : color;
     const curve = new THREE.CatmullRomCurve3(Array.from({ length: Math.floor(N / 2) + 1 }, (_, i) => point(i * 2, off)));
-    const deep = new THREE.Color(col).lerp(new THREE.Color(color), 0.55).multiplyScalar(0.42);
-    const mat = new THREE.MeshPhysicalMaterial({ color: deep, emissive: color, emissiveIntensity: 0.16 * glow, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.25 });
+    const deep = new THREE.Color(col).lerp(new THREE.Color(own), 0.55).multiplyScalar(0.42);
+    const mat = new THREE.MeshPhysicalMaterial({ color: deep, emissive: own, emissiveIntensity: 0.16 * glow, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.25 });
     group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, N * 2, tube, 9), mat));
   }
   const total = Math.round(turns * rungs), half = new THREE.CylinderGeometry(tube * 0.52, tube * 0.52, 1, 7), ball = new THREE.SphereGeometry(tube * 1.42, 12, 10);
   const barMat = new THREE.MeshStandardMaterial({ roughness: 0.35, emissive: '#ffffff', emissiveIntensity: 0 });
   // colour carries the glow: lit colours straight from the four letters
   const bars = new THREE.InstancedMesh(half, new THREE.MeshBasicMaterial({ toneMapped: false }), total * 2);
-  const balls = new THREE.InstancedMesh(ball, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color).multiplyScalar(0.5), emissive: color, emissiveIntensity: 0.22 * glow, roughness: 0.3, clearcoat: 1 }), total * 2);
+  const balls = new THREE.InstancedMesh(ball, new THREE.MeshPhysicalMaterial({ color: twin ? '#ffffff' : new THREE.Color(color).multiplyScalar(0.5), emissive: color, emissiveIntensity: twin ? 0 : 0.22 * glow, roughness: 0.3, clearcoat: 1 }), total * 2);
   barMat.dispose();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), tint = new THREE.Color();
   for (let k = 0; k < total; k++) {
@@ -53,9 +54,10 @@ export function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color,
       q.setFromUnitVectors(Y, mid.clone().sub(end).normalize());
       m.compose(end.clone().lerp(mid, 0.5), q, new THREE.Vector3(1, len, 1));
       bars.setMatrixAt(k * 2 + j, m);
-      bars.setColorAt(k * 2 + j, col.set(BASES[w]).lerp(tint.set(w & 1 ? accent : color), 0.68).multiplyScalar((w & 2 ? 0.75 : 0.42) * glow));
+      bars.setColorAt(k * 2 + j, col.set(BASES[w]).lerp(tint.set(twin ? (j ? twin : color) : w & 1 ? accent : color), 0.68).multiplyScalar((w & 2 ? 0.75 : 0.42) * glow));
       m.compose(end, q, new THREE.Vector3(1, 1, 1));
       balls.setMatrixAt(k * 2 + j, m);
+      if (twin) balls.setColorAt(k * 2 + j, col.set(j ? twin : color).multiplyScalar(1.1));
     }
   }
   group.add(bars, balls);
@@ -245,16 +247,17 @@ function relic(name, color, accent, r, size) {
  *   subject  model kind, or null for the strand alone      count  1, 2, 3 or 5 bodies
  *   form     'cross' | 'ring' | 'open' | 'column'          the strand's shape
  */
-export function genePlate({ subject = null, count = 1, color, accent, seed = 1, w = 460, h = 380, form = 'cross', behind = null, team = color, zoom = 1 }) {
-  return keep(['plate', subject, count, color, seed, w, h, form, behind, zoom].join(), () => {
+export function genePlate({ subject = null, count = 1, color, accent, seed = 1, w = 460, h = 380, form = 'cross', behind = null, team = color, zoom = 1, twin = null }) {
+  return keep(['plate', subject, count, color, seed, w, h, form, behind, zoom, twin].join(), () => {
     const r = rng(seed), g = canvas2d(w, h);
     backdrop(g, w, h, color, accent, r);
+    if (twin) { const t = g.createLinearGradient(w * 0.45, 0, w, h * 0.3); t.addColorStop(0, 'rgba(0,0,0,0)'); t.addColorStop(1, rgba(twin, 0.4)); g.fillStyle = t; g.fillRect(0, 0, w, h); }
     const side = r() < 0.5 ? 1 : -1, ratio = w / h;
     // far strands, out of focus
     const far = new THREE.Group();
     for (let i = 0; i < 2; i++) {
       const y = (r() - 0.5) * 3.4, tilt = (r() - 0.5) * 3;
-      far.add(doubleHelix({ path: line(V(-5, y - tilt, -5 - i * 2), V(5, y + tilt, -4 - i * 2), 0.3, i), turns: 5, radius: 0.62, tube: 0.1, color, accent, rungs: 9, glow: 0.55, r }));
+      far.add(doubleHelix({ path: line(V(-5, y - tilt, -5 - i * 2), V(5, y + tilt, -4 - i * 2), 0.3, i), turns: 5, radius: 0.62, tube: 0.1, color, accent, twin, rungs: 9, glow: 0.55, r }));
     }
     lay(g, shoot(far, { w, h, key: 1.4, rim: 3, color, accent }), { blur: 5, bloom: 0.3, alpha: 0.6 });
     motes(g, w, h, accent, r, 26);
@@ -268,14 +271,14 @@ export function genePlate({ subject = null, count = 1, color, accent, seed = 1, 
     const strand = new THREE.Group();
     const lone = !subject;
     if (form === 'ring') {
-      strand.add(doubleHelix({ path: (t) => V(Math.cos(t * TAU) * 1.55, Math.sin(t * TAU) * 1.4, Math.sin(t * TAU + 1) * 0.55), turns: 9, radius: 0.25, tube: 0.055, color, accent, rungs: 8, r }));
+      strand.add(doubleHelix({ path: (t) => V(Math.cos(t * TAU) * 1.55, Math.sin(t * TAU) * 1.4, Math.sin(t * TAU + 1) * 0.55), turns: 9, radius: 0.25, tube: 0.055, color, accent, twin, rungs: 8, r }));
     } else if (form === 'column') {
-      for (const x of [-1.75, 1.75]) strand.add(doubleHelix({ path: line(V(x, -3, -0.9), V(x * 1.05, 3, -1.2), 0.08, x), turns: 4, radius: 0.42, tube: 0.075, color, accent, rungs: 10, r }));
+      for (const x of [-1.75, 1.75]) strand.add(doubleHelix({ path: line(V(x, -3, -0.9), V(x * 1.05, 3, -1.2), 0.08, x), turns: 4, radius: 0.42, tube: 0.075, color, accent, twin, rungs: 10, r }));
     } else {
       const s = lone ? 1.25 : 1;
       strand.add(doubleHelix({
         path: line(V(-3.4 * side, -1.5 * s, lone ? 0.6 : -1.5), V(3.4 * side, 1.6 * s, lone ? -1.2 : -1.6), 0.14, r() * 5), turns: lone ? 2.9 : 3.8, radius: lone ? 0.82 : 0.62,
-        tube: lone ? 0.13 : 0.095, color, accent, rungs: lone ? 11 : 10, gap: form === 'open' ? 0.5 : null, r,
+        tube: lone ? 0.13 : 0.095, color, accent, twin, rungs: lone ? 11 : 10, gap: form === 'open' ? 0.5 : null, r,
       }));
     }
     lay(g, shoot(strand, { w, h, color, accent, key: 1.5, rim: 3, cam: [0, 0, 7.6 / Math.min(1, ratio + 0.05)] }), { blur: lone || form === 'ring' ? 0 : 0.7, bloom: 0.95 });

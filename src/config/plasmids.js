@@ -49,7 +49,7 @@ export const VIALS = [
   v('vial_roots', 'Vial of Roots', 'Next battle: extraction and refining are 18% faster.', 'The ground leans in.', { mods: { 'extract.rate': 1.18, 'refine.rate': 1.18 } }),
 ];
 export const VIAL_BY_ID = Object.fromEntries(VIALS.map((x) => [x.id, x]));
-export const PRICES = { common: 38, rare: 72, apex: 125, plasmid: { common: 60, rare: 95, apex: 150 }, vial: 28, excise: 30, restock: 12 };
+export const PRICES = { common: 38, rare: 72, apex: 125, chimera: 115, plasmid: { common: 60, rare: 95, apex: 150 }, vial: 28, excise: 30, restock: 12 };
 
 const total = (list, key, table) => (list ?? []).reduce((s, id) => s + (table[id]?.run?.[key] ?? 0), 0);
 /** What the carried plasmids do between battles. */

@@ -76,6 +76,10 @@ export function offerPick(world, team) {
 function take(world, team, id) {
   if (!applyBoon(world, team.id, id)) return false;
   emit(world, 'evolved', { boon: id, team: team.id });
+  if (has(team, 'insight')) {
+    team.pool[RI.neurogel] += 25; team.pool[RI.strand] += 5;
+    for (const u of world.units.values()) if (u.team === team.id) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.25);
+  }
   if (has(team, 'secondstrand') && !team.doubled) {
     team.doubled = true;
     if (team.boons.filter((x) => x === id).length < (BOON_BY_ID[id]?.max ?? 1)) {

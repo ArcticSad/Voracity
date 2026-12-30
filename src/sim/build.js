@@ -4,6 +4,7 @@ import { RES, RI } from '../config/resources.js';
 import { UNITS, strainAllows } from '../config/units.js';
 import { DX, DY, emit, buildingAt } from './util.js';
 import { mul, has } from './mods.js';
+import { spawnUnit } from './units.js';
 
 const REFUND = 0.6;
 const quarter = (rot) => ((Math.round(rot) % 4) + 4) % 4 || 0; // NaN and garbage become east
@@ -331,10 +332,14 @@ export function stepGrowth(world, dt) {
     if (b.progress >= 1 - 1e-9) {
       b.progress = 1;
       finished = true;
+      if (BUILDINGS[b.kind].cat !== 'logistics' && has(world.teams[b.team], 'budding')) for (const o of [-0.5, 0.5]) spawnUnit(world, b.team, 'skitter', b.cx + o * b.size, b.cy + b.size * 0.7);
       emit(world, 'grown', { id: b.id, kind: b.kind, team: b.team, x: b.cx, y: b.cy });
     }
   }
   if (finished) world.topo++;
+  if (world.tick % 20 === 0 && world.teams.some((t) => has(t, 'reef'))) {
+    for (const b of world.buildings.values()) if (b.kind !== 'heart' && b.progress >= 1 && b.hp < b.maxHp && has(world.teams[b.team], 'reef')) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.012);
+  }
 }
 
 /** Claim the ruin outright: deep in enemy ground there is no neighbouring creep to spread from. */

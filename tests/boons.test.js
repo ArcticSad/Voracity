@@ -348,6 +348,12 @@ const FLAGS = {
   },
   junkdna: (make, T) => solo(make(), T, 'skitter', 30, 30).maxHp,
   founder: (make, T) => solo(make(), T, 'skitter', 30, 30).maxHp,
+  budding: (make, T) => { const w = make(); w.teams[T].pool.fill(3000); paint(w, 28, 28, 36, 36, T); const n = w.units.size; w.issue(T, { t: 'build', kind: 'synapse', x: 30, y: 30 }); run(w, 60); return w.units.size - n; },
+  acidblood: (make, T) => { const w = make(), foe = solo(w, 1 - T, 'ravager', 30, 30); damageUnit(w, solo(w, T, 'behemoth', 31, 30), 10, foe); return foe.maxHp - foe.hp; },
+  reef: (make, T) => { const w = make(), b = grow(w, 'synapse', 30, 30, {}, T); b.hp = 10; run(w, 5); return b.hp; },
+  numbing: (make, T) => { const w = make(), foe = solo(w, 1 - T, 'behemoth', 31, 30); damageUnit(w, foe, 10, solo(w, T, 'ravager', 30, 30)); return foe.slow; },
+  venomground: (make, T) => { const w = make(); paint(w, 26, 26, 38, 38, T); const foe = solo(w, 1 - T, 'behemoth', 31, 30); order(w, 1 - T, 'hold', [foe]); run(w, 4); return foe.maxHp - foe.hp; },
+  insight: (make, T) => { const w = make(); w.teams[T].picks = [['quick_clutch']]; const before = w.teams[T].pool[RI.neurogel]; w.issue(T, { t: 'pick', boon: 'quick_clutch' }); w.step(); return w.teams[T].pool[RI.neurogel] - before; },
   menagerie: (make, T) => firstHit(make, T, 'ravager'),
   polyploid: (make, T) => { const w = make(); applyBoon(w, T, 'thick_hide'); return solo(w, T, 'skitter', 30, 30).maxHp; },
   recombine: (make, T) => {

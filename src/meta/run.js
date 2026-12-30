@@ -48,7 +48,7 @@ const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 function rivalBoons(rng, n) {
   const team = { boons: [] };
   for (let i = 0; i < n; i++) {
-    const [id] = rollBoons(rng, team, 1, (x) => !x.flags.includes('thirdeye'));
+    const [id] = rollBoons(rng, team, 1, (x) => !x.flags.includes('thirdeye') && !x.cross);
     if (id) team.boons.push(id);
   }
   return team.boons;

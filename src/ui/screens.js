@@ -15,7 +15,7 @@ import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, FAMILY } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
-import { TRAITS, TRAIT_AT, FAMILIES } from '../config/boons.js';
+import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
 import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
@@ -393,6 +393,7 @@ export function createScreens(game, ui) {
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
+      ['Chimeras', `Once two lineages both run ${CHIMERA_AT} deep in you, evolutions that belong to both can be offered. There is one for every pair, and each counts toward the traits of both.`],
       ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],
       ['Depths', 'Digest the First Hunger and the planet offers a deeper version of itself. Every Depth keeps the rules of those above it, and pays more essence.'],
       ['Home ground', 'Bodies and organs near a young Heart are sheltered: lesser creatures do far less to them for the first half of a battle, and the shelter fades until the Quickening. Behemoths and Mindreavers ignore it.'],
@@ -411,7 +412,12 @@ export function createScreens(game, ui) {
       Organs: () => Object.entries(BUILDINGS).map(([k, b]) => entry(portraitNode(game, k, b.name), b.name, b.cat, b.desc, recipeNode(b) || '', stat([['hp', b.hp]]), costNode(b.cost))),
       Evolutions: () => FAMILIES.flatMap((f) => [
         el('h2', 'fam-head', `${FAMILY[f]} lineage`, el('small', null, TRAITS[f].map((t, i) => `At ${TRAIT_AT[i]}, ${t.name}: ${t.desc}`).join('   '))),
-        ...Object.values(BOONS).filter((b) => b.family === f).map((b) => entry(el('span', { class: `swatch fam-${f} rar-${b.rarity}` }), b.name, `${cap(b.rarity)}${b.strain ? ` · ${STRAINS[b.strain].name}` : ''}${b.locked ? ' · from Ancestral Memory' : ''}`, b.desc))]),
+        ...Object.values(BOONS).filter((b) => b.family === f && !b.cross).map((b) => entry(el('span', { class: `swatch fam-${f} rar-${b.rarity}` }), b.name, `${cap(b.rarity)}${b.strain ? ` · ${STRAINS[b.strain].name}` : ''}${b.locked ? ' · from Ancestral Memory' : ''}`, b.desc))]),
+      Chimeras: () => [el('h2', 'fam-head', 'Chimeras', el('small', null, `Offered only once both lineages run at least ${CHIMERA_AT} deep. Each counts toward both.`)),
+        ...Object.values(BOONS).filter((b) => b.cross).map((b) => {
+          const s = el('span', 'swatch cross'); s.style.setProperty('--gene', GENE[b.cross[0]][0]); s.style.setProperty('--gene-two', GENE[b.cross[1]][0]);
+          return entry(s, b.name, b.cross.map((f) => FAMILY[f]).join(' × '), b.desc);
+        })],
       Plasmids: () => [...PLASMIDS.map((b) => entry(el('span', { class: `swatch ring rar-${b.rarity}` }), b.name, `${cap(b.rarity)} plasmid`, b.desc)),
         ...Object.values(VIAL_BY_ID).map((b) => entry(el('span', { class: 'swatch vial' }), b.name, 'Vial', b.desc))],
       Matter: () => RES.map((id) => entry(el('span', { class: 'portrait big-ri', html: resIcon(id) }), resName(id), ['Raw', 'Raw', 'Refined', 'Apex'][RES_INFO[id].tier] || `Tier ${RES_INFO[id].tier}`, RES_INFO[id].desc || '')),
