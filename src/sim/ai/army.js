@@ -303,7 +303,7 @@ export class Army {
   stepWave(home, wave, rally) {
     const { world, params } = this, t = world.time;
     const esc = this.escalation;
-    this.final = !!world.quickening || this.gentle < 0.5 && (t * Math.min(1, this.difficulty) > 900 || (this.waves >= 4 && t > 720));
+    this.final = !!world.quickening || this.gentle < 0.5 && (t * Math.min(1, this.difficulty) > 1260 || (this.waves >= 6 && t > 1140));
     const rushing = this.rushAt > 0 && t >= this.rushAt;
     if (rushing) this.final = true;
     if (this.allIn || rushing) {

@@ -4,7 +4,7 @@ const c = (biomass, rest = {}) => (biomass ? { biomass, ...rest } : { ...rest })
 export const BUILDINGS = {
   heart: {
     name: 'Heart', desc: 'Your core. Stores everything, spreads creep, spits at intruders. Lose it and the run ends.',
-    cat: 'core', size: 5, hp: 5000, armor: 5, regen: { rate: 6, after: 10 }, cost: {}, time: 0, hotkey: '', needsCreep: true,
+    cat: 'core', size: 5, hp: 9000, armor: 5, regen: { rate: 10, after: 10 }, cost: {}, time: 0, hotkey: '', needsCreep: true,
     creepRadius: 13, storage: 3000, income: { biomass: 1.5 }, sight: 14,
     // a mind with few bodies left feeds them faster
     desperate: { psyche: 10, biomass: 3 }, homeGuard: { radius: 18, taken: 0.85 },
@@ -50,25 +50,25 @@ export const BUILDINGS = {
     armor: 2,
     name: 'Gizzard', desc: '2 calcite + 1 biomass become 1 chitin.',
     cat: 'refine', size: 3, hp: 320, cost: c(60, { calcite: 40 }), time: 8, hotkey: 'z', needsCreep: true,
-    recipe: { in: { calcite: 2, biomass: 1 }, out: { chitin: 1 }, time: 1.6 },
+    recipe: { in: { calcite: 2, biomass: 1 }, out: { chitin: 1 }, time: 1.15 },
   },
   cortex: {
     armor: 2,
     name: 'Cortex', desc: '2 ichor + 1 biomass become 1 neurogel.',
-    cat: 'refine', size: 3, hp: 320, cost: c(80, { chitin: 50 }), time: 10, hotkey: 'c', needsCreep: true,
-    recipe: { in: { ichor: 2, biomass: 1 }, out: { neurogel: 1 }, time: 2 },
+    cat: 'refine', size: 3, hp: 320, cost: c(80, { chitin: 35 }), time: 9, hotkey: 'c', needsCreep: true,
+    recipe: { in: { ichor: 2, biomass: 1 }, out: { neurogel: 1 }, time: 1.4 },
   },
   bilevat: {
     armor: 2,
     name: 'Bile Vat', desc: '1 brimstone + 1 ichor become 1 bile.',
-    cat: 'refine', size: 3, hp: 320, cost: c(80, { chitin: 50 }), time: 10, hotkey: 'b', needsCreep: true,
-    recipe: { in: { brimstone: 1, ichor: 1 }, out: { acid: 1 }, time: 1.6 },
+    cat: 'refine', size: 3, hp: 320, cost: c(80, { chitin: 35 }), time: 9, hotkey: 'b', needsCreep: true,
+    recipe: { in: { brimstone: 1, ichor: 1 }, out: { acid: 1 }, time: 1.2 },
   },
   helix: {
     armor: 2,
     name: 'Helix Womb', desc: '2 chitin + 1 neurogel + 1 bile become 1 Apex Strand.',
-    cat: 'refine', size: 3, hp: 420, cost: { chitin: 80, neurogel: 40, acid: 40 }, time: 18, hotkey: 'n', needsCreep: true,
-    recipe: { in: { chitin: 2, neurogel: 1, acid: 1 }, out: { strand: 1 }, time: 3 },
+    cat: 'refine', size: 3, hp: 420, cost: { chitin: 60, neurogel: 25, acid: 25 }, time: 15, hotkey: 'n', needsCreep: true,
+    recipe: { in: { chitin: 2, neurogel: 1, acid: 1 }, out: { strand: 1 }, time: 2.2 },
   },
   broodpit: {
     armor: 2,
@@ -79,13 +79,13 @@ export const BUILDINGS = {
   warden: {
     armor: 2,
     name: 'War Den', desc: 'Hatches Ravagers, Bombards, Stingers and Weavers.',
-    cat: 'hatch', size: 3, hp: 650, cost: c(120, { chitin: 80 }), time: 14, hotkey: '2', needsCreep: true,
+    cat: 'hatch', size: 3, hp: 650, cost: c(120, { chitin: 55 }), time: 12, hotkey: '2', needsCreep: true,
     makes: ['ravager', 'bombard', 'stinger', 'weaver', 'cantor', 'sower', 'hollow'],
   },
   crucible: {
     armor: 2,
     name: 'Apex Crucible', desc: 'Grows the great predators: Behemoth and Mindreaver.',
-    cat: 'hatch', size: 4, hp: 1200, cost: { chitin: 100, neurogel: 50, acid: 50 }, time: 30, hotkey: '3', needsCreep: true,
+    cat: 'hatch', size: 4, hp: 1200, cost: { chitin: 80, neurogel: 30, acid: 30 }, time: 24, hotkey: '3', needsCreep: true,
     makes: ['behemoth', 'mindreaver'],
   },
   spine: {

@@ -5,14 +5,14 @@ const u = (o) => ({
 });
 
 export const UNITS = {
-  skitter: u({ name: 'Skitter', desc: 'Cheap fast biter. Strength in number.', hp: 45, dmg: 7, range: 0.6, cd: 0.7, speed: 3.7, radius: 0.28, psyche: 1, sight: 7, cost: { biomass: 8 }, time: 3.5 }),
-  quill: u({ name: 'Quillback', desc: 'Throws barbs at ground and air.', hp: 55, dmg: 11, range: 5.5, cd: 1.3, speed: 2.8, radius: 0.33, psyche: 1, sight: 8, cost: { biomass: 7, calcite: 4 }, time: 5, proj: 'quill', hitsAir: true }),
-  ravager: u({ name: 'Ravager', desc: 'Plated brute that soaks and rends.', hp: 320, dmg: 24, range: 0.9, cd: 1.2, speed: 2.5, armor: 3, radius: 0.55, psyche: 3, sight: 7, cost: { biomass: 11, chitin: 9 }, time: 11, tier: 2 }),
-  bombard: u({ name: 'Bombard', desc: 'Long-range bile siege. Ruinous to organs.', hp: 140, dmg: 45, range: 10, cd: 3.5, speed: 1.8, radius: 0.55, psyche: 3, sight: 10, cost: { chitin: 6, acid: 8 }, time: 15, aoe: 1.6, minRange: 3, vsBuilding: 1.75, proj: 'bile', tier: 2 }),
-  stinger: u({ name: 'Stinger', desc: 'Winged harrier that stings from above.', hp: 90, dmg: 9, range: 3, cd: 0.8, speed: 4.6, radius: 0.4, psyche: 2, sight: 9, cost: { biomass: 8, neurogel: 5 }, time: 9, fly: true, proj: 'sting', hitsAir: true, tier: 2 }),
-  weaver: u({ name: 'Weaver', desc: 'Knits wounded kin back together.', hp: 110, dmg: 0, range: 4.5, cd: 1, speed: 2.8, radius: 0.4, psyche: 2, sight: 8, cost: { neurogel: 7 }, time: 11, heal: 10, tier: 2 }),
-  behemoth: u({ name: 'Behemoth', desc: 'A walking hill that breaks walls and hearts.', hp: 1600, dmg: 80, range: 1.6, cd: 1.8, speed: 1.7, armor: 6, radius: 1.1, psyche: 8, sight: 9, cost: { chitin: 20, strand: 12 }, time: 38, aoe: 1.4, vsBuilding: 2, tier: 3 }),
-  mindreaver: u({ name: 'Mindreaver', desc: 'Its thought-arcs leap between minds.', hp: 700, dmg: 40, range: 7, cd: 1.5, speed: 2.2, armor: 2, radius: 0.85, psyche: 7, sight: 10, cost: { neurogel: 15, strand: 10 }, time: 38, proj: 'arc', hitsAir: true, chains: 3, chainFalloff: 0.6, tier: 3 }),
+  skitter: u({ name: 'Skitter', desc: 'Cheap fast biter. Strength in number.', hp: 45, dmg: 7, range: 0.6, cd: 0.7, speed: 3.7, radius: 0.28, psyche: 1, sight: 7, cost: { biomass: 8 }, time: 4.4 }),
+  quill: u({ name: 'Quillback', desc: 'Throws barbs at ground and air.', hp: 55, dmg: 11, range: 5.5, cd: 1.3, speed: 2.8, radius: 0.33, psyche: 1, sight: 8, cost: { biomass: 7, calcite: 4 }, time: 6, proj: 'quill', hitsAir: true }),
+  ravager: u({ name: 'Ravager', desc: 'Plated brute that soaks and rends.', hp: 320, dmg: 24, range: 0.9, cd: 1.2, speed: 2.5, armor: 3, radius: 0.55, psyche: 3, sight: 7, cost: { biomass: 11, chitin: 8 }, time: 9, tier: 2 }),
+  bombard: u({ name: 'Bombard', desc: 'Long-range bile siege. Ruinous to organs.', hp: 140, dmg: 45, range: 10, cd: 3.5, speed: 1.8, radius: 0.55, psyche: 3, sight: 10, cost: { chitin: 6, acid: 7 }, time: 12, aoe: 1.6, minRange: 3, vsBuilding: 1.75, proj: 'bile', tier: 2 }),
+  stinger: u({ name: 'Stinger', desc: 'Winged harrier that stings from above.', hp: 90, dmg: 9, range: 3, cd: 0.8, speed: 4.6, radius: 0.4, psyche: 2, sight: 9, cost: { biomass: 8, neurogel: 4 }, time: 7.5, fly: true, proj: 'sting', hitsAir: true, tier: 2 }),
+  weaver: u({ name: 'Weaver', desc: 'Knits wounded kin back together.', hp: 110, dmg: 0, range: 4.5, cd: 1, speed: 2.8, radius: 0.4, psyche: 2, sight: 8, cost: { neurogel: 6 }, time: 9, heal: 10, tier: 2 }),
+  behemoth: u({ name: 'Behemoth', desc: 'A walking hill that breaks walls and hearts.', hp: 1600, dmg: 80, range: 1.6, cd: 1.8, speed: 1.7, armor: 6, radius: 1.1, psyche: 8, sight: 9, cost: { chitin: 20, strand: 8 }, time: 30, aoe: 1.4, vsBuilding: 2, tier: 3 }),
+  mindreaver: u({ name: 'Mindreaver', desc: 'Its thought-arcs leap between minds.', hp: 700, dmg: 40, range: 7, cd: 1.5, speed: 2.2, armor: 2, radius: 0.85, psyche: 7, sight: 10, cost: { neurogel: 15, strand: 7 }, time: 30, proj: 'arc', hitsAir: true, chains: 3, chainFalloff: 0.6, tier: 3 }),
   // signature creatures: hatched at the War Den, only by the strain named
   cantor: u({ name: 'Cantor', desc: 'Its song quickens kin within 5 (+20% attack speed, +10% speed). Every 6s it shouts a cone that wounds and slows.', hp: 220, dmg: 18, range: 4, cd: 6, speed: 2.6, armor: 1, radius: 0.5, psyche: 3, sight: 9, cost: { chitin: 8, neurogel: 6 }, time: 14, hitsAir: true, tier: 2, strain: 'choir', shout: { r: 4.5, half: 0.75, slow: 2 } }),
   sower: u({ name: 'Sower', desc: 'Leaves creep where it walks. Can root (G) into a garden that spreads creep and heals.', hp: 300, dmg: 9, range: 0.9, cd: 1.4, speed: 1.7, armor: 2, radius: 0.65, psyche: 3, sight: 8, cost: { biomass: 16, chitin: 8 }, time: 14, tier: 2, strain: 'bloomkin', roots: true }),
@@ -35,6 +35,9 @@ export function rivalMight(d) {
   }
   return t[t.length - 1][1];
 }
+
+/** Share of a blow that gets through a Heart's coat, by the tier of the striker: [young Heart, by the Quickening]. */
+export const HEART_COAT = { 1: [0.04, 0.18], 2: [0.1, 0.42], 3: [1.2, 1.2] };
 
 export const NEUTRAL_AGGRO = 7;
 export const NEUTRAL_LEASH = 14;

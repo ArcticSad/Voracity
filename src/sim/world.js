@@ -26,15 +26,15 @@ export const EVENT_CAP = 4000;
 const DEFAULT_START = { biomass: 220, calcite: 80 };
 /** The stalemate breaker: from `at` the Hearts stop mending, organs soften and hatcheries quicken. */
 export const QUICKENING = {
-  organDamage: 0.12, hatchRate: 1.25, witherAfter: 3 * 60, wither: 0.008,
+  organDamage: 0.12, hatchRate: 1.25, witherAfter: 5 * 60, wither: 0.008,
   // [up to this difficulty, seconds into the battle]: early regions are cut short soonest
-  at: [[0.9, 11 * 60], [1.4, 12.5 * 60], [Infinity, 14 * 60]],
+  at: [[0.9, 17 * 60], [1.4, 20 * 60], [Infinity, 22 * 60]],
 };
 export const quickeningAt = (difficulty) => QUICKENING.at.find(([d]) => difficulty <= d)[1];
 /** A rival in the first regions has a thinner Heart and weaker organ guns; whole from 1.05. */
 function frailty(d) {
   const f = Math.max(0, Math.min(1, (d - 0.85) / 0.2));
-  return { heart: 0.68 + 0.32 * f, turret: 0.75 + 0.25 * f };
+  return { heart: 0.85 + 0.15 * f, turret: 0.75 + 0.25 * f };
 }
 
 function makeTeam(id, kind, strain) {

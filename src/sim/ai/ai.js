@@ -280,35 +280,37 @@ export function createAI(world, teamId, opts = {}) {
       if (bri < 1) add(t > techT(380) ? 85 : 74, 'brim', extractorGoal('brimstone'), true);
       else if (bri < (helix ? 3 : 2) && vat) add(66, 'brim+', extractorGoal('brimstone'));
     }
-    const apex = done('cortex') && done('bilevat') && t > lerp(techT(420), 840);
+    const apex = done('cortex') && done('bilevat') && t > lerp(techT(400), 660);
     if (bri >= 1 && ich >= 1 && vat < 1) add(83, 'bilevat', consumerGoal('bilevat', ['brimstone', 'ichor']), true);
-    if (giz >= 1 && dens >= 1 && giz < 2 && t > 270) add(68, 'gizzard2', consumerGoal('gizzard', ['calcite', 'biomass']), true);
+    if (giz >= 1 && dens >= 1 && giz < 2 && t > 210) add(68, 'gizzard2', consumerGoal('gizzard', ['calcite', 'biomass']), true);
     if (pits >= 1 && pits < 2 && gentle < 1 && t > lerp(210 - params.aggression * 60, 300)) {
       add(66, 'pit2', hatchGoal('broodpit', 'quill'));
     }
     // banked meat means too few throats to feed
     const wantPits = lazy ? 2 : 2 + (pool('biomass') > 350 ? 1 : 0) + (pool('biomass') > 700 ? 2 : 0);
     if (pits >= 2 && pits < wantPits && t > 300) add(65, 'pit3', hatchGoal('broodpit', 'skitter'));
-    if (dens >= 1 && dens < 3 && pool('chitin') > 160 && pool('biomass') > 150 && apex) add(46, 'warden+', hatchGoal('warden', 'ravager'));
+    if (dens >= 3 && dens < 5 && t > 660 && pool('chitin') > 60) add(46, 'warden+', hatchGoal('warden', 'ravager'));
     if (dens === 1 && (cortex || vat || t > 420)) {
       const air = params.air > 0.45 || army.enemyAir;
       const unit = done('cortex') && (air || !done('bilevat')) ? 'stinger' : done('bilevat') ? 'bombard' : t > 420 ? 'ravager' : null;
       if (unit) add(64, 'warden2', hatchGoal('warden', unit), true);
     }
-    if (dens === 2 && t > 540) {
+    if (dens === 2 && t > 480) {
       const have = (u) => count('warden', (p) => p.role === u) > 0;
       // a strain with a signature creature gives it the third den
       const own = SIGNATURE[team.strain];
       const unit = own && (done('cortex') || !UNITS[own].cost.neurogel) && !have(own) ? own
         : done('bilevat') && !have('bombard') ? 'bombard' : done('cortex') && !have('stinger') ? 'stinger' : 'ravager';
-      add(44, 'warden3', hatchGoal('warden', unit));
+      add(62, 'warden3', hatchGoal('warden', unit));
     }
     // the crucible goes first: once a helix runs, plate and acid never pile up enough to grow it
     if (apex && cruc < 1) add(78, 'crucible', hatchGoal('crucible', params.air > 0.45 ? 'mindreaver' : 'behemoth'), true);
+    if (helix && cruc === 1 && team.stats.hatchedT3 >= 1 && t > 900) add(63, 'crucible2', hatchGoal('crucible', 'mindreaver'));
+    if (helix === 1 && team.stats.hatchedT3 >= 1 && t > 840) add(63.5, 'helix2', consumerGoal('helix', ['chitin', 'neurogel', 'acid']));
     if (apex && helix < 1) add(75, 'helix', consumerGoal('helix', ['chitin', 'neurogel', 'acid']), true);
     if (cal < Math.min(Math.round(lerp(8, 4)), 3 + giz + (t > 360 ? 2 : 0)) && pool('calcite') < 220) add(pool('calcite') < 80 ? 89.5 : 58, 'cal+', extractorGoal('calcite'));
     if (bio < (lazy ? 5 : pool('biomass') < 60 && t > 420 ? 13 : 8) && t > 90 && pool('biomass') < 450) add(pool('biomass') < 80 ? 89 : 42, 'bio++', extractorGoal('biomass'));
-    if (dens >= 1 && giz === 2 && pool('chitin') < 30 && pool('calcite') > 250 && t > 450) add(67, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
+    if (dens >= 1 && giz >= 2 && giz < 4 && pool('chitin') < 60 && pool('calcite') > 150 && t > 420) add(67, 'gizzard3', consumerGoal('gizzard', ['calcite', 'biomass']));
     if (params.turtle > 0.5 && done('bilevat') && count('mortar') < 2) add(41, 'mortar', nearGoal('mortar', () => army.rallyPoint()));
     if (opts.rush) {
       if (pits >= 2 && pits < 4 && t > 90) add(67, 'pit3', hatchGoal('broodpit', pits % 2 ? 'quill' : 'skitter'));
@@ -344,9 +346,9 @@ export function createAI(world, teamId, opts = {}) {
     // late on, organs are plated: small fry may not crowd the siege bodies out of the mind
     let fry = 0;
     for (const u of army.mine) if (u.kind === 'skitter' || u.kind === 'quill') fry++;
-    const crowded = !army.threat && t > 540 && fry > team.psycheCap * 0.4 && done('warden') > 0;
+    const crowded = !army.threat && t > 330 && fry > team.psycheCap * (t > 720 ? 0.22 : 0.32) && done('warden') > 0;
     // a gentle rival keeps its mind small: 22 psyche of bodies early, 40 later
-    const room = t < 480 ? 30 : t < 780 ? 40 : 60;
+    const room = t < 480 ? 30 : t < 780 ? 45 : t < 1020 ? 60 : 80;
     const full = gentle > 0 && (world.used?.[teamId] ?? team.psyche) >= room + (1 - gentle) * 60;
     // a mind with room to spare and matter banked feeds its broods before its ambitions
     const thin = t > 420 && team.psyche < team.psycheCap * 0.6;
@@ -362,7 +364,7 @@ export function createAI(world, teamId, opts = {}) {
       if (lacking.some((r) => r in UNITS[want].cost)) want = want === 'quill' && !lacking.includes('biomass') ? 'skitter' : null;
       // a calcite mountain is better thrown as barbs
       if (want === 'skitter' && pool('calcite') > 500 && pool('biomass') < 250) want = 'quill';
-      if ((brutes || (crowded && !thin)) && p.kind === 'broodpit') want = null;
+      if ((brutes || (crowded && (!thin || t > 600))) && p.kind === 'broodpit') want = null;
       if (want && owed && !(thin && pool('biomass') > 250) && team.psyche > team.psycheCap * 0.3 && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
       if (full) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });

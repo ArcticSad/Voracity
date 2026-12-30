@@ -1,5 +1,5 @@
 // Damage, death, vision, target acquisition and turrets.
-import { UNITS } from '../config/units.js';
+import { UNITS, HEART_COAT } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RI } from '../config/resources.js';
 import { unitStat, has, mul } from './mods.js';
@@ -196,13 +196,23 @@ export function splash(world, team, x, y, r, dmg, src, opts = {}) {
   for (const b of organs) damageBuilding(world, b, dmg * (opts.vsBuilding ?? 1), src);
 }
 
+/** Share of a blow a Heart feels, by the tier of the body that strikes. The coat wears thin as the battle ages. */
+export function heartCoat(world, src) {
+  const range = HEART_COAT[UNITS[src?.kind]?.tier];
+  if (!range) return 1;
+  const age = Math.max(0, Math.min(1, (world.time - 360) / (world.quickenAt - 360)));
+  const share = (range[0] + (range[1] - range[0]) * age) * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
+  const thin = world.quickening ? Math.min(1, (world.time - world.quickenAt) / 240) : 0;
+  return share + Math.max(0, 1 - share) * thin * 0.7;
+}
+
 export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
   if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - world.quickenAt) / 60;
-  // a thin early Heart still has its shell while it is young: no rush ends a battle
-  if (b.kind === 'heart' && world.time < 480 && world.teams[b.team]?.frail?.heart < 1) dmg *= 0.45;
+  // a Heart's coat reads simple genes and shrugs them off: evolved bodies break it
+  if (b.kind === 'heart') dmg *= heartCoat(world, src);
   b.hp -= dmg;
   b.hurtAt = world.time;
   const c = cache(world);
