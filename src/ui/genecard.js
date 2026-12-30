@@ -37,6 +37,7 @@ const BY_ID = {
   vial_weather: ['~orb', 1], vial_star: ['~eye', 1], vial_stone: ['behemoth', 1], vial_crowd: ['synapse', 1],
   vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
   chitin_tide: ['skitter', 5], toxic_litter: ['skitter', 3], telepathy: ['mindreaver', 2], budding: ['broodpit', 3], runaway: ['skitter', 2], acid_plate: ['ravager', 1], thinking_stone: ['spine', 3], coral_reef: ['carapace', 3], living_fossil: ['behemoth', 1],
+  immune_memory: ['carapace', 1], bottleneck: ['ravager', 1], genetic_drift: ['helix', 1], tissue_samples: ['cortex', 1], scar_tissue: ['tooth*', 2], firstborn: ['broodpit', 1], loose_letters: ['rib*', 2], directed_evolution: ['synapse', 1],
   grief_reflex: ['skitter', 2], long_stride: ['prowler', 2], standing_stone: ['behemoth', 1], slow_gestation: ['warden', 1], coup_de_grace: ['ravager', 1], glass_teeth: ['tooth*', 3], lodestone: ['synapse', 2], ossuary: ['rib*', 1], native_flora: ['fungus*', 3], full_expression: ['changeling', 1],
   neurotoxin: ['hollow', 1], rotting_field: ['polyp', 3], mutagen: ['alpha', 1], root_mind: ['ventricle', 1], open_genome: ['cortex', 1], tree_of_life: ['helix', 1],
   wide_brood: ['synapse', 1], deep_well: ['synapse', 3], mass_overmind: ['mindreaver', 3], world_womb: ['heart', 1], deep_maws: ['gnawer', 2], fat_roots: ['gnawer', 1], nitrogen_fixers: ['gnawer', 3], marrow_miners: ['proboscis', 1], arc_lineage: ['mindreaver', 2],

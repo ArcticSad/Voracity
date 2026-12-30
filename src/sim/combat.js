@@ -3,7 +3,7 @@ import { CHAMPION } from '../config/champions.js';
 import { UNITS, HEART_COAT } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RI } from '../config/resources.js';
-import { unitStat, has, mul, PAGE } from './mods.js';
+import { unitStat, has, mul, PAGE, FIRST } from './mods.js';
 import { emit } from './util.js';
 import { killBuilding } from './build.js';
 import { queryUnits, navState } from './pathing.js';
@@ -145,7 +145,7 @@ function homeGuard(world, u, src) {
 }
 
 /** A selected line hits harder with every kill. */
-const prowess = (world, src) => (1 + PAGE * (src?.pages ?? 0)) * (src?.kills > 0 && has(world.teams[src.team], 'selection') ? 1 + 0.04 * Math.min(10, src.kills) : 1);
+const prowess = (world, src) => (src?.first ? FIRST : 1) * (src?.scar ? 1.2 : 1) * (src?.maxHp && !isBuilding(src) && world.teams[src.team]?.few ? 1.3 : 1) * (1 + PAGE * (src?.pages ?? 0)) * (src?.kills > 0 && has(world.teams[src.team], 'selection') ? 1 + 0.04 * Math.min(10, src.kills) : 1);
 
 export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
@@ -156,6 +156,8 @@ export function damageUnit(world, u, dmg, src, opts) {
   if (u.gift === 'plated') dmg *= CHAMPION.plated;
   if (world.time - (u.movedAt ?? -9) > 2 && has(own, 'stonestill')) dmg *= 0.75;
   if (src?.maxHp && !isBuilding(src) && src.team < 2 && u.hp < u.maxHp * 0.35 && has(world.teams[src.team], 'mercy')) dmg *= 1.45;
+  if (own?.few && src) dmg *= 0.75;
+  if (own?.known && has(own, 'immune')) dmg *= 1 - 0.01 * Math.min(30, own.known[src?.kind] ?? 0);
   const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u, src);
   u.hp -= real;
   u.lastHit = world.time;
@@ -171,6 +173,7 @@ export function damageUnit(world, u, dmg, src, opts) {
     // teeth pay for what they touch
     if (!isBuilding(src) && !src.dead && UNITS[src.kind] && !UNITS[src.kind].proj && has(world.teams[u.team], 'acidblood')) damageUnit(world, src, 7, { team: u.team, kind: 'acid' }, { pierceArmor: true });
   }
+  if (u.hp > 0 && u.hp < u.maxHp / 2 && !u.scar && u.team < 2 && has(own, 'scarred')) u.scar = true;
   if (u.hp <= 0) killUnit(world, u, src);
   return real;
 }
@@ -192,6 +195,9 @@ export function killUnit(world, u, src) {
   if (killer && src.team < 2) {
     if (killer.stats) {
       killer.stats.kills = (killer.stats.kills ?? 0) + 1;
+      if (has(killer, 'immune')) (killer.known ??= {})[u.kind] = (killer.known[u.kind] ?? 0) + 1;
+      if (has(killer, 'samples') && killer.stats.kills % 20 === 0) { killer.pool[RI.neurogel] += 8; killer.pool[RI.strand] += 2; }
+      if (has(killer, 'letters') && killer.stats.kills % 8 === 0 && (killer.stats.letters ?? 0) < 30) { killer.stats.letters = (killer.stats.letters ?? 0) + 1; killer.stats.codons = (killer.stats.codons ?? 0) + 1; }
       if (u.kind === 'alpha' && u.team === 2) killer.stats.alphaKills = (killer.stats.alphaKills ?? 0) + 1;
     }
     const gain = (def.bounty ?? 0) + (has(killer, 'bloodtithe') ? 2 : 0);

@@ -38,3 +38,5 @@ export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten', 'gra
 export const RIVAL_STRAINS = ['rot', 'glass', 'pale', 'errant'];
 /** Seconds between the Errant Code's mutations. */
 export const ERRANT_EVERY = 180;
+/** Seconds between the choices of Directed Evolution, and between the changes of Genetic Drift. */
+export const DIRECTED_EVERY = 360, DRIFT_EVERY = 120;

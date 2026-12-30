@@ -193,6 +193,40 @@ function addProbe(key) {
 
 // Flags and powers: each probe returns a number that must be larger with the evolution than without.
 const FLAGS = {
+  immune: (make, T) => {
+    const w = make(), u = solo(w, T, 'behemoth', 30, 30);
+    for (let i = 0; i < 10; i++) killUnit(w, solo(w, 1 - T, 'ravager', 31, 30), u);
+    return -damageUnit(w, u, 60, { team: 1 - T, kind: 'ravager' });
+  },
+  bottleneck: (make, T) => {
+    const w = make(), a = solo(w, T, 'ravager', 30, 30), u = solo(w, 1 - T, 'behemoth', 50, 50);
+    run(w, 2);
+    return damageUnit(w, u, 40, a) - damageUnit(w, a, 40, u);
+  },
+  drift: (make, T) => { const w = make(); w.time = 1; run(w, 2); w.time = 130; run(w, 2); return Object.values(w.teams[T].mods.mul).reduce((s, v) => s + v - 1, 0); },
+  samples: (make, T) => {
+    const w = make(), u = solo(w, T, 'behemoth', 30, 30), had = w.teams[T].pool[RI.strand];
+    for (let i = 0; i < 20; i++) killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u);
+    return w.teams[T].pool[RI.strand] - had;
+  },
+  scarred: (make, T) => {
+    const w = make(), a = solo(w, T, 'ravager', 30, 30), u = solo(w, 1 - T, 'behemoth', 31, 30);
+    damageUnit(w, a, a.maxHp * 0.7, u, { pierceArmor: true }); a.hp = a.maxHp;
+    return damageUnit(w, u, 40, a);
+  },
+  firstborn: (make, T) => {
+    const w = make(), b = grow(w, 'broodpit', 30, 30, {}, T);
+    for (let i = 0; i < 2000; i++) { b.inv[RI.biomass] = 24; w.step(); const u = [...w.units.values()].find((x) => x.team === T); if (u) return u.maxHp; }
+    return 0;
+  },
+  letters: (make, T) => {
+    const w = make(), u = solo(w, T, 'behemoth', 30, 30);
+    for (let i = 0; i < 400; i++) killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u);
+    const n = w.teams[T].stats.codons ?? 0;
+    expect(n).toBeLessThanOrEqual(30);
+    return n;
+  },
+  directed: (make, T) => { const w = make(); run(w, 2); w.time = 365; run(w, 2); return (w.teams[T].picks?.length ?? 0) + (w.teams[T].pending?.length ?? 0) + w.teams[T].boons.length; },
   avenge: (make, T) => {
     const w = make(), a = solo(w, T, 'skitter', 30, 30), b = solo(w, T, 'skitter', 32, 30);
     killUnit(w, a, { team: 1 - T, kind: 'x' });

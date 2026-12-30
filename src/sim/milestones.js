@@ -1,11 +1,11 @@
 // Battle milestones: each grants a pick of one evolution.
-import { ERRANT_EVERY } from '../config/strains.js';
+import { ERRANT_EVERY, DIRECTED_EVERY, DRIFT_EVERY } from '../config/strains.js';
 import { hungersFor } from '../config/milestones.js';
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { STRAINS } from '../config/strains.js';
 import { RI } from '../config/resources.js';
 import { emit } from './util.js';
-import { applyBoon, has } from './mods.js';
+import { applyBoon, has, recompute } from './mods.js';
 
 export function initMilestones(world) {
   world.hungers = hungersFor(world.seed ?? 1);
@@ -63,6 +63,25 @@ export function stepMilestones(world) {
     if (has(team, 'errant') && world.time >= ERRANT_EVERY * ((team.erred ?? 0) + 1)) {
       team.erred = (team.erred ?? 0) + 1;
       offerPick(world, team);
+    }
+    if (world.tick % 10 === 0 && has(team, 'bottleneck')) {
+      let n = 0;
+      for (const u of world.units.values()) if (u.team === team.id) n++;
+      team.few = n < 14;
+    }
+    if (has(team, 'directed')) {
+      team.directedAt ??= world.time + DIRECTED_EVERY;
+      if (world.time >= team.directedAt) { team.directedAt += DIRECTED_EVERY; offerPick(world, team); }
+    }
+    if (has(team, 'drift')) {
+      team.driftAt ??= world.time + DRIFT_EVERY;
+      if (world.time >= team.driftAt) {
+        team.driftAt += DRIFT_EVERY;
+        const key = ['unit.hp', 'unit.dmg', 'unit.speed'][Math.floor(world.rng() * 3)];
+        (team.drifted ??= {})[key] = (team.drifted[key] ?? 0) + 1;
+        recompute(world, team.id);
+        emit(world, 'alert', { msg: `Genetic Drift: ${{ 'unit.hp': 'health', 'unit.dmg': 'damage', 'unit.speed': 'speed' }[key]} +4%`, team: team.id });
+      }
     }
     for (const m of world.hungers) {
       if (done.has(m.id)) continue;

@@ -4,7 +4,7 @@ import { RES, RI } from '../config/resources.js';
 import { UNITS } from '../config/units.js';
 import { emit } from './util.js';
 import { QUICKENING } from './world.js';
-import { mul, add, has } from './mods.js';
+import { mul, add, has, FIRST } from './mods.js';
 import { spawnUnit, handleUnitCommand, queryUnits } from './units.js';
 import { offload, refreshTopology, BUFFER } from './logistics.js';
 
@@ -141,6 +141,7 @@ function hatch(world, b) {
     const u = spawnUnit(world, b.team, kind, spot.x, spot.y);
     if (!u) return;
     if (b.rally) handleUnitCommand(world, b.team, { t: 'amove', units: [u.id], x: b.rally.x, y: b.rally.y });
+    if (has(team, 'firstborn') && !(team.firsts ??= {})[kind]) { team.firsts[kind] = u.first = true; u.maxHp *= FIRST; u.hp = u.maxHp; }
     team.stats.hatched++;
     if (UNITS[kind].tier === 3) team.stats.hatchedT3++;
     emit(world, 'hatch', { id: u.id, kind, from: b.id, team: b.team, x: spot.x, y: spot.y });

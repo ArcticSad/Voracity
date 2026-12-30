@@ -204,6 +204,15 @@ export const BOONS = [
   b('ossuary', 'Ossuary', 'bloom', 'common', 'Each of your dead leaves 4 calcite behind.', 'Nothing is lost. It is only put away.', { flags: ['ossuary'] }),
   b('native_flora', 'Native Flora', 'bloom', 'rare', 'The land no longer harms, moves or slows you. Extraction +10%.', 'You were not forgiven. You were recognised.', { flags: ['native'], mods: { 'extract.rate': 1.1 } }),
   b('full_expression', 'Full Expression', 'helix', 'rare', 'Units have +4% health and damage for every trait your lineages express.', 'Every gene in the house with its lamp lit.', { flags: ['expressed'] }),
+  // ---- fourth generation: what a genome learns while it is still in use ----
+  b('immune_memory', 'Immune Memory', 'carapace', 'rare', 'Every rival body you kill teaches yours: 1% less damage from its kind, up to 30%.', 'It has met you before. It kept notes.', { flags: ['immune'] }),
+  b('bottleneck', 'The Bottleneck', 'helix', 'rare', 'While you have fewer than 14 bodies, they deal 30% more damage and take 25% less.', 'Almost none of you made it. Look at the ones who did.', { flags: ['bottleneck'] }),
+  b('genetic_drift', 'Genetic Drift', 'helix', 'rare', 'Every 2 minutes all units gain 4% health, damage or speed, whichever chance prefers.', 'Nobody chose this. It is working.', { flags: ['drift'] }),
+  b('tissue_samples', 'Tissue Samples', 'mind', 'rare', 'Every 20 kills yield 8 neurogel and 2 Apex Strand.', 'Label it. Date it. Taste it.', { flags: ['samples'] }),
+  b('scar_tissue', 'Written in Scar', 'venom', 'rare', 'A body once cut below half its health deals 20% more damage for the rest of its life.', 'The wound closes over the lesson.', { flags: ['scarred'] }),
+  b('firstborn', 'Firstborn', 'swarm', 'rare', 'The first body of each kind you hatch in a battle has 80% more health and damage.', 'It ate the others. There were no others. It ate the idea of them.', { flags: ['firstborn'] }),
+  b('loose_letters', 'Loose Letters', 'bloom', 'common', 'Every 8 kills shake loose a Codon to carry out of the battle, up to 30.', 'Everybody spills a little, at the end.', { flags: ['letters'] }),
+  b('directed_evolution', 'Directed Evolution', 'mind', 'apex', 'Every 6 minutes of battle, choose an evolution.', 'It had been chance until now. It had been getting tired of chance.', { flags: ['directed'] }),
 ];
 
 export const BOON_BY_ID = Object.fromEntries(BOONS.map((x) => [x.id, x]));
