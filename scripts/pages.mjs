@@ -24,6 +24,7 @@ const STEPS = {
   chimeras: `${G}.ui.show('codex',{back:'title'}); [...document.querySelectorAll('.tab')].find(t=>t.textContent==='Chimeras').click()`,
   tale: `(() => { const g=${G}; g.run.tales=[{id:'lender',due:0}]; g.run.reward=null; g.ui.show(...g.nextPage()); })()`,
   foundling: `(() => { const g=${G}, n=g.run.nodes.find(x=>x.type==='mutation'); return import('/src/config/events.js').then(m=>{ const e=m.EVENT_BY_ID.foundling; g.run.reward=null; g.ui.show('event',{...n,event:e,choices:e.choices}); }); })()`,
+  planetlate: `(() => { const g=${G}, r=g.run, n=r.nodes.filter(x=>x.type==='elite'||x.type==='battle').at(-1); g.run.reward=null; r.current=r.edges.find(e=>e[1]===n.id)[0]; r.layer=n.layer; r.front=n.front; g.ui.show('planet',{run:r}); })()`,
   waiting: `(() => { const g=${G}; g.run.reward=null; g.run.tales=[{id:'slow_seed',due:9},{id:'lender',due:9}]; g.ui.show('planet',{run:g.run}); })()`,
   settings: `${G}.ui.show('settings',{back:'title'})`,
   result: `${G}.ui.show('result',{won:true,time:1290,rival:'glass',strain:'choir',samples:Array.from({length:40},(_,i)=>({t:i*33,army:[Math.round(4+i*1.4+Math.sin(i/2)*7),Math.round(5+i*1.1+Math.cos(i/3)*6)],organs:[10+i,i===20||i===33?8:12+i]})),stats:[{delivered:[1200,400],produced:[80],hatched:96,kills:120,unitsLost:70,organsLost:3,organsKilled:18},{delivered:[900],produced:[60],hatched:130,kills:70,unitsLost:120,organsLost:18,organsKilled:3}],gained:['quick_clutch','deep_well','genesis','thick_hide'],codons:63,codonsTotal:293,essence:[['Region taken',2],['Hungers sated',4]],essenceTotal:30})`,

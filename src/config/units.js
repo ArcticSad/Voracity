@@ -26,7 +26,7 @@ export const UNITS = {
  * How hard the computer rival's bodies hit and hold, by difficulty: [difficulty, factor], linear between.
  * The knob that sets the win rate of each run layer (scripts/duel.mjs --layer).
  */
-export const RIVAL_MIGHT = [[0.7, 1.12], [0.85, 1.0], [1.05, 1.0], [1.25, 1.18], [1.5, 1.42], [1.9, 1.03]];
+export const RIVAL_MIGHT = [[0.7, 1.12], [0.85, 1.1], [1.05, 1.32], [1.25, 1.5], [1.5, 1.8], [1.9, 1.75]];
 export function rivalMight(d) {
   const t = RIVAL_MIGHT;
   if (d <= t[0][0]) return t[0][1];

@@ -3,6 +3,8 @@
 import './planet.css';
 import * as THREE from 'three';
 import { TALE_BY_ID } from '../config/events.js';
+import { hungersFor } from '../config/milestones.js';
+import { BOON_BY_ID } from '../config/boons.js';
 import { AFFIX_BY_ID } from '../config/affixes.js';
 import { BIOME_HAZARD, HAZARDS } from '../config/hazards.js';
 import { el, btn, cap } from './dom.js';
@@ -30,6 +32,8 @@ let live = null; // the one mounted map
 /** regions each run had taken when last looked at, so a fresh victory is seen to grow */
 const seen = new Map();
 
+/** courses whose Hunger differs from region to region */
+const VARIED = new Set([1, 2, 3, 4, 5, 6, 8]);
 export function createPlanetScreen(game, ui, { page, chips, title, extras: { codon, lineageRow, plateFor } }) {
   let own = null; // a renderer of our own, only where the engine's is not there (dev bench)
 
@@ -64,6 +68,11 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
 
     const info = el('aside', { class: 'region panel', 'aria-live': 'polite' });
     let shown = null;
+    /** a rival's genome at a glance: its lineages, then the parts that are not common */
+    const genome = (ids) => {
+      const rank = { chimera: 0, apex: 0, rare: 1 }, odd = [...new Set(ids)].filter((id) => BOON_BY_ID[id]?.rarity in rank).sort((a, b) => rank[BOON_BY_ID[a].rarity] - rank[BOON_BY_ID[b].rarity]);
+      return el('div', 'foe-genome', el('div', 'lbl', `${ids.length} evolutions`), lineageRow(ids), odd.length ? chips(odd.slice(0, 3)) : '', odd.length > 3 ? el('span', 'dim', `and ${odd.length - 3} more worth fearing`) : '');
+    };
     const describe = (n) => {
       if (shown === n.id) return;
       shown = n.id;
@@ -80,8 +89,9 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
           hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
             : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
-          n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
+          n.rivalBoons?.length ? genome(n.rivalBoons) : '')
           : el('p', null, STOP[n.type] || ''),
+        fight && !taken.has(n.id) ? el('div', 'asks', el('div', 'lbl', 'What this ground hungers for'), el('p', null, hungersFor(n.seed).filter((h) => VARIED.has(h.course)).map((h) => el('span', { title: h.desc }, h.name)))) : '',
         hazard ? el('div', 'row2', el('div', 'lbl', 'Hazard'), el('b', null, hazard.name), el('span', 'dim', hazard.line)) : '',
         el('div', 'row2', el('div', 'lbl', 'Reward'), el('span', null, REWARD[n.type] || '')),
         el('p', 'go', open.has(n.id) ? fight ? 'Click to descend' : 'Click to go there' : taken.has(n.id) ? fight ? 'Already devoured' : 'Already passed' : 'Not yet within reach'));

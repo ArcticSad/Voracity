@@ -14,6 +14,11 @@ export const PLASMIDS = [
   p('salt_lung', 'Salt Lung', 'common', 'Refining is 12% faster.', 'It breathes for the stomachs.', { mods: { 'refine.rate': 1.12 } }),
   p('stray_bases', 'Stray Bases', 'common', '+20 Codons after every battle.', 'Loose letters, swept up from the floor.', { run: { codons: 20 } }),
   p('root_hair', 'Root Hair', 'common', 'Extraction is 10% faster.', 'A single thread, a mile long.', { mods: { 'extract.rate': 1.1 } }),
+  p('lichen_map', 'Lichen Map', 'common', 'Creep reaches 20% farther.', 'It shows where you will have been.', { mods: { 'creep.radius': 1.2 } }),
+  p('slick_lining', 'Slick Lining', 'common', 'Veins run 25% faster.', 'Nothing sticks. Nothing stays.', { mods: { 'vein.speed': 1.25 } }),
+  p('second_rind', 'Second Rind', 'common', 'All units have +1 armour.', 'The first one was only for show.', { adds: { 'unit.armor': 1 } }),
+  p('barb_script', 'Barb Script', 'common', 'Skitters and Quillbacks deal +13% damage.', 'One line, repeated until it is sharp.', { mods: { 'skitter.dmg': 1.13, 'quill.dmg': 1.13 } }),
+  p('cold_yolk', 'Cold Yolk', 'common', 'War Den creatures hatch 13% faster.', 'It keeps. It keeps and keeps.', { mods: { 'hatch.t2': 0.87 } }),
 
   p('first_litter', 'First Litter', 'rare', 'Each battle starts with 6 Skitters and 2 Quillbacks.', 'They were born waiting.', { units: { skitter: 6, quill: 2 } }),
   p('second_pit', 'The Second Pit', 'rare', 'Each battle starts with a grown Brood Pit.', 'Dig here. It has already been dug.', { organs: { broodpit: 1 } }),
@@ -27,12 +32,19 @@ export const PLASMIDS = [
   p('lucky_codon', 'The Lucky Codon', 'rare', 'Gambles succeed 20% more often.', 'Three letters that always come up.', { run: { luck: 0.2 } }),
   p('menagerie', 'Menagerie', 'rare', 'Units deal +3% damage for each plasmid you carry.', 'They get along. It is unsettling.', { flags: ['menagerie'] }),
   p('split_tongue', 'Split Tongue', 'rare', 'Rival Hearts leave two rewards to choose from after an entrenched battle, not one.', 'One half lies. The other is worse.', { run: { spoils: 1 } }),
+  p('knit_scar', 'Knitted Scar', 'rare', 'Your organs, all but the Heart, regrow 1.2% health a second.', 'It has forgotten where it was cut.', { flags: ['reef'] }),
+  p('sour_blood', 'Sour Blood', 'rare', 'Anything that bites one of your bodies takes 7 damage.', 'An acquired taste. Nobody has acquired it.', { flags: ['acidblood'] }),
+  p('pale_milk', 'Pale Milk', 'rare', 'Weavers heal 40% more and have +25% health.', 'For the ones who come back open.', { mods: { 'heal.rate': 1.4, 'weaver.hp': 1.25 } }),
+  p('codon_mould', 'Codon Mould', 'rare', 'After every battle, your Codons grow by a fifth, up to 45.', 'Leave letters in the damp, and see what they say.', { run: { interest: 0.2 } }),
+  p('long_fuse', 'The Long Fuse', 'rare', 'Tier III predators hatch 25% faster.', 'Lit before you were born.', { mods: { 'hatch.t3': 0.75 } }),
 
   p('primordial_soup', 'Primordial Soup', 'apex', 'Each battle starts with +50 chitin, +30 bile and +30 neurogel.', 'Still warm, four billion years on.', { start: { chitin: 50, acid: 30, neurogel: 30 } }),
   p('crown_of_eyes', 'Crown of Eyes', 'apex', 'Behemoths and Mindreavers have +30% health and damage.', 'The last thing to evolve was the audience.', { mods: { 'behemoth.hp': 1.3, 'behemoth.dmg': 1.3, 'mindreaver.hp': 1.3, 'mindreaver.dmg': 1.3 } }),
   p('undying_spore', 'Undying Spore', 'apex', 'Once, a lost battle costs this plasmid and not the run.', 'It has died before. It was not impressed.', { run: { spare: true } }),
   p('golden_base', 'The Golden Base', 'apex', '+4 Codons for every Hunger sated in battle.', 'The fifth letter. It is not in any of the books.', { run: { hunger: 4 } }),
   p('second_strand', 'The Second Strand', 'apex', 'The first evolution you take in each battle is copied, if it can be.', 'Every word, and its answer.', { flags: ['secondstrand'] }),
+  p('seed_of_worlds', 'Seed of the Last World', 'apex', 'Each battle starts with a grown Helix Womb.', 'It was a planet, once. Somebody finished it.', { organs: { helix: 1 } }),
+  p('hush_crown', 'The Hush Crown', 'apex', 'Every hit from your bodies and turrets slows its victim by 40% for 1.5s.', 'They kneel, because their legs have stopped.', { flags: ['numbing'] }),
   p('mother_cell', 'Mother Cell', 'apex', 'Your Heart makes 4 more biomass a second.', 'She has never stopped dividing.', { adds: { 'heart.income': 4 } }),
 ];
 export const PLASMID_BY_ID = Object.fromEntries(PLASMIDS.map((x) => [x.id, x]));
@@ -46,6 +58,10 @@ export const VIALS = [
   v('vial_guard', 'Vial of Plate', 'Next battle: begins with 3 Ravagers at your side.', 'Already growling.', { units: { ravager: 3 } }),
   v('vial_spines', 'Vial of Spines', 'Next battle: your Heart starts with 2 more Spine Clusters.', 'Plant, step back.', { organs: { spine: 2 } }),
   v('vial_strand', 'Vial of Strand', 'Next battle: +12 Apex Strand at the start, and Helix Wombs work 40% faster.', 'A shortcut through a billion years.', { start: { strand: 12 }, mods: { 'refine.helix': 1.4 } }),
+  v('vial_wings', 'Vial of Wings', 'Next battle: begins with 4 Stingers at your side.', 'It is trying to leave the glass.', { units: { stinger: 4 } }),
+  v('vial_ichor', 'Vial of Ichor', 'Next battle: +110 ichor and +35 neurogel at the start.', 'Thick, blue, and thinking.', { start: { ichor: 110, neurogel: 35 } }),
+  v('vial_numb', 'Vial of Hush', 'Next battle: your hits slow their victims by 40% for 1.5s.', 'Drink. Wait. Do not try to stand.', { flags: ['numbing'] }),
+  v('vial_mending', 'Vial of Mending', 'Next battle: units regrow 2% health a second after 5s without fighting.', 'It closes over your finger.', { flags: ['regrowth'] }),
   v('vial_roots', 'Vial of Roots', 'Next battle: extraction and refining are 18% faster.', 'The ground leans in.', { mods: { 'extract.rate': 1.18, 'refine.rate': 1.18 } }),
 ];
 export const VIAL_BY_ID = Object.fromEntries(VIALS.map((x) => [x.id, x]));
@@ -55,7 +71,7 @@ const total = (list, key, table) => (list ?? []).reduce((s, id) => s + (table[id
 /** What the carried plasmids do between battles. */
 export const plasmidEffects = (ids) => ({
   codons: total(ids, 'codons', PLASMID_BY_ID), rerolls: total(ids, 'rerolls', PLASMID_BY_ID), banishes: total(ids, 'banishes', PLASMID_BY_ID),
-  discount: total(ids, 'discount', PLASMID_BY_ID), luck: total(ids, 'luck', PLASMID_BY_ID), hunger: total(ids, 'hunger', PLASMID_BY_ID), spoils: total(ids, 'spoils', PLASMID_BY_ID),
+  discount: total(ids, 'discount', PLASMID_BY_ID), luck: total(ids, 'luck', PLASMID_BY_ID), hunger: total(ids, 'hunger', PLASMID_BY_ID), interest: total(ids, 'interest', PLASMID_BY_ID), spoils: total(ids, 'spoils', PLASMID_BY_ID),
 });
 
 /** n distinct plasmids not yet carried. */

@@ -102,4 +102,4 @@ export function canRemember(owned, essence, id) {
 }
 
 /** Essence for milestones reached in one battle, won or lost. */
-export const milestoneEssence = (count) => Math.ceil(count / 2);
+export const milestoneEssence = (count) => Math.ceil(count * 0.7);

@@ -1,5 +1,5 @@
 // Battle milestones: each grants a pick of one evolution.
-import { MILESTONES } from '../config/milestones.js';
+import { hungersFor } from '../config/milestones.js';
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { STRAINS } from '../config/strains.js';
 import { RI } from '../config/resources.js';
@@ -7,6 +7,7 @@ import { emit } from './util.js';
 import { applyBoon, has } from './mods.js';
 
 export function initMilestones(world) {
+  world.hungers = hungersFor(world.seed ?? 1);
   for (const t of world.teams) t.milestones = { done: new Set(), progress: {} };
 }
 
@@ -51,7 +52,7 @@ export function stepMilestones(world) {
       const from = (world.teams[1 - team.id]?.boons ?? []).filter((id) => own(id) < (BOON_BY_ID[id]?.max ?? 0));
       if (from.length) take(world, team, from[Math.floor(world.rng() * from.length)]);
     }
-    for (const m of MILESTONES) {
+    for (const m of world.hungers) {
       if (done.has(m.id)) continue;
       const v = statValue(team, m);
       const goal = goalOf(team, m);

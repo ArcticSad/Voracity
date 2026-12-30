@@ -60,7 +60,7 @@ describe('creep and war', () => {
 
   it('milestones offer a pick and apply it', () => {
     const w = flatWorld();
-    w.teams[0].stats.kills = 10;
+    w.teams[0].stats.delivered[RI.biomass] = 200;
     run(w, 1);
     const offer = w.events.find((e) => e.type === 'offer');
     expect(offer.options.length).toBe(3);

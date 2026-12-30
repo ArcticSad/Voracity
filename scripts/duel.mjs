@@ -24,7 +24,7 @@ function parseArgs(argv) {
 }
 
 // --layer 0..5 sets what a real run would: difficulty, map size, evolutions on both sides, the boss.
-export const LAYER = { diff: [0.7, 0.85, 1.05, 1.25, 1.5, 1.9], size: [96, 96, 104, 112, 120, 128], boons: [0, 5, 9, 13, 17, 20], rival: [0, 1, 2, 3, 5, 7] };
+export const LAYER = { diff: [0.7, 0.85, 1.05, 1.25, 1.5, 1.9], size: [96, 96, 104, 112, 120, 128], boons: [0, 8, 16, 24, 33, 41], rival: [0, 3, 7, 11, 16, 20] };
 export const layerOpts = (l) => ({ diff: LAYER.diff[l], size: LAYER.size[l], boons: LAYER.boons[l], boonsB: LAYER.rival[l], boss: l === 5 });
 
 export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0, boonsB = 0 } = {}) {

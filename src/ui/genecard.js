@@ -24,6 +24,8 @@ const BY_ID = {
   base_pairs: [null, 1], polymerase: [null, 1], silent_mutation: ['skitter', 1], point_mutation: ['alpha', 1], splice_variant: ['warden', 1], dominant_allele: [null, 1], single_will: ['alpha', 1], dense_organs: ['carapace', 1], cheap_growth: ['polyp', 2], fast_growth: ['broodpit', 2], endless_tide: ['skitter', 5],
   amber_bead: ['~orb', 1], old_tooth: ['tooth*', 1], wax_sheath: ['carapace', 1], spur: ['~spur', 1], stray_bases: ['~bases', 1], seer_stone: ['~eye', 1], black_lip: ['~lips', 1], market_tongue: ['~tongue', 1],
   lucky_codon: ['~codon', 1], split_tongue: ['~fork', 1], primordial_soup: ['bilevat', 1], undying_spore: ['fungus*', 1], golden_base: ['~bar', 1], second_strand: ['helix', 1],
+  lichen_map: ['polyp', 1], slick_lining: ['ventricle', 1], second_rind: ['carapace', 2], barb_script: ['quill', 1], cold_yolk: ['warden', 1], knit_scar: ['broodpit', 1], sour_blood: ['bombard', 1], pale_milk: ['weaver', 1], codon_mould: ['fungus*', 3], long_fuse: ['crucible', 1],
+  seed_of_worlds: ['helix', 1], hush_crown: ['hollow', 1], vial_wings: ['stinger', 3], vial_ichor: ['proboscis', 1], vial_numb: ['mindreaver', 1], vial_mending: ['weaver', 1],
   vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
   chitin_tide: ['skitter', 5], toxic_litter: ['skitter', 3], telepathy: ['mindreaver', 2], budding: ['broodpit', 3], runaway: ['skitter', 2], acid_plate: ['ravager', 1], thinking_stone: ['spine', 3], coral_reef: ['carapace', 3], living_fossil: ['behemoth', 1],
   neurotoxin: ['hollow', 1], rotting_field: ['polyp', 3], mutagen: ['alpha', 1], root_mind: ['ventricle', 1], open_genome: ['cortex', 1], tree_of_life: ['helix', 1],

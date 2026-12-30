@@ -4,7 +4,7 @@ import { goalOf } from '../sim/milestones.js';
 import { lineageRow } from './genecard.js';
 import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
-import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
+import { RES, resName, BOONS, POWERS } from './cfg.js';
 import { markText, RULE } from './wither.js';
 import { resIcon, glyph } from './icons.js';
 import { readPref, writePref } from './prefs.js';
@@ -97,7 +97,7 @@ export function createHud(game, api) {
 
     // milestones: three nearest to completion
     const done = team.milestones.done, prog = team.milestones.progress || {};
-    const all = Object.values(MILESTONES);
+    const all = world.hungers ?? [];
     const open = all.filter((m) => !done.has(m.id)).map((m) => {
       const goal = goalOf(team, m);
       const raw = team.stats?.[m.stat];

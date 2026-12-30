@@ -18,7 +18,7 @@ export const MAX_VIALS = 3;
 export const BASE_START = { biomass: 220, calcite: 80 };
 const DIFFICULTY = [0.7, 0.85, 1.05, 1.25, 1.5, 1.9];
 const SIZE = [96, 96, 104, 112, 120, 128];
-const RIVAL_BOONS = [0, 1, 2, 3, 5, 7];
+const RIVAL_BOONS = [0, 3, 7, 11, 16, 20];
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 
 const NAME_A = ['The Weeping', 'The Sunken', 'The Howling', 'The Salted', 'The Smoking', 'The Gnawed', 'The Sleeping', 'The Broken', 'The Amber', 'The Hollow', 'The Black', 'The Scalded'];
@@ -239,7 +239,7 @@ export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = 
     run.front = frontOf(node) + 1;
     run.vials = [];
     const fx = plasmidEffects(run.plasmids);
-    run.codons = (run.codons ?? 0) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + codons + hungers * (2 + fx.hunger);
+    run.codons = (run.codons ?? 0) + Math.min(45, Math.round((run.codons ?? 0) * fx.interest)) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + codons + hungers * (3 + fx.hunger);
   }
   run.essence += { battle: 2, elite: 4, boss: 10, market: 0, splice: 0 }[node.type] ?? 1;
   if (FIGHT.has(node.type)) run.essence += memoryEffects(run.memory).essence + depthEffects(run.depth).essence;
