@@ -2,7 +2,9 @@
 import { POWERS } from '../config/boons.js';
 import { emit } from './util.js';
 import { queryUnits, navState, nearestOpen, syncGrid, rebuildHash } from './pathing.js';
-import { splash, damageUnit, prepareCombat } from './combat.js';
+import { splash, damageUnit, damageBuilding, queryBuildings, edgeDist, prepareCombat } from './combat.js';
+import { mul } from './mods.js';
+import { UNITS } from '../config/units.js';
 import { spawnUnit } from './units.js';
 
 export function usePower(world, teamId, cmd) {
@@ -17,7 +19,7 @@ export function usePower(world, teamId, cmd) {
   syncGrid(world);
   rebuildHash(world);
   prepareCombat(world);
-  p.cd = def.cd;
+  p.cd = def.cd * mul(team, 'power.cd');
   p.ready = false;
   emit(world, 'power', { id: cmd.id, x, y, r: def.r, team: teamId });
   if (cmd.id === 'rage') {
@@ -27,6 +29,32 @@ export function usePower(world, teamId, cmd) {
   } else if (cmd.id === 'quake') {
     queryUnits(world, x, y, def.r, (u) => { if (u.team !== teamId) u.stunT = def.stun; });
     splash(world, teamId, x, y, def.r, def.dmg, { team: teamId, kind: 'quake' });
+  } else if (cmd.id === 'stasis') {
+    queryUnits(world, x, y, def.r, (u) => { if (u.team !== teamId) u.stunT = Math.max(u.stunT ?? 0, def.stun); });
+  } else if (cmd.id === 'graft') {
+    queryUnits(world, x, y, def.r, (u) => { if (u.team === teamId) u.hp = Math.min(u.maxHp, u.hp + def.heal); });
+    queryBuildings(world, x, y, def.r, (b) => { if (b.team === teamId && b.progress >= 1) b.hp = Math.min(b.maxHp, b.hp + def.heal); });
+  } else if (cmd.id === 'unravel') {
+    let best = null, bd = Infinity;
+    queryBuildings(world, x, y, def.r + 2, (b) => {
+      if (b.team === teamId || b.dead) return;
+      const d = edgeDist(x, y, b);
+      if (d <= def.r && d < bd) { bd = d; best = b; }
+    });
+    if (best) damageBuilding(world, best, def.dmg * (best.kind === 'heart' ? 1 / 3 : 1), { team: teamId, kind: 'unravel' });
+  } else if (cmd.id === 'replicate') {
+    const near = [];
+    queryUnits(world, x, y, def.r, (u) => { if (u.team === teamId && UNITS[u.kind].tier < 3) near.push(u); });
+    near.sort((a, b) => UNITS[b.kind].tier - UNITS[a.kind].tier || a.id - b.id);
+    for (const u of near.slice(0, def.count)) {
+      const need = UNITS[u.kind].psyche;
+      if ((world.used?.[teamId] ?? 0) + need > team.psycheCap) continue;
+      const twin = spawnUnit(world, teamId, u.kind, u.x + 0.4, u.y - 0.3);
+      if (!twin) continue;
+      world.used[teamId] += need;
+      twin.hp = twin.maxHp * (u.hp / u.maxHp);
+      emit(world, 'hatch', { id: twin.id, kind: u.kind, from: u.id, team: teamId, x: twin.x, y: twin.y });
+    }
   } else if (cmd.id === 'spawnrain') {
     const nav = navState(world);
     for (let i = 0; i < def.count; i++) {

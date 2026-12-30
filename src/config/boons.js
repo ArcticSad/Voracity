@@ -1,4 +1,26 @@
-export const FAMILIES = ['swarm', 'carapace', 'venom', 'mind', 'bloom'];
+export const FAMILIES = ['swarm', 'carapace', 'venom', 'mind', 'bloom', 'helix'];
+
+/** A lineage expresses a trait once you carry 3 of its evolutions, and a second one at 6. */
+export const TRAIT_AT = [3, 6];
+export const TRAITS = {
+  swarm: [{ name: 'Fecund', desc: 'Hatching takes 10% less time.', mods: { 'hatch.time': 0.9 } }, { name: 'Superorganism', desc: '+24 psyche.', adds: { 'psyche.cap': 24 } }],
+  carapace: [{ name: 'Armoured', desc: 'All units have +1 armour.', adds: { 'unit.armor': 1 } }, { name: 'Unbreakable', desc: 'Units and organs have +15% health.', mods: { 'unit.hp': 1.15, 'build.hp': 1.15 } }],
+  venom: [{ name: 'Toxic', desc: 'All units deal +8% damage.', mods: { 'unit.dmg': 1.08 } }, { name: 'Lethal', desc: 'All units attack 14% faster.', mods: { 'unit.cd': 0.88 } }],
+  mind: [{ name: 'Lucid', desc: '+12 psyche.', adds: { 'psyche.cap': 12 } }, { name: 'Omniscient', desc: 'Refining is 30% faster.', mods: { 'refine.rate': 1.3 } }],
+  bloom: [{ name: 'Fertile', desc: 'Extraction is 12% faster.', mods: { 'extract.rate': 1.12 } }, { name: 'Paradise', desc: 'Organs cost 18% less.', mods: { 'build.cost': 0.82 } }],
+  helix: [{ name: 'Heterozygous', desc: 'Units have +6% health and damage.', mods: { 'unit.hp': 1.06, 'unit.dmg': 1.06 } }, { name: 'Perfected', desc: 'Tier III bodies have +30% health and damage.', mods: { 'behemoth.hp': 1.3, 'behemoth.dmg': 1.3, 'mindreaver.hp': 1.3, 'mindreaver.dmg': 1.3 } }],
+};
+/** {family: count} for a list of evolutions. */
+export function lineages(ids = []) {
+  const n = {};
+  for (const id of ids) { const f = BOON_BY_ID[id]?.family; if (f) n[f] = (n[f] ?? 0) + 1; }
+  return n;
+}
+/** Traits expressed by a set of evolutions: [{family, tier, ...trait}]. */
+export function traitsOf(ids = []) {
+  const n = lineages(ids), ease = ids.includes('dominant_allele') ? 1 : 0;
+  return FAMILIES.flatMap((f) => TRAITS[f].flatMap((t, i) => ((n[f] ?? 0) >= TRAIT_AT[i] - ease ? [{ family: f, tier: i + 1, ...t }] : [])));
+}
 export const RARITY_WEIGHT = { common: 70, rare: 25, apex: 5 };
 
 /** Active powers granted by boons. cd in seconds. */
@@ -7,6 +29,10 @@ export const POWERS = {
   miasma: { name: 'Miasma', desc: 'Cloud of radius 4 deals 20 damage a second for 6s.', cd: 60, r: 4, dur: 6, dps: 20 },
   quake: { name: 'Sunder', desc: '120 damage and 2s stun in radius 4.', cd: 75, r: 4, dmg: 120, stun: 2 },
   spawnrain: { name: 'Brood Rain', desc: '8 free Skitters fall from the sky.', cd: 90, r: 2.5, count: 8 },
+  replicate: { name: 'Replicate', desc: 'Copies up to 6 of your tier I and II bodies in radius 4, if there is psyche for them.', cd: 100, r: 4, count: 6 },
+  graft: { name: 'Graft', desc: 'Bodies and organs in radius 5 recover 350 health.', cd: 60, r: 5, heal: 350 },
+  stasis: { name: 'Stasis', desc: 'Enemies in radius 5 are held still for 4s.', cd: 70, r: 5, stun: 4 },
+  unravel: { name: 'Unravel', desc: 'One rival organ near the target loses 1200 health. Hearts lose a third as much.', cd: 80, r: 3, dmg: 1200 },
 };
 
 const b = (id, name, family, rarity, desc, flavor, o = {}) => ({
@@ -32,8 +58,8 @@ export const BOONS = [
   b('thick_hide', 'Thickened Hide', 'carapace', 'common', 'All units have +12% health.', 'Scar over scar.', { mods: { 'unit.hp': 1.12 } }),
   b('dense_organs', 'Calcified Organs', 'carapace', 'common', 'Organs have +25% health.', 'Bone grows where the soft was.', { mods: { 'build.hp': 1.25 } }),
   b('plated_ravager', 'Ridge Plates', 'carapace', 'common', 'Ravagers gain +3 armour.', 'They do not flinch.', { adds: { 'ravager.armor': 3 } }),
-  b('barbed_walls', 'Barbed Flesh', 'carapace', 'common', 'Organs reflect 8 damage to melee attackers.', 'Bite and be bitten.', { flags: ['thorns'], max: 1 }),
-  b('knitting_flesh', 'Knitting Flesh', 'carapace', 'rare', 'Units regrow 2% health a second after 5s without fighting.', 'Rest is repair.', { flags: ['regrowth'] }),
+  b('barbed_walls', 'Barbed Cuticle', 'carapace', 'common', 'Organs reflect 8 damage to melee attackers.', 'Bite and be bitten.', { flags: ['thorns'], max: 1 }),
+  b('knitting_flesh', 'Limb Bud', 'carapace', 'rare', 'Units regrow 2% health a second after 5s without fighting.', 'What was lost is still written down.', { flags: ['regrowth'] }),
   b('split_shell', 'Split Shell', 'carapace', 'rare', 'Dead Ravagers split into 2 Skitters.', 'Crack the husk, meet the children.', { flags: ['splitter'] }),
   b('bastion', 'Bastion Instinct', 'carapace', 'rare', 'Turrets gain +25% damage and +15% range. Units move 8% slower.', 'Why walk to the enemy?', { mods: { 'turret.dmg': 1.25, 'turret.range': 1.15, 'unit.speed': 0.92 } }),
   b('second_heart', 'Second Heart', 'carapace', 'rare', 'The Heart revives once at 40% health.', 'Something else still beats below.', { flags: ['phoenixheart'] }),
@@ -51,7 +77,7 @@ export const BOONS = [
   b('miasma', 'Miasma', 'venom', 'rare', 'Power: a cloud dealing 20 damage a second for 6s.', 'Breathe out. Let them breathe in.', { power: 'miasma' }),
   b('mire', 'Grasping Mire', 'venom', 'rare', 'Enemies on your creep are 25% slower.', 'The ground does not let go.', { flags: ['mirecreep'] }),
   b('glass_fangs', 'Glass Fangs', 'venom', 'apex', 'All units +35% damage and -20% health.', 'Kill first. There is no second.', { mods: { 'unit.dmg': 1.35, 'unit.hp': 0.8 } }),
-  b('siege_bile', 'Ruinous Bile', 'venom', 'apex', 'Bombards deal +60% damage and reach 20% farther, but fire 20% slower.', 'Cities of flesh, melted.', { mods: { 'bombard.dmg': 1.6, 'bombard.range': 1.2, 'bombard.cd': 1.2 } }),
+  b('siege_bile', 'Ruinous Bile', 'venom', 'apex', 'Bombards deal +60% damage and reach 20% farther, but fire 20% slower.', 'Whole cities, back to broth.', { mods: { 'bombard.dmg': 1.6, 'bombard.range': 1.2, 'bombard.cd': 1.2 } }),
   // mind
   b('clear_thought', 'Clear Thought', 'mind', 'common', 'Refining is 15% faster.', 'One idea, fewer errors.', { mods: { 'refine.rate': 1.15 } }),
   b('foresight', 'Far Sense', 'mind', 'common', 'All unit range +8% and speed +5%.', 'You know where they will be.', { mods: { 'unit.range': 1.08, 'unit.speed': 1.05 } }),
@@ -66,7 +92,7 @@ export const BOONS = [
   b('fat_roots', 'Fat Roots', 'bloom', 'common', 'Extraction is 15% faster.', 'Dig deeper, drink longer.', { mods: { 'extract.rate': 1.15 } }),
   b('fast_veins', 'Eager Veins', 'bloom', 'common', 'Veins move matter 30% faster.', 'The pulse quickens.', { mods: { 'vein.speed': 1.3 } }),
   b('cheap_growth', 'Lean Growth', 'bloom', 'common', 'Organs cost 8% less.', 'Waste nothing.', { mods: { 'build.cost': 0.92 } }),
-  b('fast_growth', 'Surging Growth', 'bloom', 'common', 'Organs grow 25% faster.', 'Flesh like rising bread.', { mods: { 'build.time': 0.75 } }),
+  b('fast_growth', 'Surging Growth', 'bloom', 'common', 'Organs grow 25% faster.', 'Cells double, and double again.', { mods: { 'build.time': 0.75 } }),
   b('wide_stain', 'Wide Stain', 'bloom', 'common', 'Creep spreads 15% farther.', 'The stain has no edge.', { mods: { 'creep.radius': 1.15 } }),
   b('overgrowth', 'Overgrowth', 'bloom', 'rare', 'Destroyed enemy organs seed your creep.', 'Their ruins are your soil.', { flags: ['overgrowth'] }),
   b('scavengers', 'Scavengers', 'bloom', 'rare', 'Destroyed enemy organs pay you 50% of their cost.', 'Unmake and remake.', { flags: ['scavenger'] }),
@@ -86,6 +112,58 @@ export const BOONS = [
   b('single_will', 'The Single Will', 'mind', 'apex', 'All units +40% health and +30% damage. -20 psyche.', 'Fewer mouths. Each one a god.', { mods: { 'unit.hp': 1.4, 'unit.dmg': 1.3 }, adds: { 'psyche.cap': -20 }, locked: 'ancestors3' }),
   b('rooted_mind', 'The Rooted Mind', 'carapace', 'apex', 'Turrets +60% damage and +30% range, organs +35% health. Units -20% speed.', 'The mountain does not go hunting.', { mods: { 'turret.dmg': 1.6, 'turret.range': 1.3, 'build.hp': 1.35, 'unit.speed': 0.8 }, locked: 'ancestors3' }),
   b('world_womb', 'World Womb', 'bloom', 'apex', 'Extraction and refining +30%. Units have -10% damage.', 'The planet itself feeds you.', { mods: { 'extract.rate': 1.3, 'refine.rate': 1.3, 'unit.dmg': 0.9 } }),
+  // ---- second generation: replication, repair and splicing ----
+  b('replication_fork', 'Replication Fork', 'swarm', 'common', 'Skitters and Quillbacks hatch 18% faster.', 'The strand opens, and there are two.', { mods: { 'hatch.t1': 0.82 } }),
+  b('pack_gene', 'Pack Gene', 'swarm', 'common', 'Skitters gain +12% health and speed.', 'Inherited from something that hunted in circles.', { mods: { 'skitter.hp': 1.12, 'skitter.speed': 1.12 } }),
+  b('volley_reflex', 'Volley Reflex', 'swarm', 'common', 'Quillbacks fire 12% faster and have +12% health.', 'They loose together without being told.', { mods: { 'quill.cd': 0.88, 'quill.hp': 1.12 } }),
+  b('brute_litter', 'Brute Litter', 'swarm', 'common', 'Ravagers hatch 22% faster.', 'Two in the egg, and neither gives way.', { mods: { 'hatch.ravager': 0.78 } }),
+  b('natural_selection', 'Natural Selection', 'swarm', 'rare', 'Each kill gives a body +4% damage, up to +40%.', 'Whatever is left standing was right.', { flags: ['selection'] }),
+  b('replicate', 'Replicate', 'swarm', 'rare', 'Power: copies up to 6 of your lesser bodies where they stand.', 'The original is not consulted.', { power: 'replicate' }),
+  b('mitosis', 'Mitosis', 'swarm', 'apex', 'A Skitter that lives 45s divides in two, while there is psyche to spare.', 'No egg. No father. No end.', { flags: ['mitosis'], locked: 'ancestors4' }),
+  b('heat_shock', 'Heat-Shock Protein', 'carapace', 'common', 'All units gain +1 armour.', 'Folded once, never unfolded.', { adds: { 'unit.armor': 1 }, max: 2 }),
+  b('keratin_code', 'Keratin Code', 'carapace', 'common', 'Spines, Mortars and Carapace walls have +45% health.', 'Horn, nail, shell: one word, three accents.', { mods: { 'spine.organhp': 1.45, 'mortar.organhp': 1.45, 'carapace.organhp': 1.45 } }),
+  b('heartwood', 'Heartwood', 'carapace', 'common', 'Your Heart has +25% health and mends twice as fast.', 'Ring inside ring inside ring.', { mods: { 'heart.organhp': 1.25, 'heart.regen': 2 }, max: 2 }),
+  b('hardened_line', 'Hardened Line', 'carapace', 'rare', 'Tier II bodies have +22% health.', 'The soft ones were not copied.', { mods: { 'ravager.hp': 1.22, 'bombard.hp': 1.22, 'stinger.hp': 1.22, 'weaver.hp': 1.22, 'cantor.hp': 1.22, 'sower.hp': 1.22, 'hollow.hp': 1.22 } }),
+  b('last_telomere', 'Last Telomere', 'carapace', 'rare', 'Tier II and III bodies survive their first killing blow with 20% health.', 'A little length left at the end of the thread.', { flags: ['telomere'] }),
+  b('graft', 'Graft', 'carapace', 'rare', 'Power: bodies and organs in radius 5 recover 350 health.', 'It takes. It always takes.', { power: 'graft' }),
+  b('gigantism', 'Gigantism', 'carapace', 'apex', 'Behemoths and Mindreavers have +45% health and hatch 25% faster.', 'The signal to stop growing was removed.', { mods: { 'behemoth.hp': 1.45, 'mindreaver.hp': 1.45, 'hatch.t3': 0.75 } }),
+  b('hemotoxin', 'Hemotoxin', 'venom', 'common', 'Ravagers and Stingers deal +16% damage.', 'It turns their colour against them.', { mods: { 'ravager.dmg': 1.16, 'stinger.dmg': 1.16 } }),
+  b('bile_sacs', 'Doubled Sacs', 'venom', 'common', 'Bombards deal +20% damage and have +15% health.', 'A duplication error, kept.', { mods: { 'bombard.dmg': 1.2, 'bombard.hp': 1.15 } }),
+  b('fast_twitch', 'Fast-Twitch Fibre', 'venom', 'common', 'All units attack 8% faster.', 'Strike, then decide.', { mods: { 'unit.cd': 0.92 } }),
+  b('contagion', 'Contagion', 'venom', 'rare', 'Bodies you kill burst for 16 damage around them.', 'The message finds a new reader.', { flags: ['contagion'] }),
+  b('codebreaker', 'Codebreaker', 'venom', 'rare', 'Tier I and II bodies get 60% more damage through a Heart\'s coat.', 'Every lock is a sentence.', { flags: ['codebreaker'] }),
+  b('unravel', 'Unravel', 'venom', 'rare', 'Power: one rival organ loses 1200 health.', 'Pull here.', { power: 'unravel' }),
+  b('crossfire', 'Crossfire Gene', 'venom', 'rare', 'Quillbacks and turrets reach 14% farther.', 'Expressed only in the throat.', { mods: { 'quill.range': 1.14, 'turret.range': 1.14 } }),
+  b('signal_cascade', 'Signal Cascade', 'mind', 'common', 'Cortexes make neurogel 30% faster.', 'One molecule knocks. A thousand answer.', { mods: { 'refine.cortex': 1.3 } }),
+  b('wing_memory', 'Wing Memory', 'mind', 'common', 'Stingers move 15% faster and have +15% health.', 'The body forgot. The code did not.', { mods: { 'stinger.speed': 1.15, 'stinger.hp': 1.15 } }),
+  b('reading_frame', 'Open Reading Frame', 'mind', 'rare', 'Hungers ask 20% less of you.', 'Start here. Stop there. Everything between is yours.', { flags: ['quickstudy'] }),
+  b('stasis', 'Stasis', 'mind', 'rare', 'Power: enemies in radius 5 are held still for 4s.', 'Mid-breath, mid-bite.', { power: 'stasis' }),
+  b('apex_script', 'Apex Script', 'mind', 'rare', 'Behemoths and Mindreavers hatch 30% faster.', 'The last chapter, read first.', { mods: { 'hatch.t3': 0.7 } }),
+  b('overclocked', 'Unregulated Enzymes', 'mind', 'rare', 'Refining +30%, organs -10% health.', 'Nothing tells them to stop.', { mods: { 'refine.rate': 1.3, 'build.hp': 0.9 } }),
+  b('horizontal_transfer', 'Horizontal Transfer', 'mind', 'apex', 'For every 12 rival organs you destroy, take one of the rival\'s evolutions.', 'Why descend when you can borrow?', { flags: ['transfer'], locked: 'ancestors5' }),
+  b('crop_gene', 'Second Crop', 'bloom', 'common', 'Gizzards press chitin 30% faster.', 'Grind, swallow, grind.', { mods: { 'refine.gizzard': 1.3 } }),
+  b('ferment', 'Cold Ferment', 'bloom', 'common', 'Bile Vats work 35% faster.', 'It hums in the dark.', { mods: { 'refine.bilevat': 1.35 } }),
+  b('mycelial_web', 'Mycelial Web', 'bloom', 'common', 'Creep spreads 8% farther and veins run 15% faster.', 'Older than roots.', { mods: { 'creep.radius': 1.08, 'vein.speed': 1.15 } }),
+  b('nitrogen_fixers', 'Nitrogen Fixers', 'bloom', 'common', 'Biomass is extracted 20% faster.', 'They eat the air and leave you meat.', { mods: { 'extract.biomass': 1.2 } }),
+  b('marrow_miners', 'Marrow Miners', 'bloom', 'common', 'Calcite is extracted 25% faster.', 'Small mouths for small cracks.', { mods: { 'extract.calcite': 1.25 } }),
+  b('green_heart', 'Green Heart', 'bloom', 'rare', 'Your Heart makes 3 more biomass a second.', 'It learned to eat the sun.', { adds: { 'heart.income': 3 } }),
+  b('coiled_spring', 'Coiled Spring', 'bloom', 'rare', 'Helix Wombs spin Apex Strand 50% faster.', 'Wound tight, let go.', { mods: { 'refine.helix': 1.5 } }),
+  b('living_soil', 'Living Soil', 'bloom', 'apex', 'Your bodies recover 1.5% health a second on your creep, even while fighting.', 'The ground has your blood type.', { flags: ['livingsoil'] }),
+  // helix: the code itself
+  b('base_pairs', 'Base Pairs', 'helix', 'common', 'All units have +6% health and damage.', 'Two letters that only trust each other.', { mods: { 'unit.hp': 1.06, 'unit.dmg': 1.06 } }),
+  b('polymerase', 'Polymerase', 'helix', 'common', 'Hatching, refining and extraction are 6% faster.', 'It reads and writes in the same motion.', { mods: { 'hatch.time': 0.94, 'refine.rate': 1.06, 'extract.rate': 1.06 } }),
+  b('silent_mutation', 'Silent Mutation', 'helix', 'common', '+8 psyche and units move 5% faster.', 'Nobody noticed. That was the point.', { adds: { 'psyche.cap': 8 }, mods: { 'unit.speed': 1.05 } }),
+  b('point_mutation', 'Point Mutation', 'helix', 'common', 'All units deal +14% damage and have -5% health.', 'One letter wrong, and suddenly teeth.', { mods: { 'unit.dmg': 1.14, 'unit.hp': 0.95 } }),
+  b('splice_variant', 'Splice Variant', 'helix', 'common', 'War Den creatures hatch 14% faster.', 'Same gene, cut differently.', { mods: { 'hatch.t2': 0.86 } }),
+  b('perfect_copy', 'Perfect Copy', 'helix', 'rare', 'Tier I and II hatchings have a 12% chance to produce a free twin.', 'Not one error in three billion letters.', { flags: ['perfectcopy'] }),
+  b('junk_dna', 'Junk DNA', 'helix', 'rare', 'Units have +1.5% health for every evolution you carry.', 'It was never junk.', { flags: ['junkdna'] }),
+  b('polyploidy', 'Polyploidy', 'helix', 'rare', 'Your common evolutions are 30% stronger.', 'Why keep one copy when there is room for four?', { flags: ['polyploid'] }),
+  b('dominant_allele', 'Dominant Allele', 'helix', 'rare', 'Lineage traits need one evolution fewer.', 'It does not ask the other half.', {}),
+  b('gene_drive', 'Gene Drive', 'helix', 'rare', 'Tier II bodies gain +10% health, damage and speed.', 'Inheritance, with a thumb on the scale.', { mods: Object.fromEntries(['ravager', 'bombard', 'stinger', 'weaver', 'cantor', 'sower', 'hollow'].flatMap((k) => ['hp', 'dmg', 'speed'].filter((x) => k !== 'weaver' || x !== 'dmg').map((x) => [`${k}.${x}`, 1.1]))) }),
+  b('recombination', 'Recombination', 'helix', 'rare', 'Rare and apex evolutions are offered twice as often.', 'Shuffle. Cut. Deal.', { flags: ['recombine'] }),
+  b('genesis', 'Genesis Event', 'helix', 'apex', 'When a tier III body hatches, every body you have heals fully and frenzies for 12s.', 'They felt it arrive.', { flags: ['genesis'] }),
+  b('atavism', 'Atavism', 'helix', 'apex', 'Tier III bodies fall apart into 3 Ravagers when they die.', 'Scratch the god and find the beast.', { flags: ['atavism'], locked: 'ancestors4' }),
+  b('founder_effect', 'Founder Effect', 'helix', 'apex', 'Units have +5% health and damage for every different lineage you carry.', 'A whole world, from a boatload.', { flags: ['founder'], locked: 'ancestors5' }),
 ];
 
 export const BOON_BY_ID = Object.fromEntries(BOONS.map((x) => [x.id, x]));
@@ -104,7 +182,8 @@ export function rollBoons(rng, team, n = 3, filter = null) {
   const count = {};
   for (const x of pool) count[x.rarity] = (count[x.rarity] ?? 0) + 1;
   // rarity share is 70/25/5 regardless of how many boons each rarity holds
-  const weights = pool.map((x) => (RARITY_WEIGHT[x.rarity] / count[x.rarity]) * (families.has(x.family) ? 1.5 : 1));
+  const keen = (x) => (owned.recombination && x.rarity !== 'common' ? 2 : 1);
+  const weights = pool.map((x) => (RARITY_WEIGHT[x.rarity] * keen(x) / count[x.rarity]) * (families.has(x.family) ? 1.5 : 1));
   const out = [];
   while (out.length < n && pool.length) {
     let total = 0;

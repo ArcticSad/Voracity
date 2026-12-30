@@ -15,6 +15,9 @@ export function statValue(team, m) {
   return m.res ? v?.[RI[m.res]] ?? 0 : v ?? 0;
 }
 
+/** What a Hunger asks of this team. */
+export const goalOf = (team, m) => (has(team, 'quickstudy') ? Math.max(1, Math.ceil(m.goal * 0.8)) : m.goal);
+
 const options = (world, team) => rollBoons(world.rng, team, has(team, 'thirdeye') ? 4 : 3);
 
 /** AI taste: its strain decides which family it leans to. */
@@ -22,7 +25,7 @@ function aiChoose(world, team, ids) {
   const ai = STRAINS[team.strain]?.ai ?? {};
   const taste = {
     swarm: ai.aggression ?? 0.5, carapace: ai.turtle ?? 0.3, venom: ai.air ?? 0.3,
-    mind: ai.tech ?? 0.5, bloom: ai.expand ?? 0.5,
+    mind: ai.tech ?? 0.5, bloom: ai.expand ?? 0.5, helix: 0.5,
   };
   const rank = { common: 0, rare: 0.15, apex: 0.3 };
   let best = ids[0], score = -1;
@@ -42,11 +45,18 @@ export function stepMilestones(world) {
   for (const team of world.teams) {
     if (team.kind === 'neutral') continue;
     const { done, progress } = team.milestones;
+    if (has(team, 'transfer') && team.stats.organsKilled >= ((team.taken ?? 0) + 1) * 12) {
+      team.taken = (team.taken ?? 0) + 1;
+      const own = (id) => team.boons.filter((x) => x === id).length;
+      const from = (world.teams[1 - team.id]?.boons ?? []).filter((id) => own(id) < (BOON_BY_ID[id]?.max ?? 0));
+      if (from.length) take(world, team, from[Math.floor(world.rng() * from.length)]);
+    }
     for (const m of MILESTONES) {
       if (done.has(m.id)) continue;
       const v = statValue(team, m);
-      progress[m.id] = Math.min(1, v / m.goal);
-      if (v < m.goal) continue;
+      const goal = goalOf(team, m);
+      progress[m.id] = Math.min(1, v / goal);
+      if (v < goal) continue;
       done.add(m.id);
       emit(world, 'milestone', { id: m.id, team: team.id });
       const ids = options(world, team);
@@ -64,6 +74,13 @@ export function stepMilestones(world) {
 function take(world, team, id) {
   if (!applyBoon(world, team.id, id)) return false;
   emit(world, 'evolved', { boon: id, team: team.id });
+  if (has(team, 'secondstrand') && !team.doubled) {
+    team.doubled = true;
+    if (team.boons.filter((x) => x === id).length < (BOON_BY_ID[id]?.max ?? 1)) {
+      applyBoon(world, team.id, id);
+      emit(world, 'evolved', { boon: id, team: team.id });
+    }
+  }
   return true;
 }
 

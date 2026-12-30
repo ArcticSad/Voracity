@@ -1,0 +1,72 @@
+// Plasmids: rings of borrowed code carried for a whole run. Vials: brews spent on the next battle.
+// mods/adds/flags join the player's modifiers in battle; start/units/organs are placed when it begins;
+// `run` holds effects that work between battles (see meta/run.js).
+const p = (id, name, rarity, desc, flavor, o = {}) => ({ id, name, rarity, desc, flavor, mods: {}, adds: {}, flags: [], start: {}, units: {}, organs: {}, run: {}, ...o });
+
+export const PLASMIDS = [
+  p('amber_bead', 'Amber Bead', 'common', 'Each battle starts with +90 biomass and +50 calcite.', 'Something was caught mid-meal, and is still chewing.', { start: { biomass: 90, calcite: 50 } }),
+  p('ring_of_voices', 'Ring of Voices', 'common', '+10 psyche.', 'It hums at the pitch of whoever holds it.', { adds: { 'psyche.cap': 10 } }),
+  p('old_tooth', 'Old Tooth', 'common', 'All units deal +7% damage.', 'Worn flat by a jaw no one has seen.', { mods: { 'unit.dmg': 1.07 } }),
+  p('wax_sheath', 'Waxen Sheath', 'common', 'All units have +7% health.', 'Shed by something in a hurry.', { mods: { 'unit.hp': 1.07 } }),
+  p('spur', 'Running Spur', 'common', 'All units move 8% faster.', 'It points north, then changes its mind.', { mods: { 'unit.speed': 1.08 } }),
+  p('marrow_key', 'Marrow Key', 'common', 'Organs cost 7% less.', 'It fits every bone.', { mods: { 'build.cost': 0.93 } }),
+  p('brood_jelly', 'Brood Jelly', 'common', 'Hatching takes 9% less time.', 'Feed it to one egg. Watch the others notice.', { mods: { 'hatch.time': 0.91 } }),
+  p('salt_lung', 'Salt Lung', 'common', 'Refining is 12% faster.', 'It breathes for the stomachs.', { mods: { 'refine.rate': 1.12 } }),
+  p('stray_bases', 'Stray Bases', 'common', '+20 Codons after every battle.', 'Loose letters, swept up from the floor.', { run: { codons: 20 } }),
+  p('root_hair', 'Root Hair', 'common', 'Extraction is 10% faster.', 'A single thread, a mile long.', { mods: { 'extract.rate': 1.1 } }),
+
+  p('first_litter', 'First Litter', 'rare', 'Each battle starts with 6 Skitters and 2 Quillbacks.', 'They were born waiting.', { units: { skitter: 6, quill: 2 } }),
+  p('second_pit', 'The Second Pit', 'rare', 'Each battle starts with a grown Brood Pit.', 'Dig here. It has already been dug.', { organs: { broodpit: 1 } }),
+  p('seer_stone', 'Seer Stone', 'rare', '+1 evolution reroll in each battle.', 'It shows the hand you were not dealt.', { run: { rerolls: 1 } }),
+  p('black_lip', 'Black Lip', 'rare', '+1 banish in each battle.', 'It has said no since before there were questions.', { run: { banishes: 1 } }),
+  p('echo_gland', 'Echo Gland', 'rare', 'Powers recharge 30% faster.', 'Scream once. Scream again for free.', { mods: { 'power.cd': 0.7 } }),
+  p('iron_spiracle', 'Iron Spiracle', 'rare', 'Turrets deal +25% damage and have +25% health.', 'It inhales splinters.', { mods: { 'turret.dmg': 1.25, 'spine.organhp': 1.25, 'mortar.organhp': 1.25 } }),
+  p('wound_memory', 'Wound Memory', 'rare', 'Your Heart has +20% health and mends twice as fast.', 'It remembers being whole.', { mods: { 'heart.organhp': 1.2, 'heart.regen': 2 } }),
+  p('phage_crown', 'Phage Crown', 'rare', 'Units deal +20% damage to organs.', 'Six legs, one needle, no second thoughts.', { mods: { 'siege.dmg': 1.2 } }),
+  p('market_tongue', 'Market Tongue', 'rare', 'Everything costs 20% fewer Codons.', 'It haggles in its sleep.', { run: { discount: 0.2 } }),
+  p('lucky_codon', 'The Lucky Codon', 'rare', 'Gambles succeed 20% more often.', 'Three letters that always come up.', { run: { luck: 0.2 } }),
+  p('menagerie', 'Menagerie', 'rare', 'Units deal +3% damage for each plasmid you carry.', 'They get along. It is unsettling.', { flags: ['menagerie'] }),
+  p('split_tongue', 'Split Tongue', 'rare', 'Rival Hearts leave two rewards to choose from after an entrenched battle, not one.', 'One half lies. The other is worse.', { run: { spoils: 1 } }),
+
+  p('primordial_soup', 'Primordial Soup', 'apex', 'Each battle starts with +50 chitin, +30 bile and +30 neurogel.', 'Still warm, four billion years on.', { start: { chitin: 50, acid: 30, neurogel: 30 } }),
+  p('crown_of_eyes', 'Crown of Eyes', 'apex', 'Behemoths and Mindreavers have +30% health and damage.', 'The last thing to evolve was the audience.', { mods: { 'behemoth.hp': 1.3, 'behemoth.dmg': 1.3, 'mindreaver.hp': 1.3, 'mindreaver.dmg': 1.3 } }),
+  p('undying_spore', 'Undying Spore', 'apex', 'Once, a lost battle costs this plasmid and not the run.', 'It has died before. It was not impressed.', { run: { spare: true } }),
+  p('golden_base', 'The Golden Base', 'apex', '+4 Codons for every Hunger sated in battle.', 'The fifth letter. It is not in any of the books.', { run: { hunger: 4 } }),
+  p('second_strand', 'The Second Strand', 'apex', 'The first evolution you take in each battle is copied, if it can be.', 'Every word, and its answer.', { flags: ['secondstrand'] }),
+  p('mother_cell', 'Mother Cell', 'apex', 'Your Heart makes 4 more biomass a second.', 'She has never stopped dividing.', { adds: { 'heart.income': 4 } }),
+];
+export const PLASMID_BY_ID = Object.fromEntries(PLASMIDS.map((x) => [x.id, x]));
+
+const v = (id, name, desc, flavor, o = {}) => ({ id, name, desc, flavor, mods: {}, adds: {}, flags: [], start: {}, units: {}, organs: {}, ...o });
+export const VIALS = [
+  v('vial_glut', 'Vial of Glut', 'Next battle: +300 biomass and +120 calcite at the start.', 'Drink before you are hungry.', { start: { biomass: 300, calcite: 120 } }),
+  v('vial_teeth', 'Vial of Teeth', 'Next battle: units deal +15% damage.', 'It bites on the way down.', { mods: { 'unit.dmg': 1.15 } }),
+  v('vial_amnion', 'Vial of Amnion', 'Next battle: units have +15% health.', 'The first armour anyone wore.', { mods: { 'unit.hp': 1.15 } }),
+  v('vial_haste', 'Vial of Haste', 'Next battle: hatching takes 20% less time.', 'Nine months, poured into a thimble.', { mods: { 'hatch.time': 0.8 } }),
+  v('vial_guard', 'Vial of Plate', 'Next battle: begins with 3 Ravagers at your side.', 'Already growling.', { units: { ravager: 3 } }),
+  v('vial_spines', 'Vial of Spines', 'Next battle: your Heart starts with 2 more Spine Clusters.', 'Plant, step back.', { organs: { spine: 2 } }),
+  v('vial_strand', 'Vial of Strand', 'Next battle: +12 Apex Strand at the start, and Helix Wombs work 40% faster.', 'A shortcut through a billion years.', { start: { strand: 12 }, mods: { 'refine.helix': 1.4 } }),
+  v('vial_roots', 'Vial of Roots', 'Next battle: extraction and refining are 18% faster.', 'The ground leans in.', { mods: { 'extract.rate': 1.18, 'refine.rate': 1.18 } }),
+];
+export const VIAL_BY_ID = Object.fromEntries(VIALS.map((x) => [x.id, x]));
+export const PRICES = { common: 38, rare: 72, apex: 125, plasmid: { common: 60, rare: 95, apex: 150 }, vial: 28, excise: 30, restock: 12 };
+
+const total = (list, key, table) => (list ?? []).reduce((s, id) => s + (table[id]?.run?.[key] ?? 0), 0);
+/** What the carried plasmids do between battles. */
+export const plasmidEffects = (ids) => ({
+  codons: total(ids, 'codons', PLASMID_BY_ID), rerolls: total(ids, 'rerolls', PLASMID_BY_ID), banishes: total(ids, 'banishes', PLASMID_BY_ID),
+  discount: total(ids, 'discount', PLASMID_BY_ID), luck: total(ids, 'luck', PLASMID_BY_ID), hunger: total(ids, 'hunger', PLASMID_BY_ID), spoils: total(ids, 'spoils', PLASMID_BY_ID),
+});
+
+/** n distinct plasmids not yet carried. */
+export function rollPlasmids(rng, owned = [], n = 3, filter = null) {
+  const pool = PLASMIDS.filter((x) => !owned.includes(x.id) && (!filter || filter(x))), out = [];
+  const w = { common: 55, rare: 36, apex: 9 }, count = {};
+  for (const x of pool) count[x.rarity] = (count[x.rarity] ?? 0) + 1;
+  while (out.length < n && pool.length) {
+    let r = rng() * pool.reduce((s, x) => s + w[x.rarity] / count[x.rarity], 0), i = 0;
+    while (i < pool.length - 1 && r >= w[pool[i].rarity] / count[pool[i].rarity]) r -= w[pool[i].rarity] / count[pool[i++].rarity];
+    out.push(pool.splice(i, 1)[0].id);
+  }
+  return out;
+}

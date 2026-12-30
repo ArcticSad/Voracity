@@ -574,6 +574,17 @@ export function stepUnits(world, dt) {
       damageUnit(world, u, 4 * dt, { team: u.dotTeam, kind: 'corrosive' }, { pierceArmor: true });
       if (u.dead) continue;
     }
+    if (u.hp < u.maxHp && has(team, 'livingsoil') && world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] === u.team + 1) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.015 * dt);
+    if (u.kind === 'skitter' && has(team, 'mitosis')) {
+      u.age = (u.age ?? 0) + dt;
+      if (u.age >= 45) {
+        u.age = 0;
+        if ((world.used?.[u.team] ?? team.psyche) + 1 <= team.psycheCap) {
+          const twin = spawnUnit(world, u.team, 'skitter', u.x + 0.3, u.y + 0.2);
+          if (twin) { world.used[u.team]++; twin.order = { ...u.order }; emit(world, 'hatch', { id: twin.id, kind: 'skitter', from: u.id, team: u.team, x: twin.x, y: twin.y }); }
+        }
+      }
+    }
     if (u.hp < u.maxHp && world.time - u.lastHit > 5 && has(team, 'regrowth')) {
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.02 * dt);
     }

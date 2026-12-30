@@ -86,7 +86,8 @@ describe('elite affixes', () => {
     run_.pending = node.id;
     completeRegion(run_, { boons: [] });
     expect(run_.reward.choices.length).toBe(3);
-    for (const c of run_.reward.choices) expect(BOON_BY_ID[c.effect.boon].rarity).not.toBe('common');
+    for (const c of run_.reward.choices) if (c.effect.boon) expect(BOON_BY_ID[c.effect.boon].rarity).not.toBe('common');
+    expect(run_.reward.choices.filter((c) => c.effect.plasmid).length).toBe(1);
     claimReward(run_, 1);
     expect(run_.boons.length).toBe(1);
     expect(run_.reward).toBeUndefined();

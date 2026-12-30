@@ -2,9 +2,13 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld, grow, run, ore, paint, RI } from './helpers.js';
 import { spawnUnit } from '../src/sim/units.js';
-import { damageUnit, killUnit } from '../src/sim/combat.js';
+import { damageUnit, killUnit, damageBuilding } from '../src/sim/combat.js';
 import { killBuilding, costOf } from '../src/sim/build.js';
-import { BOONS } from '../src/config/boons.js';
+import { BOONS, BOON_BY_ID, rollBoons, traitsOf } from '../src/config/boons.js';
+import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
+import { applyBoon } from '../src/sim/mods.js';
+import { goalOf } from '../src/sim/milestones.js';
+import { mulberry32 } from '../src/sim/util.js';
 import { AFFIXES } from '../src/config/affixes.js';
 import { BUILDINGS } from '../src/config/buildings.js';
 import { UNITS } from '../src/config/units.js';
@@ -124,14 +128,44 @@ const UNIT_PROBE = {
 // generic "unit.*" keys are measured on one representative body
 const SAMPLE = { hp: 'skitter', dmg: 'ravager', cd: 'ravager', speed: 'skitter', range: 'quill' };
 
+const REFINER = { gizzard: [30, 'chitin'], cortex: [30, 'neurogel'], bilevat: [30, 'acid'], helix: [60, 'strand'] };
+const HATCHER = { t1: ['broodpit', 'skitter'], t2: ['warden', 'ravager'], t3: ['crucible', 'behemoth'], ravager: ['warden', 'ravager'] };
+function groupProbe(group, what) {
+  if (group === 'refine' && REFINER[what]) return (make, T) => {
+    const w = make(), b = grow(w, what, 30, 30, {}, T), [secs, out] = REFINER[what];
+    for (let i = 0; i < secs * 20; i++) { for (const r in BUILDINGS[what].recipe.in) b.inv[RI[r]] = 30; b.inv[RI[out]] = 0; w.step(); }
+    return w.teams[T].stats.produced[RI[out]];
+  };
+  if (group === 'hatch' && HATCHER[what]) return (make, T) => {
+    const [kind, unit] = HATCHER[what], w = make(), b = grow(w, kind, 30, 30, {}, T);
+    b.make = unit;
+    for (const r in UNITS[unit].cost) b.inv[RI[r]] = UNITS[unit].cost[r];
+    return until(w, () => w.teams[T].stats.hatched >= 1);
+  };
+  if (group === 'extract') return (make, T) => {
+    const w = make();
+    ore(w, 30, 30, 2, RI[what] + 1);
+    const b = grow(w, 'gnawer', 30, 30, {}, T);
+    for (let i = 0; i < 600; i++) { w.step(); b.inv.fill(0); }
+    return w.teams[T].stats.extracted;
+  };
+  if (what === 'organhp') return (make, T) => (group === 'heart' ? (() => { const w = make(); return w.buildings.get(w.teams[T].heartId).maxHp; })() : grow(make(), group, 30, 30, {}, T).maxHp);
+  if (group === 'heart' && what === 'regen') return (make, T) => { const w = make(), h = w.buildings.get(w.teams[T].heartId); h.hp = 100; run(w, 5); return h.hp; };
+  if (group === 'power') return (make, T) => { const w = make(); applyBoon(w, T, 'sunder'); w.issue(T, { t: 'power', id: 'quake', x: 30, y: 30 }); w.step(); return w.teams[T].powers.find((p) => p.id === 'quake').cd; };
+  if (group === 'siege') return (make, T) => firstHit(make, T, 'ravager');
+  return null;
+}
 function modProbe(key) {
   if (MODS[key]) return MODS[key];
   const [kind, stat] = key.split('.');
+  const group = groupProbe(kind, stat);
+  if (group) return group;
   if ((kind !== 'unit' && !UNITS[kind]) || !UNIT_PROBE[stat]) return null;
   return (make, T) => UNIT_PROBE[stat](make, T, kind === 'unit' ? SAMPLE[stat] : kind);
 }
 function addProbe(key) {
   if (key === 'psyche.cap') return (make, T) => { const w = make(); w.step(); return w.teams[T].psycheCap; };
+  if (key === 'heart.income') return (make, T) => { const w = make(); w.teams[T].pool[RI.biomass] = 0; run(w, 5); return w.teams[T].pool[RI.biomass]; };
   const [kind, stat] = key.split('.');
   if (stat !== 'armor') return null;
   // damage turned aside
@@ -279,6 +313,57 @@ const FLAGS = {
     return h.spotted ? 0 : 1;
   },
   cleancut: (make, T) => firstHit(make, T, 'hollow'),
+  selection: (make, T) => {
+    const w = make(), u = solo(w, T, 'ravager', 30, 30);
+    for (let i = 0; i < 3; i++) killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u);
+    return damageUnit(w, solo(w, 1 - T, 'behemoth', 31, 30), 40, u);
+  },
+  mitosis: (make, T) => { const w = make(); order(w, T, 'hold', [solo(w, T, 'skitter', 30, 30)]); run(w, 46); return w.units.size; },
+  telomere: (make, T) => { const w = make(), u = solo(w, T, 'ravager', 30, 30); damageUnit(w, u, 1e4, null); return w.units.size; },
+  contagion: (make, T) => {
+    const w = make(), u = solo(w, T, 'ravager', 30, 30), a = solo(w, 1 - T, 'skitter', 31, 30), b = solo(w, 1 - T, 'behemoth', 31.6, 30);
+    w.step();
+    const before = b.hp;
+    damageUnit(w, a, 1e4, u);
+    return before - b.hp;
+  },
+  codebreaker: (make, T) => {
+    const w = make(), h = w.buildings.get(w.teams[1 - T].heartId), u = solo(w, T, 'ravager', 30, 30), before = h.hp;
+    damageBuilding(w, h, 200, u);
+    return before - h.hp;
+  },
+  quickstudy: (make, T) => 1e4 - goalOf(make().teams[T], { goal: 100 }),
+  transfer: (make, T) => { const w = make(); w.teams[1 - T].boons.push('thick_hide'); w.teams[T].stats.organsKilled = 12; run(w, 1); return w.teams[T].boons.filter((x) => x === 'thick_hide').length; },
+  livingsoil: (make, T) => {
+    const w = make(), u = solo(w, T, 'behemoth', 30, 30);
+    paint(w, 26, 26, 38, 38, T);
+    u.hp = 10; u.lastHit = 1e9;
+    run(w, 3);
+    return u.hp;
+  },
+  perfectcopy: (make, T) => {
+    const w = make(), b = grow(w, 'broodpit', 30, 30, {}, T);
+    for (let i = 0; i < 4000; i++) { b.inv[RI.biomass] = 24; w.step(); for (const u of [...w.units.values()]) killUnit(w, u, null); }
+    return w.teams[T].stats.hatched;
+  },
+  junkdna: (make, T) => solo(make(), T, 'skitter', 30, 30).maxHp,
+  founder: (make, T) => solo(make(), T, 'skitter', 30, 30).maxHp,
+  menagerie: (make, T) => firstHit(make, T, 'ravager'),
+  polyploid: (make, T) => { const w = make(); applyBoon(w, T, 'thick_hide'); return solo(w, T, 'skitter', 30, 30).maxHp; },
+  recombine: (make, T) => {
+    const t = make().teams[T];
+    return Array.from({ length: 300 }, (_, i) => rollBoons(mulberry32(i + 1), t, 3)).flat().filter((id) => BOON_BY_ID[id].rarity !== 'common').length;
+  },
+  genesis: (make, T) => {
+    const w = make(), b = grow(w, 'crucible', 30, 30, {}, T), u = solo(w, T, 'skitter', 40, 30);
+    b.make = 'behemoth';
+    u.hp = 1;
+    for (const r in UNITS.behemoth.cost) b.inv[RI[r]] = UNITS.behemoth.cost[r];
+    until(w, () => w.teams[T].stats.hatched >= 1);
+    return u.hp;
+  },
+  atavism: (make, T) => { const w = make(); damageUnit(w, solo(w, T, 'behemoth', 30, 30), 1e5, null); return w.units.size; },
+  secondstrand: (make, T) => { const w = make(); w.teams[T].picks = [['thick_hide']]; w.runCommand(T, { t: 'pick', boon: 'thick_hide' }); return w.teams[T].boons.length; },
   venomground: (make, T) => {
     const w = make();
     paint(w, 26, 26, 38, 38, T);
@@ -302,6 +387,13 @@ const POWER = {
   quake: (make, T) => cast(make, T, 'quake', (w, foe) => foe.stunT || 0),
   spawnrain: (make, T) => cast(make, T, 'spawnrain', (w) => [...w.units.values()].filter((u) => u.team === T).length),
 };
+
+Object.assign(POWER, {
+  stasis: (make, T) => cast(make, T, 'stasis', (w, foe) => foe.stunT || 0),
+  graft: (make, T) => { const w = make(), u = solo(w, T, 'behemoth', 31, 32); u.hp = 10; w.issue(T, { t: 'power', id: 'graft', x: 31, y: 32 }); w.step(); return u.hp; },
+  unravel: (make, T) => { const w = make(), b = grow(w, 'synapse', 30, 30, {}, 1 - T); b.hp = b.maxHp = 5000; w.issue(T, { t: 'power', id: 'unravel', x: 31, y: 31 }); w.step(); return 5000 - b.hp; },
+  replicate: (make, T) => { const w = make(); for (let i = 0; i < 3; i++) solo(w, T, 'ravager', 30 + i, 32); w.step(); w.issue(T, { t: 'power', id: 'replicate', x: 31, y: 32 }); w.step(); return w.units.size; },
+});
 
 const base = () => flatWorld();
 
@@ -328,6 +420,18 @@ function check(src, make, T) {
 describe('evolutions change the simulation', () => {
   it.each(BOONS.map((b) => [b.id, b]))('%s', (id, boon) => {
     check(boon, () => flatWorld({ boons: [[id], []] }), 0);
+  });
+});
+
+describe('plasmids and vials change the simulation', () => {
+  it.each(PLASMIDS.map((p) => [p.id, { plasmids: [p.id] }, p]).concat(VIALS.map((v) => [v.id, { vials: [v.id] }, v])))('%s', (id, opts, item) => {
+    check(item, () => flatWorld(opts), 0);
+    const does = ['mods', 'adds', 'start', 'units', 'organs', 'run'].some((k) => Object.keys(item[k] ?? {}).length) || item.flags.length;
+    expect(does).toBeTruthy();
+  });
+  it('a dominant allele brings traits one evolution sooner', () => {
+    expect(traitsOf(['fat_roots', 'fast_veins']).length).toBe(0);
+    expect(traitsOf(['fat_roots', 'fast_veins', 'dominant_allele']).map((t) => t.name)).toEqual(['Fertile']);
   });
 });
 

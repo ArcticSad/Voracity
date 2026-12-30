@@ -11,7 +11,7 @@ import { initProjectiles, stepProjectiles } from './projectiles.js';
 import { stepTurrets } from './combat.js';
 import { usePower, stepPowers } from './powers.js';
 import { initHazards, stepHazards } from './hazards.js';
-import { initBoss, applyAffixes, stepBoss } from './boss.js';
+import { initBoss, applyAffixes, unpackItems, stepBoss } from './boss.js';
 import * as build from './build.js';
 import { killBuilding } from './build.js';
 import { initLogistics, stepLogistics } from './logistics.js';
@@ -94,13 +94,15 @@ export class World {
       team.strain = STRAINS[team.strain] ? team.strain : team.id === 0 ? 'choir' : 'rot';
       team.boons = [...(boons[team.id] ?? [])];
       team.affixes = team.id === 1 ? [...(opts.affixes ?? [])] : [];
+      team.plasmids = team.id === 0 ? [...(opts.plasmids ?? [])] : [];
+      team.vials = team.id === 0 ? [...(opts.vials ?? [])] : [];
       const skill = opts.skill?.[team.id] ?? difficulty;
       team.soft = team.kind === 'ai' ? Math.max(0.65, Math.min(1, 0.67 + (skill - 0.8) * 0.65)) : 1; // 0.8 at difficulty 1, whole from 1.3
       team.might = team.kind === 'ai' && team.id === 1 ? rivalMight(skill) : 1;
       team.frail = team.kind === 'ai' && team.id === 1 ? frailty(skill) : null;
-      recompute(this, team.id);
       // Ancestral Memory: rerolls, banishes, free organs and unlocked shapes belong to the local player
       if (team.id === 0 && opts.perks) Object.assign(team, structuredClone(opts.perks));
+      recompute(this, team.id);
       const pool = team.id === 0 && start ? start : DEFAULT_START;
       for (const [k, v] of Object.entries(pool)) team.pool[RI[k]] = v;
     }
@@ -116,6 +118,7 @@ export class World {
     this.plantGuards();
     initCreep(this);
     initUnits(this);
+    if (this.teams[0].heartId) unpackItems(this, 0);
     if (this.teams[1].heartId) {
       applyAffixes(this);
       if (opts.boss) initBoss(this);

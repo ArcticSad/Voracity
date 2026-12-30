@@ -97,7 +97,7 @@ function creepWithin(world, teamId, x, y, r) {
 /** Put an organ into the world without any rule checks. */
 export function addBuilding(world, teamId, kind, x, y, { rot = 0, done = false, res = null, paid = null } = {}) {
   const def = BUILDINGS[kind];
-  const maxHp = def.hp * mul(world.teams[teamId], 'build.hp');
+  const maxHp = def.hp * mul(world.teams[teamId], 'build.hp') * mul(world.teams[teamId], kind + '.organhp');
   const b = {
     id: world.nextId++, team: teamId, kind, x, y, size: def.size, cx: x + def.size / 2, cy: y + def.size / 2,
     rot, hp: done ? maxHp : maxHp * 0.1, maxHp, progress: done ? 1 : 0, res, link: null, linkFrom: null,

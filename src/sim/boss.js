@@ -1,5 +1,6 @@
 // The First Hunger's fight, plus the opening advantages of elite affixes (both are rival set pieces).
 import { AFFIX_BY_ID, VENOM_GROUND_DPS } from '../config/affixes.js';
+import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
@@ -24,6 +25,27 @@ function frame(world) {
   const dx = world.W / 2 - heart.cx, dy = world.H / 2 - heart.cy, l = Math.hypot(dx, dy) || 1;
   const ux = dx / l, uy = dy / l;
   return (d, side = 0) => ({ x: heart.cx + ux * d - uy * side, y: heart.cy + uy * d + ux * side });
+}
+
+/** Bodies and organs that plasmids and vials bring to the start of a battle. */
+export function unpackItems(world, teamId) {
+  const team = world.teams[teamId], heart = world.buildings.get(team.heartId);
+  const items = [...(team.plasmids ?? []).map((id) => PLASMID_BY_ID[id]), ...(team.vials ?? []).map((id) => VIAL_BY_ID[id])].filter(Boolean);
+  if (!items.length) return;
+  const dx = world.W / 2 - heart.cx, dy = world.H / 2 - heart.cy, l = Math.hypot(dx, dy) || 1;
+  const at = (d, side) => [heart.cx + (dx / l) * d - (dy / l) * side, heart.cy + (dy / l) * d + (dx / l) * side];
+  let n = 0;
+  for (const item of items) for (const [kind, count] of Object.entries(item.organs ?? {})) {
+    for (let i = 0; i < count; i++, n++) placeNear(world, teamId, kind, ...at(kind === 'spine' ? 7 : 3, (n % 2 ? -1 : 1) * (kind === 'spine' ? 4 : 8)), { creep: 4 });
+  }
+  let k = 0;
+  for (const item of items) for (const [kind, count] of Object.entries(item.units ?? {})) {
+    for (let i = 0; i < count; i++, k++) {
+      const [x, y] = at(5.5 + Math.floor(k / 6) * 0.9, ((k % 6) - 2.5) * 0.9);
+      const open = world.map.tile[Math.floor(y) * world.W + Math.floor(x)] === 0;
+      spawnUnit(world, teamId, kind, open ? x : heart.cx + 3.4, open ? y : heart.cy + 3.4);
+    }
+  }
 }
 
 function fits(world, x, y, size) {

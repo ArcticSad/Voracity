@@ -4,9 +4,16 @@ import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS } from '../config/strains.js';
 import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
+import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../config/events.js';
+import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
 import { mulberry32 } from '../sim/util.js';
 
-export const LAYERS = 6;
+/** Battles on the way to and including the First Hunger. */
+export const FRONTS = 6;
+/** How many stops lie between one front and the next. */
+const GAPS = [1, 2, 1, 2, 2];
+export const LAYERS = FRONTS + GAPS.reduce((a, b) => a + b);
+export const MAX_VIALS = 3;
 export const BASE_START = { biomass: 220, calcite: 80 };
 const DIFFICULTY = [0.7, 0.85, 1.05, 1.25, 1.5, 1.9];
 const SIZE = [96, 96, 104, 112, 120, 128];
@@ -22,63 +29,18 @@ const NAME_B = {
   caldera: ['Caldera', 'Ashfall', 'Cinders', 'Vents', 'Furnace'],
 };
 
-export const EVENTS = [
-  { id: 'fallen_titan', title: 'The Fallen Titan', text: 'A colossus lies dying across the pass, still warm. Its pattern is there for the taking.', choices: [
-    { text: 'Consume it whole. Gain a rare evolution, lose a random one.', effect: { rare: 1, lose: 1 } },
-    { text: 'Strip the meat. +250 biomass at each battle start.', effect: { bonus: { biomass: 250 } } },
-    { text: 'Leave it to rot and remember its shape. Gain a common evolution.', effect: { common: 1 } },
-  ] },
-  { id: 'spore_communion', title: 'Spore Communion', text: 'A grey bloom offers to think alongside you. Something of it will stay.', choices: [
-    { text: 'Breathe deep. Gain 2 common evolutions; future rivals gain 1 evolution.', effect: { common: 2, rivalBoon: 1 } },
-    { text: 'Burn the bloom. +40 neurogel at each battle start.', effect: { bonus: { neurogel: 40 } } },
-  ] },
-  { id: 'rival_husk', title: 'Husk of a Dead Mind', text: 'Another hivemind starved here. Its dreams have not finished.', choices: [
-    { text: 'Devour the memories. Gain an apex evolution; rivals grow fiercer.', effect: { apex: 1, difficulty: 0.15 } },
-    { text: 'Salvage its organs. +80 chitin at each battle start.', effect: { bonus: { chitin: 80 } } },
-    { text: 'Walk away.', effect: {} },
-  ] },
-  { id: 'molting', title: 'The Great Molt', text: 'Your brood itches inside its shells. Something could be shed.', choices: [
-    { text: 'Shed it all. Lose a random evolution, gain 2 rare ones.', effect: { lose: 1, rare: 2 } },
-    { text: 'Molt gently. Gain a common evolution and 3 essence.', effect: { common: 1, essence: 3 } },
-  ] },
-  { id: 'sulphur_oracle', title: 'The Sulphur Oracle', text: 'A vent hisses in a voice almost like yours.', choices: [
-    { text: 'Listen. Gain a rare evolution; lose 100 calcite at each battle start.', effect: { rare: 1, bonus: { calcite: -100 } } },
-    { text: 'Drink. +50 bile at each battle start; rivals grow fiercer.', effect: { bonus: { acid: 50 }, difficulty: 0.1 } },
-    { text: 'Seal the vent. +120 calcite at each battle start.', effect: { bonus: { calcite: 120 } } },
-  ] },
-  { id: 'parasite', title: 'A Polite Parasite', text: 'It asks to live in your Heart. It promises to pay rent.', choices: [
-    { text: 'Let it in. Gain an apex evolution, lose 2 random ones.', effect: { apex: 1, lose: 2 } },
-    { text: 'Eat it. +150 biomass and +30 ichor at each battle start.', effect: { bonus: { biomass: 150, ichor: 30 } } },
-  ] },
-  { id: 'bone_orchard', title: 'The Bone Orchard', text: 'Ribs stand in rows, as if someone planted them.', choices: [
-    { text: 'Harvest. +180 calcite and +40 chitin at each battle start.', effect: { bonus: { calcite: 180, chitin: 40 } } },
-    { text: 'Plant your own dead. Gain a rare evolution; future rivals gain 1 evolution.', effect: { rare: 1, rivalBoon: 1 } },
-  ] },
-  { id: 'drowned_choir', title: 'The Drowned Voices', text: 'Under a still pool, something is singing your song, slightly wrong.', choices: [
-    { text: 'Take the verse you lack. Gain a rare evolution; rivals grow fiercer.', effect: { rare: 1, difficulty: 0.1 } },
-    { text: 'Drain the pool. +40 ichor and +30 bile at each battle start.', effect: { bonus: { ichor: 40, acid: 30 } } },
-    { text: 'Sing back until it stops. Gain 2 essence.', effect: { essence: 2 } },
-  ] },
-  { id: 'glass_egg', title: 'An Egg of Glass', text: 'Warm, clear, and very old. Something inside turns to watch you.', choices: [
-    { text: 'Hatch it inside you. Gain an apex evolution, lose a random one; future rivals gain 1 evolution.', effect: { apex: 1, lose: 1, rivalBoon: 1 } },
-    { text: 'Grind the shell. +150 calcite and +50 chitin at each battle start.', effect: { bonus: { calcite: 150, chitin: 50 } } },
-  ] },
-  { id: 'long_fast', title: 'The Long Fast', text: 'Nothing lives here. Hunger could be taught to cut deeper.', choices: [
-    { text: 'Fast. Lose 100 biomass at each battle start, gain 2 rare evolutions.', effect: { rare: 2, bonus: { biomass: -100 } } },
-    { text: 'Gnaw the old roots. Gain a common evolution and +80 biomass at each battle start.', effect: { common: 1, bonus: { biomass: 80 } } },
-    { text: 'Move on. The rivals you face are weakened.', effect: { difficulty: -0.1 } },
-  ] },
-];
+export { EVENTS, FEAST_BONUSES };
 
-export const FEAST_BONUSES = [
-  { text: 'Gorge: +200 biomass and +100 calcite at each battle start.', effect: { bonus: { biomass: 200, calcite: 100 } } },
-  { text: 'Fatten: +350 biomass at each battle start.', effect: { bonus: { biomass: 350 } } },
-  { text: 'Hoard plate: +60 chitin at each battle start.', effect: { bonus: { chitin: 60 } } },
-  { text: 'Sip the deep: +60 ichor and +30 neurogel at each battle start.', effect: { bonus: { ichor: 60, neurogel: 30 } } },
-  { text: 'Brew bile: +60 brimstone and +30 bile at each battle start.', effect: { bonus: { brimstone: 60, acid: 30 } } },
-  { text: 'Crack the marrow: +150 calcite at each battle start, and 2 essence.', effect: { bonus: { calcite: 150 }, essence: 2 } },
-  { text: 'Feed in the open: +300 biomass and +150 calcite at each battle start; rivals grow fiercer.', effect: { bonus: { biomass: 300, calcite: 150 }, difficulty: 0.1 } },
-];
+const PLACES = {
+  market: ['The Gene Market', 'The Barter Pool', 'The Codon Stalls'],
+  splice: ['The Splicing Pool', 'The Open Table', 'The Seam'],
+  vault: ['The Fossil Vault', 'The Amber Cache', 'The Sealed Clutch'],
+  rest: ['The Still Cavern', 'The Dormant Hollow', 'The Warm Dark'],
+  feast: ['The Carrion Field', 'The Fat Valley', 'The Open Larder'],
+};
+export const isFight = (type) => FIGHT.has(type);
+/** Which front a node belongs to; runs saved before interludes had one front per layer. */
+export const frontOf = (node) => node.front ?? node.layer;
 
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 
@@ -97,19 +59,30 @@ function rollAffixes(seed, n) {
   return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
 }
 
+/** The path: a front, one or two stops where nobody fights, the next front, and so on. */
+function plan() {
+  const out = [];
+  for (let f = 0; f < FRONTS; f++) {
+    out.push({ front: f, stop: false });
+    for (let g = 0; g < (GAPS[f] ?? 0); g++) out.push({ front: f, stop: true, last: f === FRONTS - 2 && g === GAPS[f] - 1 });
+  }
+  return out;
+}
+
 export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = []) {
-  const { unlocked } = memoryEffects(memory);
+  const fx = memoryEffects(memory);
+  const { unlocked } = fx;
   const rng = mulberry32(seed);
-  const layers = [];
-  for (let l = 0; l < LAYERS; l++) {
-    const n = l === LAYERS - 1 ? 1 : l === 0 ? 2 : 2 + (rng() < 0.55 ? 1 : 0);
-    layers.push(Array.from({ length: n }, (_, i) => ({
-      id: `n${l}_${i}`, layer: l,
-      x: 0.07 + (l / (LAYERS - 1)) * 0.86,
+  const steps = plan();
+  const layers = steps.map((step, l) => {
+    const n = l === LAYERS - 1 || step.last ? 1 : l === 0 ? 2 : step.stop ? 3 : 2 + (rng() < 0.5 ? 1 : 0);
+    return Array.from({ length: n }, (_, i) => ({
+      id: `n${l}_${i}`, layer: l, front: step.front, stop: step.stop,
+      x: 0.03 + (l / (LAYERS - 1)) * 0.94,
       y: n === 1 ? 0.5 : 0.18 + (i / (n - 1)) * 0.64 + (rng() - 0.5) * 0.1,
       type: 'battle',
-    })));
-  }
+    }));
+  });
 
   // edges: nearest neighbour in the next layer, sometimes a second branch; no orphans
   const edges = [];
@@ -119,56 +92,99 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
     for (const a of layers[l]) {
       const [first, second] = nearest(a, layers[l + 1]);
       link(a, first);
-      if (second && rng() < 0.55) link(a, second);
+      if (second && rng() < (layers[l + 1][0].stop ? 0.85 : 0.55)) link(a, second);
     }
     for (const b of layers[l + 1]) {
       if (!edges.some(([, t]) => t === b.id)) link(nearest(b, layers[l])[0], b);
     }
   }
 
+  // what the stops hold: every layer offers three different things, and a market always waits before the end
+  let since = 0;
+  steps.forEach((step, l) => {
+    if (!step.stop) return;
+    if (step.last) { layers[l][0].type = 'market'; return; }
+    const bag = [['mutation', 5], ['market', since > 1 ? 9 : 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
+    since++;
+    // the middle stop is reachable from most places, so what the run needs goes there
+    for (const node of [layers[l][1], layers[l][0], layers[l][2]]) {
+      let r = rng() * bag.reduce((t, x) => t + x[1], 0), i = 0;
+      while (i < bag.length - 1 && r >= bag[i][1]) r -= bag[i++][1];
+      node.type = bag[i][0];
+      // mutations may share a layer: no two are alike
+      if (node.type === 'mutation') bag[i][1] = 1.5;
+      else bag.splice(i, 1);
+      if (node.type === 'market') since = 0;
+    }
+  });
+
   const nodes = layers.flat();
-  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  const parentsFight = (n) => edges.every(([f, t]) => t !== n.id || FIGHT.has(byId[f].type));
-  const forced = pick(rng, layers[2]);
   const used = new Set();
   const names = new Set();
   for (const node of nodes) {
-    const l = node.layer;
-    if (l === LAYERS - 1) node.type = 'boss';
-    else if (l > 0 && parentsFight(node) && (node === forced || rng() < 0.38)) node.type = rng() < 0.5 ? 'feast' : 'mutation';
-    else if (l >= 2 && rng() < 0.28) node.type = 'elite';
+    const l = node.front;
+    if (node.layer === LAYERS - 1) node.type = 'boss';
+    else if (!node.stop && l >= 1 && rng() < 0.3) node.type = 'elite';
 
-    node.biome = l === LAYERS - 1 ? 'caldera' : pick(rng, BIOME_IDS);
+    node.biome = node.type === 'boss' ? 'caldera' : pick(rng, BIOME_IDS);
     node.rival = node.type === 'boss' ? 'hunger' : pick(rng, RIVAL_STRAINS);
     node.size = SIZE[l];
     node.difficulty = node.type === 'elite' ? Math.round((DIFFICULTY[l] + 0.15) * 100) / 100 : DIFFICULTY[l];
     node.seed = Math.floor(rng() * 0x7fffffff);
-    do node.name = `${pick(rng, NAME_A)} ${pick(rng, NAME_B[node.biome])}`; while (names.has(node.name));
+    if (PLACES[node.type]) {
+      const free = PLACES[node.type].filter((x) => !names.has(x));
+      node.name = pick(rng, free.length ? free : PLACES[node.type]);
+    } else do node.name = `${pick(rng, NAME_A)} ${pick(rng, NAME_B[node.biome])}`; while (names.has(node.name));
     names.add(node.name);
     if (node.type === 'boss') node.name = 'The Maw of the First Hunger';
-    node.rivalBoons = rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0));
+    node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0));
     if (node.type === 'elite') node.affixes = rollAffixes(node.seed, l >= 4 ? 2 : 1);
 
     if (node.type === 'mutation') {
       const fresh = EVENTS.filter((e) => !used.has(e.id));
       const ev = pick(rng, fresh.length ? fresh : EVENTS);
       used.add(ev.id);
-      node.event = { id: ev.id, title: ev.title, text: ev.text };
+      node.event = { id: ev.id, art: ev.art, title: ev.title, text: ev.text };
       node.choices = ev.choices;
     } else if (node.type === 'feast') {
-      const a = Math.floor(rng() * FEAST_BONUSES.length);
-      const b = (a + 1 + Math.floor(rng() * (FEAST_BONUSES.length - 1))) % FEAST_BONUSES.length;
-      const [id] = rollBoons(rng, { boons: [], unlocked }, 1);
-      node.event = { id: 'feast', title: 'A Feast', text: 'No rival here, only meat. Choose what to carry forward.' };
-      node.choices = [FEAST_BONUSES[a], FEAST_BONUSES[b],
-        evolveChoice(id)];
+      const bag = [...FEAST_BONUSES], take = () => bag.splice(Math.floor(rng() * bag.length), 1)[0];
+      const [id] = rollBoons(rng, { boons: [], unlocked, strain: strainId }, 1);
+      node.event = { id: 'feast', art: 'feast', title: 'A Feast', text: 'No rival here, only plenty. Choose what to carry forward.' };
+      node.choices = [take(), take(), evolveChoice(id)];
+    } else if (node.type === 'rest') {
+      const bag = REST_CHOICES.slice(1), out = [REST_CHOICES[0]];
+      while (out.length < 3) out.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
+      node.event = { id: 'rest', art: 'rest', title: 'Dormancy', text: 'Warm rock, slow water, nothing hunting. The brood folds itself small, and the code runs quietly without you.' };
+      node.choices = out;
+    } else if (node.type === 'vault') {
+      const [a, b] = rollPlasmids(rng, [], 2);
+      node.event = { id: 'vault', art: 'amber', title: 'What Was Sealed Here', text: 'Rings of old code, wax-dark and patient. The seal will bear opening once.' };
+      node.choices = [plasmidChoice(a), plasmidChoice(b), { text: 'Take the seal itself. Gain 80 Codons.', effect: { codons: 80 } }];
     }
   }
 
-  return {
-    seed, strain: strainId, boons: [], layer: 0, nodes, edges, current: null, pending: null,
+  const run = {
+    seed, strain: strainId, boons: [], layer: 0, front: 0, nodes, edges, current: null, pending: null,
     history: [], essence: 0, startBonus: {}, rivalExtra: 0, difficultyBonus: 0, won: false,
-    memory: [...memory], banished: [],
+    memory: [...memory], banished: [], codons: 40 + (fx.codons ?? 0), plasmids: [], vials: [],
+  };
+  inherit(run, fx);
+  return run;
+}
+
+/** What Ancestral Memory hands a new run before its first step. */
+function inherit(run, fx) {
+  const rng = mulberry32((run.seed ^ 0x494e4852) >>> 0);
+  if (fx.vials) for (let i = 0; i < fx.vials; i++) gainVial(run, rng);
+  const what = fx.inherit ?? [];
+  if (!what.length) return;
+  const choices = [];
+  if (what.includes('boon')) choices.push(...rollBoons(rng, rollTeam(run), 2 + (what.includes('rare') ? 0 : 1), (x) => x.rarity === 'common').map(evolveChoice));
+  if (what.includes('rare')) choices.push(...rollBoons(rng, rollTeam(run), 1, (x) => x.rarity === 'rare').map(evolveChoice));
+  if (what.includes('plasmid')) choices.push(...rollPlasmids(rng, [], 1, (x) => x.rarity === 'common').map(plasmidChoice));
+  run.reward = {
+    id: 'birth', type: 'reward', name: 'Before the first step', label: 'Inheritance',
+    event: { id: 'birth', art: 'helix', title: 'What You Were Born With', text: 'The dead leave more than hunger. One thing comes with you.' }, choices,
   };
 }
 
@@ -177,6 +193,7 @@ const rollTeam = (run) => ({ boons: run.boons, strain: run.strain, unlocked: mem
 
 const nodeById = (run, id) => run.nodes.find((n) => n.id === id);
 const evolveChoice = (id) => ({ text: `Evolve: ${BOON_BY_ID[id].name}. ${BOON_BY_ID[id].desc}`, effect: { boon: id } });
+const plasmidChoice = (id) => ({ text: `Plasmid: ${PLASMID_BY_ID[id].name}. ${PLASMID_BY_ID[id].desc}`, effect: { plasmid: id } });
 
 /** Feasts are laid when the run begins: take anything banished since off the table. */
 function dropBanished(run) {
@@ -205,7 +222,7 @@ export function enterRegion(run, id) {
 }
 
 /** Call after winning a battle (boons = the player's full list) or finishing an event. */
-export function completeRegion(run, { boons, stats } = {}) {
+export function completeRegion(run, { boons, stats, hungers = 0 } = {}) {
   const node = nodeById(run, run.pending);
   if (!node) return run;
   if (boons) run.boons = [...boons];
@@ -213,34 +230,51 @@ export function completeRegion(run, { boons, stats } = {}) {
   run.current = node.id;
   run.pending = null;
   run.layer = node.layer + 1;
-  run.essence += { battle: 2, elite: 4, boss: 10 }[node.type] ?? 1;
+  if (FIGHT.has(node.type)) {
+    run.front = frontOf(node) + 1;
+    run.vials = [];
+    const fx = plasmidEffects(run.plasmids);
+    run.codons = (run.codons ?? 0) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + hungers * (2 + fx.hunger);
+  }
+  run.essence += { battle: 2, elite: 4, boss: 10, market: 0, splice: 0 }[node.type] ?? 1;
+  if (FIGHT.has(node.type)) run.essence += memoryEffects(run.memory).essence;
   run.history.push({ id: node.id, type: node.type, name: node.name, stats: stats ?? null });
   if (node.type === 'elite') offerSpoils(run, node);
   if (node.type === 'boss') run.won = true;
   return run;
 }
 
-/** Elite victory: three rare-or-better evolutions, one of which must be taken before moving on. */
-function offerSpoils(run, node) {
-  const picks = rollBoons(mulberry32((node.seed ^ 0x53504f49) >>> 0), rollTeam(run), 3, (x) => x.rarity !== 'common');
-  if (!picks.length) return;
+/** Elite victory: two rare-or-better evolutions and a plasmid, one of which must be taken before moving on. */
+function offerSpoils(run, node, times = 1 + plasmidEffects(run.plasmids).spoils) {
+  const rng = mulberry32((node.seed ^ 0x53504f49 ^ times) >>> 0);
+  const picks = rollBoons(rng, rollTeam(run), 2, (x) => x.rarity !== 'common');
+  const rings = rollPlasmids(rng, run.plasmids, 3 - picks.length);
+  if (!picks.length && !rings.length) return;
   run.reward = {
-    id: node.id, type: 'reward', name: node.name,
-    event: { id: 'spoils', title: 'Spoils of the Entrenched', text: 'Its Heart was old and well fed. Take one shape from it.' },
-    choices: picks.map((id) => ({ text: `${BOON_BY_ID[id].name} (${BOON_BY_ID[id].rarity}). ${BOON_BY_ID[id].desc}`, effect: { boon: id } })),
+    id: node.id, type: 'reward', name: node.name, label: 'Spoils', again: times - 1,
+    event: { id: 'spoils', art: 'husk', title: 'Spoils of the Entrenched', text: 'Its Heart was old and well fed. Take one thing from its code.' },
+    choices: [...picks.map((id) => ({ text: `${BOON_BY_ID[id].name} (${BOON_BY_ID[id].rarity}). ${BOON_BY_ID[id].desc}`, effect: { boon: id } })), ...rings.map(plasmidChoice)],
   };
 }
 
 export function claimReward(run, choiceIndex) {
-  const choice = run.reward?.choices[choiceIndex];
+  const reward = run.reward, choice = reward?.choices[choiceIndex];
   if (!choice) return null;
-  run.boons.push(choice.effect.boon);
+  const out = { text: choice.text, gained: [], lost: [], notes: [] };
   delete run.reward;
-  return { text: choice.text, gained: [choice.effect.boon], lost: [] };
+  applyEffect(run, choice.effect, mulberry32((run.seed + run.history.length * 104729 + choiceIndex * 7919) >>> 0), out);
+  if (reward.again > 0) offerSpoils(run, nodeById(run, reward.id), reward.again);
+  return out;
 }
 
 /** What Ancestral Memory gives a lost battle: the run goes on, one evolution poorer. Null if it cannot. */
 export function reprieve(run) {
+  const spore = run.plasmids?.indexOf('undying_spore') ?? -1;
+  if (spore >= 0) {
+    run.plasmids.splice(spore, 1);
+    run.pending = null;
+    return { lost: null, spore: true };
+  }
   if (run.reprieved || !memoryEffects(run.memory).secondChance) return null;
   run.reprieved = true;
   const rng = mulberry32((run.seed + run.history.length * 7919) >>> 0);
@@ -254,6 +288,10 @@ export function battleConfig(run, node) {
   const fx = memoryEffects(run.memory);
   const start = { ...BASE_START };
   for (const [k, v] of Object.entries(fx.start)) start[k] = (start[k] ?? 0) + v;
+  const plasmids = [...(run.plasmids ?? [])], vials = [...(run.vials ?? [])], ring = plasmidEffects(plasmids);
+  for (const item of [...plasmids.map((id) => PLASMID_BY_ID[id]), ...vials.map((id) => VIAL_BY_ID[id])]) {
+    for (const [k, v] of Object.entries(item?.start ?? {})) start[k] = (start[k] ?? 0) + v;
+  }
   for (const [k, v] of Object.entries(run.startBonus)) start[k] = Math.max(0, (start[k] ?? 0) + v);
   const extra = rivalBoons(mulberry32(node.seed ^ 0x9e3779b9), run.rivalExtra);
   return {
@@ -263,42 +301,198 @@ export function battleConfig(run, node) {
     aiTeams: [1],
     affixes: [...(node.affixes ?? [])],
     boss: node.type === 'boss',
-    difficulty: Math.round((node.difficulty + run.difficultyBonus) * 100) / 100,
+    difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
-    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls, banishes: fx.banishes, free: fx.free },
+    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: fx.mods, flags: fx.flags } },
+    plasmids, vials,
   };
 }
 
-/** Apply a feast or mutation choice and complete the node. Returns {text, gained, lost}. */
-export function resolveEvent(run, node, choiceIndex) {
-  const choice = node.choices?.[choiceIndex];
-  if (!choice || !available(run).some((n) => n.id === node.id)) return null;
-  const e = choice.effect;
-  const rng = mulberry32((node.seed + choiceIndex * 7919) >>> 0);
-  const gained = [], lost = [];
+// ---------- between battles: effects, events, the market, the splicing pool ----------
+/** Whether a choice can be taken now: {ok, reason}. */
+export function canChoose(run, choice) {
+  const price = costOf(run, choice.cost ?? 0);
+  if ((run.codons ?? 0) < price) return { ok: false, reason: `${price - (run.codons ?? 0)} more Codons needed`, price };
+  if (run.boons.length < (choice.needs ?? 0)) return { ok: false, reason: `Needs ${choice.needs} evolution${choice.needs === 1 ? '' : 's'}`, price };
+  return { ok: true, reason: null, price };
+}
+/** A price after Market Tongue and Ancestral Memory have had their say. */
+export const costOf = (run, base) => Math.round(base * (1 - Math.min(0.5, plasmidEffects(run.plasmids).discount + (memoryEffects(run.memory).discount ?? 0))));
 
-  for (let i = 0; i < (e.lose ?? 0) && run.boons.length; i++) {
-    lost.push(...run.boons.splice(Math.floor(rng() * run.boons.length), 1));
-  }
+function gainVial(run, rng, id = VIALS[Math.floor(rng() * VIALS.length)].id) {
+  run.vials ??= [];
+  if (run.vials.length >= MAX_VIALS) { run.codons += 15; return null; }
+  run.vials.push(id);
+  return id;
+}
+
+/** Everything an event can do, in one place. `out` collects {gained, lost, notes}. */
+function applyEffect(run, e, rng, out) {
+  const lose = (id) => { run.boons.splice(run.boons.indexOf(id), 1); out.lost.push(id); };
+  for (let i = 0; i < (e.lose ?? 0) && run.boons.length; i++) lose(run.boons[Math.floor(rng() * run.boons.length)]);
   const gain = (rarity) => {
     const team = rollTeam(run);
-    const fresh = (x) => !lost.includes(x.id);
+    const fresh = (x) => !out.lost.includes(x.id);
     let [id] = rollBoons(rng, team, 1, (x) => x.rarity === rarity && fresh(x));
     if (!id) [id] = rollBoons(rng, team, 1, fresh);
-    if (id) { run.boons.push(id); gained.push(id); }
+    if (id) { run.boons.push(id); out.gained.push(id); }
   };
+  for (let i = 0; i < (e.swap ?? 0) && run.boons.length; i++) {
+    const old = run.boons[Math.floor(rng() * run.boons.length)];
+    lose(old);
+    gain(BOON_BY_ID[old]?.rarity ?? 'common');
+  }
   for (const rarity of ['common', 'rare', 'apex']) for (let i = 0; i < (e[rarity] ?? 0); i++) gain(rarity);
   if (e.boon) {
     const owned = run.boons.filter((x) => x === e.boon).length;
-    if (owned < BOON_BY_ID[e.boon].max) { run.boons.push(e.boon); gained.push(e.boon); }
+    if (owned < BOON_BY_ID[e.boon].max) { run.boons.push(e.boon); out.gained.push(e.boon); }
     else gain(BOON_BY_ID[e.boon].rarity);
+  }
+  const ring = (id) => {
+    if (!id) { run.codons += 60; return; }
+    if (run.plasmids.includes(id)) [id] = rollPlasmids(rng, run.plasmids, 1);
+    if (id) { run.plasmids.push(id); out.notes.push(`Plasmid: ${PLASMID_BY_ID[id].name}`); }
+  };
+  run.plasmids ??= [];
+  if (e.plasmid) ring(e.plasmid);
+  if (e.plasmids === 'rare') ring(rollPlasmids(rng, run.plasmids, 1, (x) => x.rarity !== 'common')[0]);
+  else for (let i = 0; i < (e.plasmids ?? 0); i++) ring(rollPlasmids(rng, run.plasmids, 1)[0]);
+  for (const id of [...(e.vialIds ?? []), ...Array.from({ length: e.vials ?? 0 })]) {
+    const got = gainVial(run, rng, id);
+    out.notes.push(got ? VIAL_BY_ID[got].name : 'No room for the vial: 15 Codons');
   }
   for (const [k, v] of Object.entries(e.bonus ?? {})) run.startBonus[k] = (run.startBonus[k] ?? 0) + v;
   run.rivalExtra += e.rivalBoon ?? 0;
   run.difficultyBonus += e.difficulty ?? 0;
   run.essence += e.essence ?? 0;
+  if (e.codons) { run.codons = Math.max(0, (run.codons ?? 0) + e.codons); out.notes.push(`${e.codons > 0 ? '+' : ''}${e.codons} Codons`); }
+  if (e.gamble) {
+    const won = rng() < e.gamble.p + plasmidEffects(run.plasmids).luck;
+    out.notes.push(won ? 'The odds fall your way' : 'The odds fall the other way');
+    applyEffect(run, (won ? e.gamble.win : e.gamble.lose) ?? {}, rng, out);
+  }
+  if (e.pick) offerPick(run, e.pick, rng);
+  if (e.splice) run.splice = { op: e.splice, uses: 1 };
+}
 
+/** One of three, chosen on the next page. */
+function offerPick(run, { what, rarity, family }, rng) {
+  let choices;
+  if (what === 'plasmid') choices = rollPlasmids(rng, run.plasmids, 3).map(plasmidChoice);
+  else {
+    let ids = rollBoons(rng, rollTeam(run), 3, (x) => (!rarity || x.rarity === rarity) && (!family || x.family === family));
+    if (!ids.length) ids = rollBoons(rng, rollTeam(run), 3);
+    choices = ids.map(evolveChoice);
+  }
+  if (!choices.length) { run.codons += 60; return; }
+  run.reward = { id: 'pick', type: 'reward', name: 'One of three', label: 'A choice', event: { id: 'pick', art: 'helix', title: what === 'plasmid' ? 'Three Rings' : 'Three Readings', text: 'The same strand, read three ways. Only one can be kept.' }, choices };
+}
+
+/** Take an event's choice and complete the node. Returns {text, gained, lost, notes}, or null if it cannot be taken. */
+export function resolveEvent(run, node, choiceIndex) {
+  const choice = node.choices?.[choiceIndex];
+  if (!choice || !available(run).some((n) => n.id === node.id)) return null;
+  const can = canChoose(run, choice);
+  if (!can.ok) return null;
+  run.codons = (run.codons ?? 0) - can.price;
+  const out = { text: choice.text, gained: [], lost: [], notes: [] };
+  applyEffect(run, choice.effect, mulberry32((node.seed + choiceIndex * 7919) >>> 0), out);
   run.pending = node.id;
   completeRegion(run);
-  return { text: choice.text, gained, lost };
+  return out;
+}
+
+/** The market's goods, laid out the first time it is entered. */
+export function openMarket(run, node) {
+  if (!node.stock) {
+    node.restocks ??= 0;
+    const rng = mulberry32((node.seed ^ 0x4d41524b) + node.restocks * 7919 >>> 0);
+    const fx = memoryEffects(run.memory);
+    const boons = rollBoons(rng, rollTeam(run), 3 + (fx.stock ?? 0));
+    // one rare is always on the table
+    if (!boons.some((id) => BOON_BY_ID[id].rarity !== 'common')) {
+      const [id] = rollBoons(rng, rollTeam(run), 1, (x) => x.rarity === 'rare');
+      if (id) boons[0] = id;
+    }
+    const vials = [...VIALS];
+    node.stock = [
+      ...boons.map((id) => ({ kind: 'boon', id, base: PRICES[BOON_BY_ID[id].rarity] })),
+      ...rollPlasmids(rng, run.plasmids, 3).map((id) => ({ kind: 'plasmid', id, base: PRICES.plasmid[PLASMID_BY_ID[id].rarity] })),
+      ...[0, 1].map(() => ({ kind: 'vial', id: vials.splice(Math.floor(rng() * vials.length), 1)[0].id, base: PRICES.vial })),
+    ];
+    // something is always going cheap
+    const deal = node.stock[Math.floor(rng() * node.stock.length)];
+    deal.base = Math.round(deal.base / 2);
+    deal.deal = true;
+  }
+  return node.stock;
+}
+export function buy(run, node, i) {
+  const item = node.stock?.[i];
+  if (!item || item.sold) return { ok: false, reason: 'Already gone' };
+  const price = costOf(run, item.base);
+  if (run.codons < price) return { ok: false, reason: `${price - run.codons} more Codons needed` };
+  if (item.kind === 'vial' && run.vials.length >= MAX_VIALS) return { ok: false, reason: `You can carry ${MAX_VIALS} vials` };
+  if (item.kind === 'boon' && run.boons.filter((x) => x === item.id).length >= BOON_BY_ID[item.id].max) return { ok: false, reason: 'Already grown to its limit' };
+  if (item.kind === 'plasmid' && run.plasmids.includes(item.id)) return { ok: false, reason: 'Already carried' };
+  run.codons -= price;
+  item.sold = true;
+  run[{ boon: 'boons', plasmid: 'plasmids', vial: 'vials' }[item.kind]].push(item.id);
+  return { ok: true };
+}
+export const restockPrice = (run, node) => costOf(run, PRICES.restock * Math.max(0, 1 + (node.restocks ?? 0) - memoryEffects(run.memory).restock));
+export function restock(run, node) {
+  const price = restockPrice(run, node);
+  if (run.codons < price) return false;
+  run.codons -= price;
+  node.restocks = (node.restocks ?? 0) + 1;
+  delete node.stock;
+  openMarket(run, node);
+  return true;
+}
+/** Leave a market or a pool: the way on opens. */
+export function leaveStop(run, node) {
+  if (!available(run).some((n) => n.id === node.id)) return false;
+  run.pending = node.id;
+  completeRegion(run);
+  return true;
+}
+
+export const SPLICES = {
+  excise: { name: 'Excise', desc: 'Cut one evolution out for good.' },
+  copy: { name: 'Replicate', desc: 'Grow a second copy of a common evolution.' },
+  transmute: { name: 'Transmute', desc: 'Turn one evolution into another of the same rarity, from another lineage.' },
+  refine: { name: 'Refine', desc: 'Trade one evolution for a random one a rarity higher.' },
+};
+const HIGHER = { common: 'rare', rare: 'apex', apex: 'apex' };
+/** May `op` be done to evolution `id`? */
+export function canSplice(run, op, id) {
+  const b = BOON_BY_ID[id];
+  if (!b || !run.boons.includes(id)) return false;
+  return op !== 'copy' || run.boons.filter((x) => x === id).length < (b.rarity === 'common' ? b.max + 1 : 1);
+}
+/** Alter one evolution. Returns {gained, lost} or null. */
+export function splice(run, op, id) {
+  if (!canSplice(run, op, id)) return null;
+  const b = BOON_BY_ID[id], out = { gained: [], lost: [], notes: [] };
+  run.spliced = (run.spliced ?? 0) + 1;
+  const rng = mulberry32((run.seed ^ 0x53504c43) + run.spliced * 7919 >>> 0);
+  if (op === 'copy') { run.boons.push(id); out.gained.push(id); return out; }
+  run.boons.splice(run.boons.indexOf(id), 1);
+  out.lost.push(id);
+  if (op === 'excise') return out;
+  const want = op === 'refine' ? HIGHER[b.rarity] : b.rarity;
+  let [got] = rollBoons(rng, rollTeam(run), 1, (x) => x.rarity === want && x.id !== id && (op === 'refine' || x.family !== b.family));
+  if (!got) [got] = rollBoons(rng, rollTeam(run), 1, (x) => x.id !== id);
+  if (got) { run.boons.push(got); out.gained.push(got); }
+  return out;
+}
+/** What the next cut costs at a splicing pool: the first is free. */
+export const splicePrice = (run, node) => costOf(run, PRICES.excise * Math.min(3, node.cuts ?? 0));
+export function spliceAt(run, node, op, id) {
+  const price = splicePrice(run, node);
+  if (run.codons < price) return null;
+  const out = splice(run, op, id);
+  if (out) { run.codons -= price; node.cuts = (node.cuts ?? 0) + 1; }
+  return out;
 }

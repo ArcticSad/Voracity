@@ -136,14 +136,23 @@ function homeGuard(world, u) {
   return heart && Math.hypot(u.x - heart.cx, u.y - heart.cy) < g.radius ? g.taken : 1;
 }
 
+/** A selected line hits harder with every kill. */
+const prowess = (world, src) => (src?.kills > 0 && has(world.teams[src.team], 'selection') ? 1 + 0.04 * Math.min(10, src.kills) : 1);
+
 export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
   const raw = opts?.pierceArmor;
+  dmg *= prowess(world, src);
   const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u);
   u.hp -= real;
   u.lastHit = world.time;
   if (src?.id != null && src.team !== u.team) { u.attacker = src.id; u.attackerOrgan = isBuilding(src); }
   if (!raw) emit(world, 'hit', { kind: src?.kind ?? 'hit', x: u.x, y: u.y, dmg: real, big: real >= 30, team: u.team });
+  if (u.hp <= 0 && !u.spared && UNITS[u.kind].tier >= 2 && u.team < 2 && has(world.teams[u.team], 'telomere')) {
+    u.spared = true;
+    u.hp = u.maxHp * 0.2;
+    emit(world, 'heal', { x: u.x, y: u.y, team: u.team });
+  }
   if (u.hp <= 0) killUnit(world, u, src);
   return real;
 }
@@ -166,6 +175,14 @@ export function killUnit(world, u, src) {
     }
     const gain = (def.bounty ?? 0) + (has(killer, 'bloodtithe') ? 2 : 0);
     if (gain && killer.pool) killer.pool[RI.biomass] += gain;
+  }
+  if (killer && src.maxHp && !isBuilding(src)) src.kills = (src.kills ?? 0) + 1;
+  if (killer && src.kind !== 'contagion' && has(killer, 'contagion')) {
+    emit(world, 'explode', { kind: 'volatile', x: u.x, y: u.y, r: 1.5, team: src.team });
+    splash(world, src.team, u.x, u.y, 1.5, 16, { team: src.team, kind: 'contagion' }, { organs: false });
+  }
+  if (def.tier === 3 && u.team < 2 && has(team, 'atavism')) {
+    for (const a of [0, 2.1, 4.2]) spawnUnit(world, u.team, 'ravager', u.x + Math.cos(a) * 0.7, u.y + Math.sin(a) * 0.7);
   }
   if (killer && src.kind && !isBuilding(src) && !src.dead && src.maxHp && has(killer, 'cannibal')) {
     src.hp = Math.min(src.maxHp, src.hp + src.maxHp * 0.2);
@@ -208,6 +225,7 @@ export function heartCoat(world, src) {
 
 export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
+  dmg *= prowess(world, src) * (src && !isBuilding(src) ? mul(world.teams[src.team], 'siege.dmg') : 1);
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
   if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - world.quickenAt) / 60;

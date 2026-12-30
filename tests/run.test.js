@@ -1,0 +1,139 @@
+import { describe, it, expect } from 'vitest';
+import * as R from '../src/meta/run.js';
+import { EVENTS } from '../src/config/events.js';
+import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
+import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
+import { World } from '../src/sim/world.js';
+import { mul, add } from '../src/sim/mods.js';
+
+const FIGHT = new Set(['battle', 'elite', 'boss']);
+
+describe('the run', () => {
+  it('always puts one or two stops between battles, and a market before the end', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const run = R.newRun(seed);
+      expect(run.nodes.length).toBeLessThan(45);
+      const by = (l) => run.nodes.filter((n) => n.layer === l);
+      for (let l = 0; l < R.LAYERS; l++) {
+        const kinds = by(l).map((n) => FIGHT.has(n.type));
+        expect(new Set(kinds).size).toBe(1);
+        if (l && kinds[0]) expect(by(l - 1).some((n) => FIGHT.has(n.type))).toBe(false);
+      }
+      expect(by(R.LAYERS - 1).map((n) => n.type)).toEqual(['boss']);
+      expect(by(R.LAYERS - 2).map((n) => n.type)).toEqual(['market']);
+      const to = new Set(run.edges.map((e) => e[1])), from = new Set(run.edges.map((e) => e[0]));
+      for (const n of run.nodes) {
+        if (n.layer) expect(to.has(n.id)).toBe(true);
+        if (n.layer < R.LAYERS - 1) expect(from.has(n.id)).toBe(true);
+      }
+    }
+  });
+
+  it('can be walked from birth to the First Hunger with any choices, and never goes broke or stuck', () => {
+    for (let seed = 1; seed < 150; seed++) {
+      let run = R.newRun(seed, ['choir', 'bloomkin', 'silence'][seed % 3]);
+      let r = seed * 7;
+      const rnd = (n) => (r = (r * 48271) % 2147483647) % n;
+      let steps = 0;
+      while (!run.won && steps++ < 60) {
+        run = JSON.parse(JSON.stringify(run));
+        if (run.reward) { expect(R.claimReward(run, rnd(run.reward.choices.length))).toBeTruthy(); continue; }
+        if (run.splice) {
+          const ok = run.boons.filter((id) => R.canSplice(run, run.splice.op, id));
+          if (ok.length) expect(R.splice(run, run.splice.op, ok[rnd(ok.length)])).toBeTruthy();
+          delete run.splice;
+          continue;
+        }
+        const open = R.available(run);
+        expect(open.length).toBeGreaterThan(0);
+        const node = open[rnd(open.length)];
+        if (FIGHT.has(node.type)) {
+          const cfg = R.battleConfig(run, node);
+          expect(Object.values(cfg.start).every((v) => v >= 0)).toBe(true);
+          R.enterRegion(run, node.id);
+          R.completeRegion(run, { boons: [...run.boons, BOONS[rnd(BOONS.length)].id], hungers: 5 });
+        } else if (node.type === 'market') {
+          const n = R.openMarket(run, node).length;
+          for (let i = 0; i < n; i++) R.buy(run, node, i);
+          R.restock(run, node);
+          expect(R.leaveStop(run, node)).toBe(true);
+        } else if (node.type === 'splice') {
+          for (const op of ['excise', 'copy', 'transmute']) if (run.boons.length) R.spliceAt(run, node, op, run.boons[0]);
+          expect(R.leaveStop(run, node)).toBe(true);
+        } else {
+          const ok = node.choices.map((c, i) => i).filter((i) => R.canChoose(run, node.choices[i]).ok);
+          expect(ok.length).toBeGreaterThan(0);
+          expect(R.resolveEvent(run, node, ok[rnd(ok.length)])).toBeTruthy();
+        }
+        expect(run.codons).toBeGreaterThanOrEqual(0);
+        expect(run.vials.length).toBeLessThanOrEqual(R.MAX_VIALS);
+        expect(new Set(run.plasmids).size).toBe(run.plasmids.length);
+        expect(run.boons.every((id) => BOON_BY_ID[id])).toBe(true);
+      }
+      expect(run.won).toBe(true);
+      expect(run.front).toBe(6);
+    }
+  });
+
+  it('has plenty to find: every event always leaves a free way on', () => {
+    expect(EVENTS.length).toBeGreaterThanOrEqual(28);
+    expect(new Set(EVENTS.map((e) => e.id)).size).toBe(EVENTS.length);
+    for (const e of EVENTS) expect(e.choices.some((c) => !c.cost && !c.needs)).toBe(true);
+    expect(PLASMIDS.length).toBeGreaterThanOrEqual(26);
+    expect(BOONS.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(BOONS.map((b) => b.id)).size).toBe(BOONS.length);
+    for (const b of BOONS) if (b.power) expect(POWERS[b.power]).toBeTruthy();
+  });
+
+  it('market sells for Codons, takes them once, and restocks', () => {
+    const run = R.newRun(3);
+    const node = run.nodes.find((n) => n.type === 'market');
+    run.codons = 1000;
+    R.openMarket(run, node);
+    const i = node.stock.findIndex((x) => x.kind === 'plasmid');
+    expect(R.buy(run, node, i).ok).toBe(true);
+    expect(run.codons).toBe(1000 - node.stock[i].base);
+    expect(R.buy(run, node, i).ok).toBe(false);
+    run.codons = 0;
+    expect(R.buy(run, node, 0).ok).toBe(false);
+    expect(R.restock(run, node)).toBe(false);
+  });
+});
+
+describe('plasmids, vials and lineages in battle', () => {
+  const make = (o) => new World({ seed: 5, size: 96, strains: ['choir', 'rot'], hazards: false, ...o });
+  it('every plasmid and vial makes a sound world', () => {
+    const w = make({ plasmids: PLASMIDS.map((p) => p.id), vials: VIALS.map((v) => v.id) });
+    const mine = [...w.units.values()].filter((u) => u.team === 0);
+    expect(mine.filter((u) => u.kind === 'skitter').length).toBe(6);
+    expect(mine.filter((u) => u.kind === 'ravager').length).toBe(3);
+    expect(w.lists.broodpit.filter((b) => b.team === 0).length).toBe(1);
+    expect(w.lists.spine.filter((b) => b.team === 0).length).toBe(3);
+    for (let i = 0; i < 200; i++) w.step();
+    for (const u of w.units.values()) expect(Number.isFinite(u.x + u.y + u.hp)).toBe(true);
+  });
+  it('expresses a trait at three of a lineage and another at six', () => {
+    for (const f of FAMILIES) {
+      const ids = BOONS.filter((b) => b.family === f && !b.strain).map((b) => b.id).filter((id) => id !== 'dominant_allele');
+      expect(ids.length).toBeGreaterThanOrEqual(12);
+      expect(traitsOf(ids.slice(0, 2)).length).toBe(0);
+      expect(traitsOf(ids.slice(0, 3)).map((t) => t.name)).toEqual([TRAITS[f][0].name]);
+      expect(traitsOf(ids.slice(0, 6)).length).toBe(2);
+    }
+    const w = make({ boons: [['deep_well', 'clear_thought', 'foresight'], []] });
+    expect(add(w.teams[0], 'psyche.cap')).toBe(16 + 12);
+    const p = make({ boons: [['thick_hide', 'polyploidy'], []] });
+    expect(mul(p.teams[0], 'unit.hp')).toBeCloseTo(1.156);
+  });
+  it('survives every evolution at once on both sides', () => {
+    const all = BOONS.map((b) => b.id);
+    const w = make({ boons: [all, all] });
+    for (const id of Object.keys(POWERS)) {
+      const h = w.buildings.get(w.teams[1].heartId);
+      w.issue(0, { t: 'power', id, x: h.cx, y: h.cy });
+    }
+    for (let i = 0; i < 1500; i++) w.step();
+    for (const u of w.units.values()) expect(Number.isFinite(u.x + u.y + u.hp)).toBe(true);
+    expect(w.teams[0].powers.length).toBe(8);
+  });
+});

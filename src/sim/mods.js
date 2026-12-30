@@ -1,5 +1,6 @@
 // Strain + boon modifiers. team.mods = {mul:{key:product}, add:{key:sum}}, team.flags = Set.
-import { BOON_BY_ID } from '../config/boons.js';
+import { BOON_BY_ID, traitsOf, lineages } from '../config/boons.js';
+import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { STRAINS } from '../config/strains.js';
 import { UNITS } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
@@ -26,15 +27,26 @@ export function recompute(world, teamId) {
   const mods = { mul: {}, add: {} };
   const flags = new Set();
   const powers = [];
+  const boons = team.boons ?? [], strong = boons.includes('polyploidy') ? 1.3 : 1;
   const apply = (src) => {
-    for (const [k, v] of Object.entries(src.mods ?? {})) mods.mul[k] = (mods.mul[k] ?? 1) * v;
-    for (const [k, v] of Object.entries(src.adds ?? {})) mods.add[k] = (mods.add[k] ?? 0) + v;
+    const k1 = src.rarity === 'common' && src.family ? strong : 1;
+    for (const [k, v] of Object.entries(src.mods ?? {})) mods.mul[k] = (mods.mul[k] ?? 1) * (k1 === 1 ? v : 1 + (v - 1) * k1);
+    for (const [k, v] of Object.entries(src.adds ?? {})) mods.add[k] = (mods.add[k] ?? 0) + v * k1;
     for (const f of src.flags ?? []) flags.add(f);
     if (src.power && !powers.includes(src.power)) powers.push(src.power);
   };
   const strain = typeof team.strain === 'string' ? STRAINS[team.strain] : team.strain;
   if (strain) apply(strain);
   for (const id of team.boons ?? []) if (BOON_BY_ID[id]) apply(BOON_BY_ID[id]);
+
+  if (team.memory) apply(team.memory);
+  for (const id of team.plasmids ?? []) if (PLASMID_BY_ID[id]) apply(PLASMID_BY_ID[id]);
+  for (const id of team.vials ?? []) if (VIAL_BY_ID[id]) apply(VIAL_BY_ID[id]);
+  for (const t of traitsOf(boons)) apply(t);
+  const every = (k, v) => { mods.mul[k] = (mods.mul[k] ?? 1) * v; };
+  if (flags.has('junkdna')) every('unit.hp', 1 + 0.015 * boons.length);
+  if (flags.has('founder')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.05 * Object.keys(lineages(boons)).length);
+  if (flags.has('menagerie')) every('unit.dmg', 1 + 0.02 * (team.plasmids?.length ?? 0));
 
   for (const id of team.affixes ?? []) if (AFFIX_BY_ID[id]) apply(AFFIX_BY_ID[id]);
 
@@ -60,7 +72,7 @@ export function recompute(world, teamId) {
   }
   for (const b of world.buildings?.values() ?? []) {
     if (b.team === team.id && BUILDINGS[b.kind]) // a gentle rival's Heart is as stout as any: a rush must not end a run early
-      rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp') * (b.hpMul ?? 1) / (b.kind === 'heart' && team.soft < 1 ? team.soft : 1) * (b.kind === 'heart' ? team.frail?.heart ?? 1 : 1));
+      rescale(b, BUILDINGS[b.kind].hp * mul(team, 'build.hp') * mul(team, b.kind + '.organhp') * (b.hpMul ?? 1) / (b.kind === 'heart' && team.soft < 1 ? team.soft : 1) * (b.kind === 'heart' ? team.frail?.heart ?? 1 : 1));
   }
 }
 

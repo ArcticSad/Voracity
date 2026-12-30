@@ -40,9 +40,11 @@ const count = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 export const loadRun = () => {
   const run = read(RUN);
   if (!Array.isArray(run?.nodes) || !run.nodes.length || !run.nodes.every(isObject) || !Array.isArray(run.edges)) return null;
-  for (const k of ['boons', 'history', 'banished', 'memory']) if (!Array.isArray(run[k])) run[k] = [];
+  for (const k of ['boons', 'history', 'banished', 'memory', 'plasmids', 'vials']) if (!Array.isArray(run[k])) run[k] = [];
   if (!isObject(run.startBonus)) run.startBonus = {};
   for (const k of ['essence', 'layer', 'rivalExtra']) run[k] = count(run[k]);
+  run.front = Number.isFinite(run.front) ? run.front : run.layer; // runs from before the stops between fronts
+  run.codons = Number.isFinite(run.codons) ? run.codons : 40;
   if (!Number.isFinite(run.difficultyBonus)) run.difficultyBonus = 0;
   return run;
 };
@@ -76,7 +78,7 @@ export const saveMeta = (meta) => write(META, meta);
 export function recordRegion(run) {
   const meta = loadMeta();
   meta.regions += 1;
-  meta.bestLayer = Math.max(meta.bestLayer, run.layer);
+  meta.bestLayer = Math.max(meta.bestLayer, run.front ?? run.layer ?? 0);
   saveMeta(meta);
   return meta;
 }
@@ -88,7 +90,7 @@ export function recordRun(run, won = run.won) {
   if (won) meta.wins += 1;
   meta.essence += run.essence - (run.banked ?? 0);
   run.banked = run.essence;
-  meta.bestLayer = Math.max(meta.bestLayer, run.layer);
+  meta.bestLayer = Math.max(meta.bestLayer, run.front ?? run.layer ?? 0);
   saveMeta(meta);
   return meta;
 }

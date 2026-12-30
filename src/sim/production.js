@@ -24,7 +24,7 @@ export function stepPsyche(world) {
   for (const b of world.lists.synapse) if (b.progress >= 1) cap[b.team] += BUILDINGS.synapse.psyche;
   for (const team of world.teams) {
     team.psyche = used[team.id];
-    team.psycheCap = team.id < 2 ? Math.min(PSYCHE_MAX, cap[team.id] + add(team, 'psyche.cap')) : 0;
+    team.psycheCap = team.id < 2 ? Math.min(PSYCHE_MAX, Math.round(cap[team.id] + add(team, 'psyche.cap'))) : 0;
   }
   for (const kind of ['broodpit', 'warden', 'crucible']) {
     for (const b of world.lists[kind]) if (b.crafting && b.make) used[b.team] += UNITS[b.make].psyche;
@@ -60,7 +60,7 @@ function stepExtractor(world, b, dt) {
   b.working = b.inv[r] < EXTRACT_BUFFER;
   b.stall = b.working ? null : 'blocked';
   if (b.working) {
-    b.craft += BUILDINGS[b.kind].rate * (r === RI.biomass ? 1.2 : 1) * n * mul(world.teams[b.team], 'extract.rate') * dt;
+    b.craft += BUILDINGS[b.kind].rate * (r === RI.biomass ? 1.2 : 1) * n * mul(world.teams[b.team], 'extract.rate') * mul(world.teams[b.team], 'extract.' + RES[r]) * dt;
     while (b.craft >= 1 - 1e-9) {
       b.craft -= 1;
       const got = yieldFor(world, b, 1);
@@ -88,7 +88,7 @@ function stepRefiner(world, b, dt) {
   }
   b.working = b.crafting;
   if (b.crafting) {
-    b.craft += (dt / recipe.time) * mul(team, 'refine.rate');
+    b.craft += (dt / recipe.time) * mul(team, 'refine.rate') * mul(team, 'refine.' + b.kind);
     if (b.craft >= 1 - 1e-9) {
       // keep the overshoot only if another cycle can start at once
       let again = true;
@@ -147,6 +147,11 @@ function hatch(world, b) {
   };
   spawn();
   if (kind === 'skitter' && has(team, 'twinbirth') && world.rng() < 0.3) spawn();
+  if (UNITS[kind].tier < 3 && has(team, 'perfectcopy') && world.rng() < 0.12) spawn();
+  if (UNITS[kind].tier === 3 && has(team, 'genesis')) {
+    for (const u of world.units.values()) if (u.team === b.team) { u.hp = u.maxHp; u.rageT = 12; }
+    emit(world, 'power', { id: 'graft', x: b.cx, y: b.cy, r: 6, team: b.team });
+  }
   return true;
 }
 
@@ -165,7 +170,7 @@ function stepHatchery(world, b, dt) {
   }
   b.working = true;
   b.stall = null;
-  const time = def.time * mul(team, 'hatch.time') / (world.quickening ? QUICKENING.hatchRate : 1);
+  const time = def.time * mul(team, 'hatch.time') * mul(team, 'hatch.t' + def.tier) * mul(team, 'hatch.' + b.make) / (world.quickening ? QUICKENING.hatchRate : 1);
   b.craft = Math.min(1, b.craft + (time > 0 ? dt / time : 1));
   if (b.craft < 1 - 1e-9) return;
   if (!hatch(world, b)) { b.working = false; b.stall = 'blocked'; return; }
@@ -201,10 +206,11 @@ export function stepProduction(world, dt) {
   for (const b of world.lists.heart) {
     const pool = world.teams[b.team].pool;
     const def = BUILDINGS.heart;
-    if (!world.quickening && b.hp < b.maxHp && world.time - (b.hurtAt ?? -99) >= def.regen.after) b.hp = Math.min(b.maxHp, b.hp + def.regen.rate * dt);
+    if (!world.quickening && b.hp < b.maxHp && world.time - (b.hurtAt ?? -99) >= def.regen.after) b.hp = Math.min(b.maxHp, b.hp + def.regen.rate * mul(world.teams[b.team], 'heart.regen') * dt);
     for (const r in def.income) {
       const rate = r === 'biomass' && world.teams[b.team].psyche < def.desperate.psyche ? def.desperate.biomass : def.income[r];
-      pool[RI[r]] = Math.max(pool[RI[r]], Math.min(def.storage, pool[RI[r]] + rate * dt));
+      const more = r === 'biomass' ? add(world.teams[b.team], 'heart.income') : 0;
+      pool[RI[r]] = Math.max(pool[RI[r]], Math.min(def.storage, pool[RI[r]] + (rate + more) * dt));
     }
   }
   for (const kind of ['gnawer', 'proboscis']) for (const b of world.lists[kind]) stepExtractor(world, b, dt);

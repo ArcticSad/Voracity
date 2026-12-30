@@ -7,7 +7,7 @@ import { BIOMES } from '../config/biomes.js';
 import { available } from '../meta/run.js';
 import { getNoiseTextures } from './noiseTex.js';
 import { GRADE_FRAG, AMP, SEA } from './planet/glsl.js';
-import { layout, biomeSeeds, MAX_NODES, REGION_R } from './planet/layout.js';
+import { layout, biomeSeeds, grounds, REGION_R } from './planet/layout.js';
 import { bakePlanet } from './planet/bake.js';
 import { createSurface } from './planet/surface.js';
 import { createArteries } from './planet/arteries.js';
@@ -37,7 +37,7 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
 
   // ---------- conquest state ----------
   const u = surface.uniforms;
-  const nodes = run.nodes.slice(0, MAX_NODES);
+  const nodes = grounds(run);
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   const taken = new Set(run.history.map((h) => h.id));
   const open = new Set(available(run).map((n) => n.id));
@@ -60,14 +60,14 @@ export function createPlanetView({ renderer, run, reduced = false, grow = null }
   if (boss) {
     const d = at.get(boss.id).dir;
     // it festers wider with every front that falls
-    u.uWound.value.set(d.x, d.y, d.z, 0.085 + run.layer * 0.024);
+    u.uWound.value.set(d.x, d.y, d.z, 0.085 + (run.front ?? run.layer) * 0.024);
   }
   for (const e of arteries.edges) {
     const walked = taken.has(e.a) && taken.has(e.b);
     const next = e.a === run.current && open.has(e.b);
     e.uniforms.uState.value = walked ? 2 : next ? 1 : 0;
     e.uniforms.uColor.value.copy(mine);
-    e.radius(walked ? 0.0074 : next ? 0.0064 : 0.0044);
+    e.radius(walked ? 0.0074 : next ? 0.0064 : 0.0036);
   }
 
   // ---------- orientation ----------
