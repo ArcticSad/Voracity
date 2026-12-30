@@ -194,6 +194,14 @@ export function createScreens(game, ui) {
   }
 
   // ---------- the Gene Market ----------
+  const STALL_LINES = [
+    'Everything here was once part of someone. The stallkeeper has no mouth, and will not lower the price.',
+    'The stallkeeper has laid its wares out by how loudly they were screaming.',
+    'A sign in four letters reads: no refunds, no returns, no resurrections.',
+    'The stallkeeper is wearing something that was for sale the last time you came.',
+    'It weighs each Codon in its palm, and hums the letters back to you.',
+    'Somebody has haggled here before. They are on the second shelf.',
+  ];
   function market(data) {
     const node = data?.node || data;
     const root = page('market');
@@ -201,19 +209,23 @@ export function createScreens(game, ui) {
       const run = game.run, stock = openMarket(run, node);
       const shelf = (kind, title, sub) => el('section', 'shelf s-' + kind, el('div', 'shelf-head', el('h2', null, title), el('span', 'dim', sub)),
         el('div', 'genes', stock.map((item, i) => {
-          if (item.kind !== kind) return '';
+          const parcel = item.kind === 'wrapped';
+          if (item.kind !== kind && !(parcel && kind === 'boon')) return '';
+          const seen = parcel && item.sold ? item.inside : item;
           const price = costOf(run, item.base), short = run.codons < price;
-          const c = geneCard(kind, item.id, {
-            owned: run.boons, small: true, disabled: short || item.sold,
-            foot: el('span', 'price' + (short ? ' short' : ''), item.sold ? 'Taken' : codon(price), item.deal && !item.sold ? el('em', null, 'Half price') : ''),
+          const c = geneCard(seen.kind, seen.id, {
+            owned: item.sold && seen.kind === 'boon' ? run.boons.filter((x, k) => k !== run.boons.lastIndexOf(seen.id)) : run.boons, small: true, disabled: short || item.sold,
+            foot: el('span', 'price' + (short ? ' short' : ''), item.sold ? parcel ? 'Unwrapped' : 'Taken' : codon(price), item.deal && !item.sold ? el('em', null, 'Half price') : ''),
             onclick: () => {
               const out = game.shop('buy', node, i);
               if (!out.ok) { ui.toast(out.reason); return; }
               game.audio?.ui('boon');
+              if (out.back) ui.toast('You had one already. The stallkeeper takes it back.');
               draw();
             },
           });
-          if (item.sold) c.classList.add('sold');
+          if (parcel && item.sold) c.classList.add('unwrapped');
+          else if (item.sold) c.classList.add('sold');
           return c;
         })));
       const again = restockPrice(run, node);
@@ -223,7 +235,7 @@ export function createScreens(game, ui) {
       const keep = root.scrollTop;
       root.replaceChildren(
         el('header', 'stall', el('img', { class: 'vista', src: art('market', 3), alt: '' }),
-          el('div', null, el('div', 'lbl', node.name), el('h1', null, 'The Gene Market'), el('p', 'story', 'Everything here was once part of someone. The stallkeeper has no mouth, and will not lower the price.'),
+          el('div', null, el('div', 'lbl', node.name), el('h1', null, 'The Gene Market'), el('p', 'story', STALL_LINES[(node.seed ?? 0) % STALL_LINES.length]),
             el('div', 'stall-row', el('span', 'big-purse', codon(run.codons)), fresh, excise, btn('act primary', () => { game.shop('leave', node); onward(); }, 'Move on')))),
         el('div', 'shelves', shelf('boon', 'Evolutions', 'Yours for the run'), shelf('plasmid', 'Plasmids', 'Rings of borrowed code, carried for the run'), shelf('vial', 'Vials', `Spent on the next battle · ${run.vials.length} of 3 carried`)));
       root.scrollTop = keep;

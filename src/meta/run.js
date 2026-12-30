@@ -444,6 +444,13 @@ export function resolveEvent(run, node, choiceIndex) {
   return out;
 }
 
+/** What is in the parcel: mostly worth a little less than it costs, now and then a great deal more. */
+function wrap(rng, run) {
+  const r = rng(), evo = (rarity) => ({ kind: 'boon', id: rollBoons(rng, rollTeam(run), 1, (x) => x.rarity === rarity)[0] });
+  const it = r < 0.4 ? evo('common') : r < 0.67 ? evo('rare') : r < 0.73 ? evo('apex') : r < 0.92 ? { kind: 'plasmid', id: rollPlasmids(rng, run.plasmids, 1)[0] } : null;
+  return it?.id ? it : { kind: 'vial', id: VIALS[Math.floor(rng() * VIALS.length)].id };
+}
+
 /** The market's goods, laid out the first time it is entered. */
 export function openMarket(run, node) {
   if (!node.stock) {
@@ -466,6 +473,7 @@ export function openMarket(run, node) {
     const deal = node.stock[Math.floor(rng() * node.stock.length)];
     deal.base = Math.round(deal.base / 2);
     deal.deal = true;
+    node.stock.push({ kind: 'wrapped', id: 'wrapped', base: PRICES.wrapped, inside: wrap(rng, run) });
   }
   return node.stock;
 }
@@ -474,6 +482,16 @@ export function buy(run, node, i) {
   if (!item || item.sold) return { ok: false, reason: 'Already gone' };
   const price = costOf(run, item.base);
   if (run.codons < price) return { ok: false, reason: `${price - run.codons} more Codons needed` };
+  if (item.kind === 'wrapped') {
+    const { kind, id } = item.inside;
+    run.codons -= price;
+    item.sold = true;
+    // what cannot be carried is bought back on the spot
+    const no = kind === 'vial' ? run.vials.length >= MAX_VIALS : kind === 'plasmid' ? run.plasmids.includes(id) : run.boons.filter((x) => x === id).length >= BOON_BY_ID[id].max;
+    if (no) run.codons += price;
+    else run[{ boon: 'boons', plasmid: 'plasmids', vial: 'vials' }[kind]].push(id);
+    return { ok: true, inside: item.inside, back: no };
+  }
   if (item.kind === 'vial' && run.vials.length >= MAX_VIALS) return { ok: false, reason: `You can carry ${MAX_VIALS} vials` };
   if (item.kind === 'boon' && run.boons.filter((x) => x === item.id).length >= BOON_BY_ID[item.id].max) return { ok: false, reason: 'Already grown to its limit' };
   if (item.kind === 'plasmid' && run.plasmids.includes(item.id)) return { ok: false, reason: 'Already carried' };

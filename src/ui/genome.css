@@ -318,3 +318,7 @@
 .toast.face { max-width: 560px; font-size: 15px; line-height: 1.4; padding: 10px 20px; border-color: #ff6fa5; border-width: 1px 1px 1px 4px; background: rgba(38,10,22,.96); color: #ffe6ee; }
 .awaits { font: italic 14px var(--serif) !important; color: #d9b3bd !important; margin: 2px 0 5px !important; cursor: help; } .awaits b { color: #ff8fb4; font-weight: 400; }
 @media (max-width: 1500px) { .mem-info { width: 236px; padding: 16px; } .locus span { font-size: 14px; } #vui .locus { gap: 10px; } }
+#vui .gene.k-wrapped { border-style: dashed; }
+#vui .gene.unwrapped { opacity: 1; animation: unwrap .7s ease-out; }
+@keyframes unwrap { 0% { transform: scale(.7) rotate(-4deg); filter: brightness(3); } 60% { transform: scale(1.05) rotate(1deg); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { #vui .gene.unwrapped { animation: none; } }

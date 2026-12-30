@@ -3,7 +3,7 @@ import { DEED_BY_ID } from '../config/deeds.js';
 import { el, btn, cap } from './dom.js';
 import { BOONS, UNITS, BUILDINGS } from './cfg.js';
 import { TRAITS, TRAIT_AT, lineages, FAMILIES } from '../config/boons.js';
-import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { PLASMID_BY_ID, VIAL_BY_ID, WRAPPED } from '../config/plasmids.js';
 import { genePlate, GENE, hashOf } from '../render/geneart.js';
 
 /** What each trait does to the look of a brood (see render/models/growths.js). */
@@ -33,7 +33,7 @@ const BY_ID = {
   lucky_codon: ['~codon', 1], split_tongue: ['~fork', 1], primordial_soup: ['bilevat', 1], undying_spore: ['fungus*', 1], golden_base: ['~bar', 1], second_strand: ['helix', 1],
   lichen_map: ['polyp', 1], slick_lining: ['ventricle', 1], second_rind: ['carapace', 2], barb_script: ['quill', 1], cold_yolk: ['warden', 1], knit_scar: ['broodpit', 1], sour_blood: ['bombard', 1], pale_milk: ['weaver', 1], codon_mould: ['fungus*', 3], long_fuse: ['crucible', 1],
   seed_of_worlds: ['helix', 1], hush_crown: ['hollow', 1], vial_wings: ['stinger', 3], vial_ichor: ['proboscis', 1], vial_numb: ['mindreaver', 1], vial_mending: ['weaver', 1],
-  storm_glass: ['~orb', 1], star_chart: ['~eye', 1], hungry_ring: ['~lips', 1], heavy_crown: ['alpha', 1], siege_tongue: ['~tongue', 1], thin_wall: ['broodpit', 1], ground_treaty: ['fungus*', 1], empty_throne: ['~spur', 1],
+  wrapped: ['~orb', 1], storm_glass: ['~orb', 1], star_chart: ['~eye', 1], hungry_ring: ['~lips', 1], heavy_crown: ['alpha', 1], siege_tongue: ['~tongue', 1], thin_wall: ['broodpit', 1], ground_treaty: ['fungus*', 1], empty_throne: ['~spur', 1],
   vial_weather: ['~orb', 1], vial_star: ['~eye', 1], vial_stone: ['behemoth', 1], vial_crowd: ['synapse', 1],
   vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
   chitin_tide: ['skitter', 5], toxic_litter: ['skitter', 3], telepathy: ['mindreaver', 2], budding: ['broodpit', 3], runaway: ['skitter', 2], acid_plate: ['ravager', 1], thinking_stone: ['spine', 3], coral_reef: ['carapace', 3], living_fossil: ['behemoth', 1],
@@ -66,10 +66,10 @@ const RING = { common: ['#c79a5e', '#ffe9c0'], rare: ['#4fc3d9', '#d2fbff'], ape
 const VIAL = ['#ff6d8d', '#ffe0e8'];
 
 export function plateFor(kind, id, w = 460, h = 380) {
-  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID, deed: DEED_BY_ID }[kind][id];
+  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID, deed: DEED_BY_ID, wrapped: { wrapped: WRAPPED } }[kind][id];
   const [subject, count] = item?.art ?? (item ? subjectOf(item) : [null, 1]), seed = hashOf(id);
-  const [color, accent] = kind === 'boon' || kind === 'deed' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
-  const form = kind === 'plasmid' ? 'ring' : kind === 'vial' ? 'column' : subject ? FORMS[seed % 4] : 'open';
+  const [color, accent] = kind === 'boon' || kind === 'deed' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : kind === 'wrapped' ? ['#b9a48e', '#fff0d8'] : VIAL;
+  const form = kind === 'plasmid' ? 'ring' : kind === 'vial' || kind === 'wrapped' ? 'column' : subject ? FORMS[seed % 4] : 'open';
   try {
     return genePlate({ twin: item?.cross ? GENE[item.cross[1]][0] : null, subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w, h });
   } catch (e) { console.warn('[card art]', e.message); return ''; }
@@ -123,15 +123,15 @@ export function lineageLine(family, owned) {
  * note, price node, small, disabled.
  */
 export function geneCard(kind, id, { owned = [], onclick, no, note = '', foot = '', small = false, disabled = false } = {}) {
-  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id] || { name: id, desc: '', rarity: 'common', family: 'helix' };
-  const [color, accent] = kind === 'boon' ? GENE[item.family] ?? GENE.helix : kind === 'plasmid' ? RING[item.rarity] : VIAL;
+  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID, wrapped: { wrapped: WRAPPED } }[kind][id] || { name: id, desc: '', rarity: 'common', family: 'helix' };
+  const [color, accent] = kind === 'boon' ? GENE[item.family] ?? GENE.helix : kind === 'plasmid' ? RING[item.rarity] : kind === 'wrapped' ? ['#b9a48e', '#fff0d8'] : VIAL;
   const have = kind === 'boon' ? owned.filter((x) => x === id).length : 0;
-  const what = kind === 'boon' ? item.cross ? item.cross.map((f) => FAMILY[f]).join(' × ') : `${FAMILY[item.family]} lineage` : kind === 'plasmid' ? 'Plasmid' : 'Vial';
+  const what = kind === 'boon' ? item.cross ? item.cross.map((f) => FAMILY[f]).join(' × ') : `${FAMILY[item.family]} lineage` : kind === 'plasmid' ? 'Plasmid' : kind === 'wrapped' ? 'Unlabelled' : 'Vial';
   const c = btn(`gene k-${kind} rar-${item.rarity || 'common'}${small ? ' small' : ''}`, onclick,
     el('span', 'gart', el('img', { src: plateFor(kind, id), alt: '', draggable: 'false' })),
     no ? el('kbd', null, no) : '',
     el('span', 'gbody',
-      el('span', 'gline', el('span', null, what), el('span', 'grar', kind === 'vial' ? 'One battle' : RARITY[item.rarity] || cap(item.rarity))),
+      el('span', 'gline', el('span', null, what), el('span', 'grar', kind === 'vial' ? 'One battle' : kind === 'wrapped' ? '?' : RARITY[item.rarity] || cap(item.rarity))),
       el('span', 'gname', item.name, have ? el('small', 'num', ` ×${have + 1}`) : ''),
       el('span', { class: 'gbands', html: bands(id, color) }),
       el('span', 'gdesc', numbers(item.desc)),

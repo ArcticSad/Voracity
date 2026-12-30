@@ -3,7 +3,7 @@ import * as R from '../src/meta/run.js';
 import { newRun, battleConfig, costOf, claimReward, ripen, available, enterRegion, completeRegion } from '../src/meta/run.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALES, TALE_BY_ID } from '../src/config/events.js';
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
-import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
+import { PLASMIDS, VIALS, PLASMID_BY_ID, VIAL_BY_ID } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
 import { LAWS } from '../src/config/laws.js';
 import { newTangle, fewestTurns, prizeOf } from '../src/config/tangle.js';
@@ -103,6 +103,24 @@ describe('the run', () => {
     expect(BOONS.length).toBeGreaterThanOrEqual(100);
     expect(new Set(BOONS.map((b) => b.id)).size).toBe(BOONS.length);
     for (const b of BOONS) if (b.power) expect(POWERS[b.power]).toBeTruthy();
+  });
+
+  it('a wrapped parcel always holds something real, and never costs you for a thing you cannot carry', () => {
+    const kinds = {};
+    for (let seed = 1; seed <= 150; seed++) {
+      const run = R.newRun(seed), node = run.nodes.find((n) => n.type === 'market');
+      if (!node) continue;
+      run.codons = 500;
+      if (seed % 3 === 0) run.vials = ['vial_glut', 'vial_teeth', 'vial_haste'];
+      const i = R.openMarket(run, node).findIndex((x) => x.kind === 'wrapped'), size = () => run.boons.length + run.plasmids.length + run.vials.length, had = size(), out = R.buy(run, node, i);
+      expect(out.ok).toBe(true);
+      expect((out.inside.kind === 'boon' ? BOON_BY_ID : out.inside.kind === 'plasmid' ? PLASMID_BY_ID : VIAL_BY_ID)[out.inside.id]).toBeTruthy();
+      expect(size() - had).toBe(out.back ? 0 : 1);
+      expect(run.codons).toBe(out.back ? 500 : 500 - node.stock[i].base);
+      expect(R.buy(run, node, i).ok).toBe(false);
+      kinds[out.inside.kind] = 1;
+    }
+    expect(Object.keys(kinds).length).toBe(3);
   });
 
   it('market sells for Codons, takes them once, and restocks', () => {
