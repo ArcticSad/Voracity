@@ -7,6 +7,7 @@ From play feedback: too fleshy, cards too plain, veins laid oddly, battles over 
 - [x] Battles retimed: a coat on Hearts that early bodies barely mark, Hungers spaced over the whole battle, rivals that evolve
 - [x] One or two stops between every pair of battles; Codons, Gene Markets, plasmids, vials, splicing, vaults, rests, Tales
 - [x] Throes: failing Hearts clench and birth a last brood, so a won clash is not yet a won battle
+- [x] Laws of the ground: nine rules a region can have, one of them a race for Omens that wins the battle
 - [x] Genetic look: strands in the world, drawn gene art on every card, strain, memory gene and Codex entry
 - [x] Lineage traits, Chimeras, Omens, Depths, rival traits, a fourth strain (the Unwritten), the Tangled Strand puzzle
 

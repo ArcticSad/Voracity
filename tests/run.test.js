@@ -5,6 +5,7 @@ import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALES, TALE_BY_ID } from '../src/c
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
+import { LAWS } from '../src/config/laws.js';
 import { newTangle, fewestTurns, prizeOf } from '../src/config/tangle.js';
 import { rollBoons, lineages } from '../src/config/boons.js';
 import { mulberry32 } from '../src/sim/util.js';
@@ -155,6 +156,23 @@ describe('chimeras', () => {
     expect(seen(['quick_clutch', 'quick_clutch', 'thick_hide', 'thick_hide'])).toEqual(['chitin_tide']);
     const n = lineages(['chitin_tide']);
     expect([n.swarm, n.carapace]).toEqual([1, 1]);
+  });
+});
+
+describe('laws of the ground', () => {
+  it('are on some regions, never the first, and reach the battle', () => {
+    const seen = new Set();
+    let free = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const run = R.newRun(seed);
+      for (const n of run.nodes) {
+        if (n.law) { expect(n.type).toBe('battle'); expect(n.front).toBeGreaterThan(0); expect(R.battleConfig(run, n).law).toBe(n.law); seen.add(n.law); } else if (n.type === 'battle') free++;
+      }
+    }
+    const run = R.newRun(8);
+    for (let f = 1; f < 6; f++) { const own = run.nodes.filter((n) => n.front === f && n.law).map((n) => n.law); expect(new Set(own).size).toBe(own.length); }
+    expect([...seen].sort()).toEqual(LAWS.map((l) => l.id).sort());
+    expect(free).toBeGreaterThan(20);
   });
 });
 

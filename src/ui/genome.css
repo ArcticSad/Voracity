@@ -283,3 +283,7 @@
 .lazyart { width: 132px; height: auto; min-height: 108px; align-self: stretch; object-fit: cover; flex: none; opacity: 0; transition: opacity .3s; background: #120810; -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); } .lazyart.in { opacity: 1; }
 .entry.rar-apex.of-gene { border-color: #d9a441; } .entry.rar-rare.of-gene { border-color: color-mix(in srgb, var(--gene) 70%, #2a1219); }
 .codex-body { grid-auto-rows: max-content; }
+.region .law { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #ffd25e; background: #ffd25e12; } .region .law b { font: 18px var(--serif); color: #ffe7a3; } .region .law p { margin: 2px 0 0; }
+.node .nlaw { display: block; font: italic 12.5px var(--serif); color: #ffd98a; text-shadow: 0 1px 4px #000; }
+.race { padding: 8px 12px; margin-bottom: 8px; display: grid; gap: 4px; font: 13px var(--sans); border-left: 3px solid #ffd25e; } .race[hidden] { display: none; } .race b { font: 16px var(--serif); color: #ffe7a3; } .race > div { display: flex; justify-content: space-between; align-items: center; }
+.pips { display: flex; gap: 5px; } .pips i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pip); opacity: .45; } .pips i.on { background: var(--pip); opacity: 1; box-shadow: 0 0 8px var(--pip); }

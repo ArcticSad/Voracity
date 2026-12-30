@@ -2,6 +2,7 @@
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS, STRAINS } from '../config/strains.js';
+import { LAWS } from '../config/laws.js';
 import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
@@ -56,6 +57,13 @@ function rivalBoons(rng, n) {
   return team.boons;
 }
 
+/** Three regions in five have a law, and no two on a front the same. Its own stream too. */
+function rollLaw(seed, near) {
+  const rng = mulberry32((seed ^ 0x4c4157) >>> 0);
+  if (rng() >= 0.6) return null;
+  const fresh = LAWS.filter((l) => !near.includes(l.id));
+  return fresh[Math.floor(rng() * fresh.length)].id;
+}
 /** Its own stream, so affixes never reshuffle the rest of a seeded run. */
 function rollAffixes(seed, n) {
   const rng = mulberry32((seed ^ 0x41464658) >>> 0), pool = AFFIXES.map((a) => a.id);
@@ -144,6 +152,8 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
     node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0) + (node.type === 'boss' && deep.boss ? 2 : 0));
     if (node.type === 'elite') node.affixes = rollAffixes(node.seed, (l >= 4 ? 2 : 1) + deep.affix);
     else if (node.type === 'boss' && deep.boss) node.affixes = rollAffixes(node.seed, 2);
+
+    if (node.type === 'battle' && l >= 1) node.law = rollLaw(node.seed, nodes.filter((n) => n.front === l).map((n) => n.law));
 
     if (node.type === 'mutation') {
       const fresh = EVENTS.filter((e) => !used.has(e.id));
@@ -326,7 +336,7 @@ export function battleConfig(run, node) {
     boons: [[...run.boons], [...node.rivalBoons, ...extra]],
     aiTeams: [1],
     affixes: [...(node.affixes ?? [])],
-    boss: node.type === 'boss',
+    boss: node.type === 'boss', law: node.law ?? null,
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
     perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls + (STRAINS[run.strain]?.rerolls ?? 0), banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, adds: fx.adds, flags: fx.flags } },

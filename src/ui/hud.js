@@ -1,3 +1,4 @@
+import { LAW_BY_ID } from '../config/laws.js';
 import { OMEN_BY_ID, OMEN_TIMING } from '../config/omens.js';
 import { STRAINS } from './cfg.js';
 import { goalOf } from '../sim/milestones.js';
@@ -47,7 +48,20 @@ export function createHud(game, api) {
   const omen = btn('omen panel', () => { const a = game.world?.omens?.active; if (a) game.rig?.focus(a.x, a.y); }, el('span', 'om-h', omName, omState), omGift, el('span', 'bar thin', omBar));
   omen.hidden = true;
   omen.title = 'Look at it. Bodies standing in the circle claim it.';
+  const raceMine = el('span', 'pips'), raceFoe = el('span', 'pips'), race = el('div', { class: 'race panel', hidden: true, title: LAW_BY_ID.oracle.desc }, el('b', null, LAW_BY_ID.oracle.name), el('div', null, el('span', null, 'You'), raceMine), el('div', null, el('span', null, 'Rival'), raceFoe));
+  function updateRace(world) {
+    const goal = LAW_BY_ID[world.law]?.omens?.race;
+    show(race, !!goal);
+    if (!goal) return;
+    const me = game.local || 0;
+    for (const [node, t] of [[raceMine, me], [raceFoe, 1 - me]]) {
+      const n = world.teams[t].stats.omens ?? 0;
+      node.style.setProperty('--pip', STRAINS[world.teams[t].strain]?.accent ?? '#fff');
+      keyed(node, `${n}/${goal}`, () => Array.from({ length: goal }, (_, i) => el('i', i < n ? 'on' : '')));
+    }
+  }
   function updateOmen(world) {
+    updateRace(world);
     const a = world.omens?.active;
     show(omen, !!a);
     if (!a) return;
@@ -60,7 +74,7 @@ export function createHud(game, api) {
     width(omBar, open ? a.claim : 1 - a.left / OMEN_TIMING.warn);
     omBar.style.background = open && a.by >= 0 ? STRAINS[world.teams[a.by].strain]?.color ?? def.color : def.color;
   }
-  const left = el('aside', 'leftcol', omen,
+  const left = el('aside', 'leftcol', race, omen,
     el('section', 'panel ms', msHead, msList), powers, evo);
 
   // ---- net rate: pool delta over a 5 s window of sim time ----

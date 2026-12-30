@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { TALE_BY_ID } from '../config/events.js';
 import { hungersFor } from '../config/milestones.js';
 import { BOON_BY_ID } from '../config/boons.js';
+import { LAW_BY_ID } from '../config/laws.js';
 import { AFFIX_BY_ID } from '../config/affixes.js';
 import { BIOME_HAZARD, HAZARDS } from '../config/hazards.js';
 import { el, btn, cap } from './dom.js';
@@ -87,6 +88,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
         fight ? el('div', null,
           el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
+          LAW_BY_ID[n.law] ? el('div', 'law', el('div', 'lbl', 'Law of this ground, for both broods'), el('b', null, LAW_BY_ID[n.law].name), el('p', null, LAW_BY_ID[n.law].desc)) : '',
           hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
             : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
           n.rivalBoons?.length ? genome(n.rivalBoons) : '')
@@ -125,7 +127,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
     for (const n of run.nodes) {
       const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
       const b = btn(`node ${state} t-${n.type}${FIGHT.has(n.type) ? '' : ' stop'}${n.layer > run.layer + 1 ? ' distant' : ''}`, () => { if (open.has(n.id)) descend(n); else { describe(n); three?.view.focus(n.id, true); } },
-        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, '')));
+        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, ''), LAW_BY_ID[n.law] && state !== 'done' ? el('em', 'nlaw', LAW_BY_ID[n.law].name) : ''));
       b.setAttribute('aria-label', `${n.name}, ${TYPE[n.type]}, ${state === 'open' ? 'can be entered' : state === 'done' ? 'conquered' : 'out of reach'}`);
       b.addEventListener('mouseenter', () => { describe(n); three?.view.hover(n.id); });
       b.addEventListener('mouseleave', () => three?.view.hover(null));

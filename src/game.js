@@ -11,6 +11,7 @@ import { createHazardFx } from './render/fx/hazards.js';
 import { createOmenFx } from './render/fx/omens.js';
 import { triggerOmen } from './sim/omens.js';
 import { triggerHazard } from './sim/hazards.js';
+import { LAW_BY_ID } from './config/laws.js';
 import { AFFIX_BY_ID } from './config/affixes.js';
 import { prewarm, getPortrait } from './render/models.js';
 import { createUnitsView } from './render/unitsView.js';
@@ -98,7 +99,7 @@ export class Game {
       this.autoplaying = params.get('auto') === '1';
       await this.startQuick({
         biome: params.get('biome') || undefined, strain: params.get('strain') || undefined,
-        rival: params.get('rival') || undefined, seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+        rival: params.get('rival') || undefined, law: params.get('law'), seed: params.has('seed') ? Number(params.get('seed')) : undefined,
       });
       if (params.has('skip')) await this.skipTo(Number(params.get('skip')));
     } else {
@@ -243,6 +244,7 @@ export class Game {
     $('loading').hidden = false;
     for (let i = 0; i < 12; i++) await new Promise((r) => requestAnimationFrame(r));
     $('loading').hidden = true;
+    if (LAW_BY_ID[node.law]) this.ui.toast(`${LAW_BY_ID[node.law].name}: ${LAW_BY_ID[node.law].desc}`);
     for (const id of node.affixes ?? []) this.ui.toast(`${AFFIX_BY_ID[id].name}: ${AFFIX_BY_ID[id].desc}`);
   }
 
@@ -318,7 +320,7 @@ export class Game {
     const plain = (stats) => JSON.parse(JSON.stringify(stats));
     sample(s.log, world, true);
     s.result = {
-      won, withered: world.endedBy === 'wither', stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
+      won, withered: world.endedBy === 'wither', heard: world.endedBy === 'omens', stats: plain(team.stats), rivalStats: plain(world.teams[1].stats), time: world.time,
       samples: s.log.samples, gained: gained(s.startBoons, team.boons), strain: this.run.strain, rival: s.node.rival,
     };
     const run = this.run;
@@ -589,11 +591,11 @@ export class Game {
   }
 
   // ---------- debug / test helpers ----------
-  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory } = {}) {
+  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory, law = null } = {}) {
     const run = newRun(seed, strain, memory);
     run.quick = true;
     const node = run.nodes[0];
-    Object.assign(node, { biome, rival, seed, type: 'battle', size: 96, rivalBoons: [] });
+    Object.assign(node, { biome, rival, seed, law, type: 'battle', size: 96, rivalBoons: [] });
     if (difficulty) node.difficulty = difficulty;
     this.run = run;
     await this.startBattle(node);

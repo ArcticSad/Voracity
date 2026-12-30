@@ -2,6 +2,7 @@
 import { initOmens, stepOmens } from './omens.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RES, RI } from '../config/resources.js';
+import { LAW_BY_ID } from '../config/laws.js';
 import { STRAINS } from '../config/strains.js';
 import { rivalMight } from '../config/units.js';
 import { mulberry32, emit } from './util.js';
@@ -60,6 +61,7 @@ export class World {
     this.seed = seed;
     this.biome = biome;
     this.difficulty = difficulty;
+    this.law = LAW_BY_ID[opts.law] ? opts.law : null;
     this.quickenAt = quickeningAt(difficulty);
     this.witherAt = this.quickenAt + QUICKENING.witherAfter;
     this.tick = 0;
@@ -107,6 +109,7 @@ export class World {
       recompute(this, team.id);
       const pool = team.id === 0 && start ? start : DEFAULT_START;
       for (const [k, v] of Object.entries(pool)) team.pool[RI[k]] = v;
+      for (const [k, v] of Object.entries(LAW_BY_ID[this.law]?.start ?? {})) team.pool[RI[k]] += v;
     }
     initLogistics(this);
     initProduction(this);

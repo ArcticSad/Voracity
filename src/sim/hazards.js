@@ -1,5 +1,6 @@
 // Biome hazards: telegraphed, seeded, point-symmetric about the map centre, and hostile to every team.
 // Hearts are never harmed. Uses its own rng so it does not disturb the rest of the simulation.
+import { LAW_BY_ID } from '../config/laws.js';
 import { HAZARDS, BIOME_HAZARD, HAZARD_TIMING } from '../config/hazards.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
@@ -86,7 +87,7 @@ export function triggerHazard(world, kind) {
   if (kind === 'worm') Object.assign(a, { line: wormGeometry(world, h.rng), halfWidth: def.halfWidth, hit: new Set(), breached: 0 });
   else if (kind === 'eruption') a.circles = eruptionCircles(world, h.rng);
   else if (kind === 'spores') a.clouds = sporeClouds(world, h.rng);
-  h.next = world.time + HAZARD_TIMING.gapMin + h.rng() * (HAZARD_TIMING.gapMax - HAZARD_TIMING.gapMin);
+  h.next = world.time + (HAZARD_TIMING.gapMin + h.rng() * (HAZARD_TIMING.gapMax - HAZARD_TIMING.gapMin)) / (LAW_BY_ID[world.law]?.restless ?? 1);
   event(world, a, 'warn');
   const at = a.circles?.[0] ?? a.clouds?.[0] ?? { x: world.W / 2, y: world.H / 2 };
   emit(world, 'alert', { msg: `${def.name}: ${def.line}`, team: 0, x: at.x, y: at.y });

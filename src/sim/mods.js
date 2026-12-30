@@ -4,6 +4,7 @@ import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { STRAINS } from '../config/strains.js';
 import { UNITS } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
+import { LAW_BY_ID } from '../config/laws.js';
 import { AFFIX_BY_ID } from '../config/affixes.js';
 
 const teamOf = (world, t) => (typeof t === 'object' ? t : world.teams[t]);
@@ -51,6 +52,7 @@ export function recompute(world, teamId) {
   if (flags.has('founder')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.05 * Object.keys(lineages(boons)).length);
   if (flags.has('menagerie')) every('unit.dmg', 1 + 0.02 * (team.plasmids?.length ?? 0));
 
+  if (LAW_BY_ID[world.law]) apply(LAW_BY_ID[world.law]);
   for (const id of team.affixes ?? []) if (AFFIX_BY_ID[id]) apply(AFFIX_BY_ID[id]);
 
   // a gentle rival (difficulty below 1) is grown from softer flesh

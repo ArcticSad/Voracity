@@ -1,15 +1,22 @@
 // Omens (config/omens.js): one at a time, announced, on ground as far from one Heart as from the other.
 // Has its own rng, so a battle's other rolls stay as they were.
 import { OMENS, OMEN_BY_ID, OMEN_TIMING as T } from '../config/omens.js';
+import { LAW_BY_ID } from '../config/laws.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
 import { mulberry32, emit } from './util.js';
+import { killBuilding } from './build.js';
 import { spawnUnit } from './units.js';
 import { offerPick } from './milestones.js';
 
+/** How Omens come in this battle: some ground has its own pace. */
+export const paceOf = (world) => ({ ...T, ...LAW_BY_ID[world.law]?.omens });
+
 export function initOmens(world) {
   const rng = mulberry32((world.seed ^ 0x4f4d454e) >>> 0);
-  world.omens = { rng, active: null, count: 0, bag: [], side: rng() < 0.5 ? 1 : -1, next: T.first + rng() * T.firstJitter };
+  world.omens = { rng, active: null, count: 0, bag: [], side: rng() < 0.5 ? 1 : -1, next: 0 };
+  const P = paceOf(world);
+  world.omens.next = P.first + rng() * P.firstJitter;
 }
 
 /** Open ground on the line where both walks are equally long. */
@@ -56,7 +63,8 @@ export function stepOmens(world, dt) {
   if (!o) return;
   const a = o.active;
   if (!a) {
-    if (world.time >= o.next && o.count < T.max && !world.quickening) triggerOmen(world);
+    const P = paceOf(world);
+    if (world.time >= o.next && o.count < P.max && (P.race || !world.quickening)) triggerOmen(world);
     return;
   }
   a.left -= dt;
@@ -86,9 +94,16 @@ export function stepOmens(world, dt) {
 function finish(world, team) {
   const o = world.omens, a = o.active;
   o.active = null;
-  o.next = world.time + T.gap + o.rng() * T.gapJitter;
+  const P = paceOf(world);
+  o.next = world.time + P.gap + o.rng() * P.gapJitter;
   if (team >= 0) { grant(world, team, a); world.teams[team].stats.omens = (world.teams[team].stats.omens ?? 0) + 1; }
   emit(world, 'omen', { phase: team < 0 ? 'fade' : 'claimed', id: a.id, x: a.x, y: a.y, team });
+  if (P.race && team >= 0) {
+    const n = world.teams[team].stats.omens;
+    const loser = world.buildings.get(world.teams[1 - team].heartId);
+    if (n >= P.race && loser) { loser.hp = 0; killBuilding(world, loser, team); world.checkWin(); if (world.over) world.endedBy = 'omens'; }
+    else emit(world, 'alert', { msg: `The ground has heard ${team ? 'the rival' : 'you'} ${n} of ${P.race} times`, team: 0, x: a.x, y: a.y });
+  }
 }
 
 function grant(world, id, a) {

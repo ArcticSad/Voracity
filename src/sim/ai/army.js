@@ -1,5 +1,6 @@
 // Army control: scouting, nest clearing, staging, waves, retreat, defence, harassment and powers.
 // Enemy knowledge comes only from this team's vis map; orders are issued in batches.
+import { LAW_BY_ID } from '../../config/laws.js';
 import { UNITS } from '../../config/units.js';
 import { BUILDINGS } from '../../config/buildings.js';
 import { POWERS } from '../../config/boons.js';
@@ -299,9 +300,10 @@ export class Army {
     // walk so as to arrive as it opens; a gentle mind sometimes lets one go by
     if (a.phase === 'warn' && a.left > dist(this.home.x, this.home.y, a.x, a.y) / 2.6) return;
     this.seekN = a.n;
-    if (this.rng() < 0.15 + this.gentle * 0.35) return;
+    const race = LAW_BY_ID[this.world.law]?.omens?.race;
+    if (this.rng() < (race ? 0.3 : 1) * (0.15 + this.gentle * 0.35)) return;
     const able = home.filter((u) => !UNITS[u.kind].heal).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y) || p.id - q.id);
-    const share = sumStr(able) * (0.45 + this.params.aggression * 0.25);
+    const share = sumStr(able) * ((race ? 0.6 : 0.45) + this.params.aggression * 0.25);
     if (able.length < 5) return;
     let s = 0;
     for (const u of able) { if (s >= share && this.seek.size >= 5) break; this.seek.add(u.id); s += STR[u.kind]; }
