@@ -249,7 +249,7 @@ export function damageBuilding(world, b, dmg, src) {
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
   if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - world.quickenAt) / 60;
   // a Heart's coat reads simple genes and shrugs them off: evolved bodies break it
-  if (b.kind === 'heart') dmg *= world.time < b.clenchUntil ? 0 : heartCoat(world, src);
+  if (b.kind === 'heart') dmg *= world.time < b.clenchUntil || (b.team === 1 && world.boss?.sealed) ? 0 : heartCoat(world, src);
   else if (b.team < 2 && UNITS[src?.kind]?.tier < 3) {
     // the organs round a young Heart share its shelter: an early raid hurts the edges, not the core
     const h = world.buildings.get(world.teams[b.team].heartId), g = BUILDINGS.heart.homeGuard;

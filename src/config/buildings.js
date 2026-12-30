@@ -10,6 +10,12 @@ export const BUILDINGS = {
     desperate: { psyche: 10, biomass: 3 }, homeGuard: { radius: 18, taken: 0.85, young: 0.55, organ: 0.4, until: 0.5 },
     turret: { dmg: 14, range: 8, cd: 0.6, aoe: 0.5, minRange: 0, hitsAir: true, ground: true, proj: 'spine' },
   },
+  lesser: {
+    name: 'Lesser Heart', desc: 'One of three that keep the Many-Hearted alive. While any of them beats, its great Heart cannot be hurt.',
+    cat: 'core', size: 3, hp: 2000, armor: 4, cost: {}, time: 0, hotkey: '', needsCreep: true, wild: true,
+    creepRadius: 7, storage: 0, sight: 10,
+    turret: { dmg: 12, range: 6.5, cd: 0.8, aoe: 0.4, minRange: 0, hitsAir: true, ground: true, proj: 'spine' },
+  },
   vein: {
     name: 'Vein', desc: 'Carries matter in the direction it faces, 8 items a second.',
     cat: 'logistics', size: 1, hp: 40, cost: c(1), time: 0.4, hotkey: 'v', needsCreep: false, speed: 8,

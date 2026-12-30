@@ -112,7 +112,7 @@ export function createAudio(opts = {}) {
       case 'root': return 'grown';
       case 'ambush': return 'shoot_sting';
       case 'hazard': return e.breach ? 'worm_breach' : e.phase === 'warn' ? `hazard_${e.kind}_warn` : e.phase === 'strike' ? `hazard_${e.kind}` : e.type;
-      case 'boss': return e.phase === 'roar' ? 'boss_roar' : e.phase === 'tendril-warn' ? 'power_quake' : e.phase === 'quake' || e.phase === 'tendril' ? 'boom' : e.type;
+      case 'boss': return e.phase === 'roar' || e.phase === 'seal' ? 'boss_roar' : e.phase === 'rise' || e.phase === 'beat' ? 'power_replicate' : e.phase === 'tendril-warn' ? 'power_quake' : e.phase === 'quake' || e.phase === 'tendril' ? 'boom' : e.type;
       case 'throes': return 'throes';
       case 'omen': return e.phase === 'warn' ? 'omen_warn' : e.phase === 'claimed' ? (e.team === 0 ? 'omen_ours' : 'omen_theirs') : 'omen_open';
       case 'gameover': return e.winner === 0 ? 'win' : 'lose';

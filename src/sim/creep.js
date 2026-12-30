@@ -33,7 +33,7 @@ function disc(world, cx, cy, r, cb) {
 function wantedMask(world) {
   const s = world.creepState;
   const sources = [];
-  for (const kind of ['heart', 'polyp']) {
+  for (const kind of ['heart', 'lesser', 'polyp']) {
     for (const b of world.lists[kind]) {
       if (b.progress < 1) continue;
       const r = BUILDINGS[kind].creepRadius * mul(world.teams[b.team], 'creep.radius');
@@ -91,7 +91,7 @@ export function stepCreep(world, dt) {
       // the source's own footprint starts the stain
       if (!team && world.occ[i]) {
         const b = world.buildings.get(world.occ[i]);
-        if ((b.kind === 'heart' || b.kind === 'polyp') && b.progress >= 1) team = b.team + 1;
+        if ((b.kind === 'heart' || b.kind === 'lesser' || b.kind === 'polyp') && b.progress >= 1) team = b.team + 1;
       }
       if (team && world.rng() < 0.55) claims.push(i, team);
     }

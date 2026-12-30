@@ -13,6 +13,7 @@ import { STRAINS, BIOMES, resName } from './cfg.js';
 import { glyph, resIcon } from './icons.js';
 import { available } from '../meta/run.js';
 import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { FACES } from '../config/faces.js';
 import { memoryEffects } from '../config/memory.js';
 import { createPlanetView } from '../render/planet.js';
 
@@ -88,6 +89,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
         fight ? el('div', null,
           el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
+          n.type === 'boss' ? el('div', 'law', el('div', 'lbl', 'The face it wears this time'), el('b', null, FACES[n.face ?? 'maw'].name), el('p', null, FACES[n.face ?? 'maw'].desc)) : '',
           LAW_BY_ID[n.law] ? el('div', 'law', el('div', 'lbl', 'Law of this ground, for both broods'), el('b', null, LAW_BY_ID[n.law].name), el('p', null, LAW_BY_ID[n.law].desc)) : '',
           hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
             : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
@@ -108,7 +110,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
     const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
     const root = page('planet',
       el('div', 'page-head row',
-        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} ${run.depth ? ` · depth ${run.depth}` : ''} · front ${Math.min(6, (run.front ?? run.layer) + 1)} of 6 · essence ${run.essence}`), el('div', 'purse', codon(run.codons ?? 0))),
+        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} ${run.depth ? ` · depth ${run.depth}` : ''} · front ${Math.min(6, (run.front ?? run.layer) + 1)} of 6 · essence ${run.essence}`), el('p', { class: 'awaits', title: FACES[run.nodes.at(-1).face ?? 'maw'].desc }, 'At the end waits ', el('b', null, FACES[run.nodes.at(-1).face ?? 'maw'].name)), el('div', 'purse', codon(run.codons ?? 0))),
         el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? [lineageRow(run.boons), chips(run.boons)] : el('span', 'dim', 'None yet'),
           bonus.length ? el('div', 'bonus', el('span', 'lbl', 'Each battle '), bonus.map(([k, v]) => el('span', { class: 'c', title: resName(k), html: resIcon(k) }, el('span', 'num', (v > 0 ? '+' : '') + v)))) : ''),
         el('div', 'head-btns', btn('act', () => ui.show('codex', { back: 'planet' }), 'Codex'), btn('act', () => ui.show('title'), 'Title'))),
@@ -127,7 +129,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
     for (const n of run.nodes) {
       const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
       const b = btn(`node ${state} t-${n.type}${FIGHT.has(n.type) ? '' : ' stop'}${n.layer > run.layer + 1 ? ' distant' : ''}`, () => { if (open.has(n.id)) descend(n); else { describe(n); three?.view.focus(n.id, true); } },
-        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, ''), LAW_BY_ID[n.law] && state !== 'done' ? el('em', 'nlaw', LAW_BY_ID[n.law].name) : ''));
+        el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, ''), n.type === 'boss' ? el('em', 'nlaw', FACES[n.face ?? 'maw'].name) : LAW_BY_ID[n.law] && state !== 'done' ? el('em', 'nlaw', LAW_BY_ID[n.law].name) : ''));
       b.setAttribute('aria-label', `${n.name}, ${TYPE[n.type]}, ${state === 'open' ? 'can be entered' : state === 'done' ? 'conquered' : 'out of reach'}`);
       b.addEventListener('mouseenter', () => { describe(n); three?.view.hover(n.id); });
       b.addEventListener('mouseleave', () => three?.view.hover(null));

@@ -15,6 +15,7 @@ import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY, CODON } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { FACES } from '../config/faces.js';
 import { DEEDS, DEED_BY_ID } from '../config/deeds.js';
 import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
@@ -528,6 +529,7 @@ export function createScreens(game, ui) {
       ['Throes', `Twice as it fails, and three times in the deeper regions, a Heart clenches shut for ${THROES.clench} seconds, stuns what is near it and births a last brood to match your army. Yours does the same for you. Keep something back.`],
       ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
       ['Echoing halls', 'Twelve cells, six things, each said twice. Open two at a time: if they are the same, it is yours. You have seven tries and your own memory.'],
+      ['The three faces', 'The First Hunger wears one of three faces, and the planet map says which from your first step. ' + Object.values(FACES).map((f) => `${f.name}: ${f.desc}`).join(' ')],
       ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],
       ['Chimeras', `Once two lineages both run ${CHIMERA_AT} deep in you, evolutions that belong to both can be offered. There is one for every pair, and each counts toward the traits of both.`],
       ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],

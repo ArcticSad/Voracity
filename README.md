@@ -13,6 +13,8 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **Laws of the ground.** Some regions bind both broods to a rule of their own, shown on the map before you choose.
 - **Omens** open on neutral ground during a battle, for whichever brood claims them.
 - **Your brood wears its genome.** At three evolutions of a lineage every creature grows its mark (bone blades, venom sacs, bristles, eyes on stalks, flowers, a strand along the back); at six the mark is large. The rival's bodies show theirs too.
+- **The First Hunger has three faces**, and the map names yours from the first step: the Maw, the Mirror (it copies your evolutions and raises your dead) and the Many-Hearted (sealed until three Lesser Hearts are torn out).
+- **Echoing halls**: twelve cells, six things each said twice. What you pair from memory is yours.
 - **Deeds** are feats that pay essence the first time you manage them.
 - **Ancestral Memory** outlives the run: 48 genes on six chromosomes. After a victory, eight **Depths** make the planet harder.
 

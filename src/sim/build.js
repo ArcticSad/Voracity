@@ -48,7 +48,7 @@ function replaceTarget(world, teamId, kind, x, y, rot) {
 export function canPlace(world, teamId, kind, x, y, rot = 0, opts = {}) {
   const def = Object.hasOwn(BUILDINGS, kind) ? BUILDINGS[kind] : null;
   const no = (reason) => ({ ok: false, reason });
-  if (!def || kind === 'heart') return no('Cannot be grown');
+  if (!def || kind === 'heart' || def.wild) return no('Cannot be grown');
   const s = def.size;
   if (!(Number.isInteger(x) && Number.isInteger(y)) || x < 0 || y < 0 || x + s > world.W || y + s > world.H) return no('Out of bounds');
   const rep = replaceTarget(world, teamId, kind, x, y, rot);
@@ -271,7 +271,7 @@ export function reaim(world, teamId, id, rot) {
 export function demolish(world, teamId, ids) {
   for (const id of idList(ids)) {
     const b = owned(world, teamId, id);
-    if (!b || b.kind === 'heart') continue;
+    if (!b || BUILDINGS[b.kind].cat === 'core') continue;
     refund(world.teams[teamId], b.paid, REFUND);
     removeBuilding(world, b);
     emit(world, 'demolished', { id: b.id, kind: b.kind, team: teamId, x: b.cx, y: b.cy });

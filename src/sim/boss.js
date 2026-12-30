@@ -4,16 +4,16 @@ import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
-import { rollBoons } from '../config/boons.js';
+import { rollBoons, BOON_BY_ID } from '../config/boons.js';
 import { emit } from './util.js';
 import { has, applyBoon } from './mods.js';
 import { damageUnit, damageBuilding } from './combat.js';
 import { addBuilding, removeBuilding } from './build.js';
 import { spawnUnit } from './units.js';
+import { FACES, MIRROR, HEARTS } from '../config/faces.js';
 
 const RIVAL = 1;
 export const BOSS = {
-  heartHp: 2.2, thresholds: [0.7, 0.35],
   quakeDelay: 2.5, quakeRadius: 11, quakeUnit: 60, quakeOrgan: 100, quakeStun: 1.5,
   waves: [{ skitter: 8, quill: 3, ravager: 2 }, { skitter: 10, quill: 4, ravager: 3, stinger: 3 }],
   tendrilEvery: [40, 30], tendrilCount: [2, 3], tendrilWarn: 4, tendrilLife: 22,
@@ -118,10 +118,25 @@ export function applyAffixes(world) {
   }
 }
 
-export function initBoss(world) {
+/** Give the rival `n` evolutions the player carries. Powers are left out: it has no hands for them. */
+function reflect(world, n) {
+  const mine = world.teams[RIVAL], pool = [...new Set(world.teams[0].boons)].filter((id) => {
+    const b = BOON_BY_ID[id];
+    return b && !b.power && mine.boons.filter((x) => x === id).length < b.max;
+  });
+  const got = [];
+  while (got.length < n && pool.length) {
+    const [id] = pool.splice(Math.floor(world.rng() * pool.length), 1);
+    if (applyBoon(world, RIVAL, id) !== false) got.push(id);
+  }
+  return got;
+}
+
+export function initBoss(world, faceId = 'maw') {
+  const face = FACES[faceId] ? faceId : 'maw', def = FACES[face];
   const heart = world.buildings.get(world.teams[RIVAL].heartId);
-  heart.hpMul = BOSS.heartHp;
-  heart.maxHp *= BOSS.heartHp;
+  heart.hpMul = def.heart;
+  heart.maxHp *= def.heart;
   heart.hp = heart.maxHp;
   const at = frame(world);
   for (const [d, side] of [[10, 0], [7, 9], [7, -9]]) {
@@ -133,18 +148,71 @@ export function initBoss(world) {
     placeNear(world, RIVAL, kind, p.x, p.y, { creep: 2 });
   }
   spawnGroup(world, { ravager: 2, skitter: 6, quill: 4 }, at(6.5, -3));
-  world.boss = { phase: 0, quakeAt: 0, tendrilAt: 0, pending: null, tendrils: [] };
+  world.boss = { face, marks: def.marks, sealed: false, phase: 0, quakeAt: 0, tendrilAt: 0, pending: null, tendrils: [] };
+  const b = world.boss;
+  if (face === 'mirror') { reflect(world, MIRROR.copies); b.known = new Map(); b.dead = []; b.riseAt = MIRROR.from; }
+  if (face === 'hearts') {
+    b.beatAt = HEARTS.from;
+    for (const [d, side] of HEARTS.spots) {
+      const p = at(d, side), o = placeNear(world, RIVAL, 'lesser', p.x, p.y, { creep: 7 });
+      if (!o) continue;
+      for (let i = 0; i < HEARTS.guard.spine; i++) placeNear(world, RIVAL, 'spine', o.cx + (i ? 3 : -3), o.cy + (i ? -2 : 3), { creep: 2 });
+    }
+    b.lesser = b.sealed = world.lists.lesser.length;
+  }
+}
+
+/** How much a body is worth standing over: the Mirror wants the best of them. */
+const worth = (kind) => (UNITS[kind].psyche ?? 1) + UNITS[kind].tier * 3;
+
+/** The Mirror: what you lose comes back on the other side, and what you kept is copied. */
+function stepMirror(world, heart) {
+  const b = world.boss;
+  if (world.tick % 10 === 0) {
+    const now = new Map();
+    for (const u of world.units.values()) if (u.team === 0) now.set(u.id, u.kind);
+    for (const [id, kind] of b.known) if (!now.has(id)) b.dead.push(kind);
+    b.known = now;
+    if (b.dead.length > 12) b.dead.splice(0, b.dead.length - 12);
+  }
+  if (world.time < b.riseAt || b.quakeAt || !b.dead.length) return;
+  b.riseAt = world.time + MIRROR.every;
+  const back = b.dead.sort((p, q) => worth(q) - worth(p)).splice(0, MIRROR.rise[Math.min(b.phase, 2)]);
+  b.dead.length = 0;
+  const at = frame(world), p = at(9), foe = world.map.starts[0];
+  spawnGroup(world, Object.fromEntries([...new Set(back)].map((k) => [k, back.filter((x) => x === k).length])), p, { x: foe.x, y: foe.y });
+  emit(world, 'boss', { phase: 'rise', pts: [p], n: back.length });
+  emit(world, 'alert', { msg: `${back.length} of your dead stand${back.length === 1 ? 's' : ''} up on the other side`, team: 0, x: p.x, y: p.y });
+}
+
+/** The Many-Hearted: each Lesser Heart sends out its own, and the great one stays shut until the last is gone. */
+function stepHearts(world, heart) {
+  const b = world.boss, left = world.lists.lesser;
+  if (left.length < b.sealed) {
+    b.sealed = left.length;
+    const [boon] = rollBoons(world.rng, world.teams[RIVAL], 1, (x) => x.rarity !== 'common' && !x.power);
+    if (boon) applyBoon(world, RIVAL, boon);
+    const foe = world.map.starts[0];
+    spawnGroup(world, b.sealed ? HEARTS.wave : BOSS.waves[0], frame(world)(6), { x: foe.x, y: foe.y });
+    emit(world, 'boss', { phase: 'seal', left: b.sealed, boon, hx: heart.cx, hy: heart.cy, r: 6, warn: 2 });
+    emit(world, 'alert', { msg: b.sealed ? `A Lesser Heart is torn out. ${b.sealed} still beat${b.sealed === 1 ? 's' : ''}` : FACES.hearts.roar, team: 0, x: heart.cx, y: heart.cy });
+  }
+  if (!b.sealed || world.time < b.beatAt) return;
+  b.beatAt = world.time + HEARTS.every;
+  const foe = world.map.starts[0];
+  for (const o of left) spawnGroup(world, HEARTS.brood, { x: o.cx, y: o.cy + 2.6 }, { x: foe.x, y: foe.y });
+  emit(world, 'boss', { phase: 'beat', pts: left.map((o) => ({ x: o.cx, y: o.cy })) });
 }
 
 function roar(world, heart) {
   const b = world.boss, team = world.teams[RIVAL];
   b.phase++;
-  const [boon] = rollBoons(world.rng, team, 1, (x) => x.rarity !== 'common' && !x.power);
-  if (boon) applyBoon(world, RIVAL, boon);
+  const [boon] = b.face === 'mirror' ? reflect(world, 1) : rollBoons(world.rng, team, 1, (x) => x.rarity !== 'common' && !x.power);
+  if (boon && b.face !== 'mirror') applyBoon(world, RIVAL, boon);
   b.quakeAt = world.time + BOSS.quakeDelay;
   b.tendrilAt = world.time + 14;
   emit(world, 'boss', { phase: 'roar', stage: b.phase, boon, hx: heart.cx, hy: heart.cy, r: BOSS.quakeRadius, warn: BOSS.quakeDelay });
-  emit(world, 'alert', { msg: 'The First Hunger roars. The ground around its Heart swells.', team: 0, x: heart.cx, y: heart.cy });
+  emit(world, 'alert', { msg: b.face === 'hearts' ? FACES.maw.roar : FACES[b.face].roar, team: 0, x: heart.cx, y: heart.cy });
 }
 
 function quake(world, heart) {
@@ -160,7 +228,12 @@ function quake(world, heart) {
   }
   const at = frame(world);
   const foe = world.map.starts[0];
-  const units = spawnGroup(world, BOSS.waves[world.boss.phase - 1], at(5), { x: foe.x, y: foe.y });
+  const stage = world.boss.phase, best = {};
+  if (world.boss.face === 'mirror') {
+    const mine = [...world.units.values()].filter((u) => u.team === 0).sort((p, q) => worth(q.kind) - worth(p.kind)).slice(0, MIRROR.bodies[stage - 1]);
+    for (const u of mine) best[u.kind] = (best[u.kind] ?? 0) + 1;
+  }
+  const units = spawnGroup(world, Object.keys(best).length ? best : BOSS.waves[stage - 1], at(5), { x: foe.x, y: foe.y });
   emit(world, 'boss', { phase: 'quake', stage: world.boss.phase, hx: heart.cx, hy: heart.cy, r, spawned: units.length });
 }
 
@@ -226,8 +299,10 @@ export function stepBoss(world, dt) {
   if (!b) return;
   const heart = world.buildings.get(world.teams[RIVAL].heartId);
   if (!heart) return;
-  const next = BOSS.thresholds[b.phase];
+  const next = b.sealed ? undefined : b.marks[b.phase];
   if (next !== undefined && !b.quakeAt && heart.hp < heart.maxHp * next) roar(world, heart);
   if (b.quakeAt && world.time >= b.quakeAt) { b.quakeAt = 0; quake(world, heart); }
-  stepTendrils(world, heart);
+  if (b.face === 'mirror') stepMirror(world, heart);
+  else if (b.face === 'hearts') stepHearts(world, heart);
+  if (b.face !== 'mirror') stepTendrils(world, heart);
 }

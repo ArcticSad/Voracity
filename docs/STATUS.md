@@ -8,8 +8,10 @@ From play feedback: too fleshy, cards too plain, veins laid oddly, battles over 
 - [x] One or two stops between every pair of battles; Codons, Gene Markets, plasmids, vials, splicing, vaults, rests, Tales
 - [x] Throes: failing Hearts clench and birth a last brood, so a won clash is not yet a won battle
 - [x] Laws of the ground: nine rules a region can have, one of them a race for Omens that wins the battle
+- [x] Three faces of the First Hunger (src/config/faces.js, src/sim/boss.js; `?quick=1&face=maw|mirror|hearts` opens one)
+- [x] Echoing halls (openEchoes/askEcho in src/meta/run.js)
 - [x] Lineage marks on every body (src/render/models/growths.js; look at them with scripts/marks.mjs)
-- [x] Rivals with voices; 29 Deeds that pay essence once
+- [x] Rivals with voices; 31 Deeds that pay essence once
 - [x] Genetic look: strands in the world, drawn gene art on every card, strain, memory gene and Codex entry
 - [x] Lineage traits, Chimeras, Omens, Depths, rival traits, a fourth strain (the Unwritten), the Tangled Strand puzzle
 

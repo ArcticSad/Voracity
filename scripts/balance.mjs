@@ -17,6 +17,10 @@ const one = (j) => new Promise((ok) => {
 await Promise.all(Array.from({ length: procs }, async () => { while (jobs.length) await one(jobs.shift()); }));
 const med = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
 const min = (s) => (s == null ? '-' : (s / 60).toFixed(1));
+if (layers.includes(5)) for (const f of ['maw', 'mirror', 'hearts']) {
+  const g = out.filter((r) => r.l === 5 && r.face === f), d = g.map((r) => +(r.duration / (r.duration > 90 ? 60 : 1)).toFixed(1)).sort((a, b) => a - b);
+  if (g.length) console.log(`  face ${f}: win ${g.filter((r) => r.winner === 0).length} of ${g.length}, minutes ${d.join(' ')}`);
+}
 for (const l of layers) {
   const g = out.filter((r) => r.l === l);
   if (!g.length) continue;

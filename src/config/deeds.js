@@ -34,6 +34,8 @@ export const DEEDS = [
   deed('as_bloomkin', 'Overgrown', 'Digest it as the Bloomkin.', 3, 'carapace', ['sower', 1], (d) => digested(d) && d.run.strain === 'bloomkin'),
   deed('as_silence', 'Without a Sound', 'Digest it as the Silence.', 3, 'mind', ['hollow', 1], (d) => digested(d) && d.run.strain === 'silence'),
   deed('as_unwritten', 'Rewritten', 'Digest it as the Unwritten.', 3, 'bloom', ['changeling', 1], (d) => digested(d) && d.run.strain === 'unwritten'),
+  deed('face_mirror', 'Know Thyself', 'Digest the Mirror.', 4, 'helix', ['changeling', 1], (d) => digested(d) && d.face === 'mirror'),
+  deed('face_hearts', 'Four Hearts Stilled', 'Digest the Many-Hearted.', 4, 'bloom', ['heart', 3], (d) => digested(d) && d.face === 'hearts'),
   deed('bare_handed', 'Bare Handed', 'Digest it carrying no more than 2 plasmids.', 4, 'venom', ['skitter', 1], (d) => digested(d) && (d.run.plasmids ?? []).length <= 2),
   deed('depth_three', 'Pressure', 'Digest it at Depth 3 or deeper.', 5, 'helix', ['mindreaver', 2], (d) => digested(d) && (d.run.depth ?? 0) >= 3),
   deed('depth_eight', 'The Floor of the World', 'Digest it at Depth 8.', 12, 'helix', ['heart', 1], (d) => digested(d) && (d.run.depth ?? 0) >= 8),

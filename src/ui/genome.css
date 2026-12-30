@@ -313,3 +313,6 @@
 .echo-foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 62px; } .echo-foot p { margin: 0; } .echo-foot .turns { font: italic 18px var(--serif); color: #f3dfc4; } .echo-foot .said { font: 14.5px var(--sans); color: #c9b6ae; min-height: 1.4em; margin-top: 3px; }
 #vui .echo-foot .act.primary { padding: 12px 24px; font-size: 17px; background: var(--oxblood-hi); border-color: #c06a50; }
 @media (prefers-reduced-motion: reduce) { .cell .flip { transition: none; } .cell .back i { animation: none; } }
+.seals { font: 13px var(--sans); color: #ffb3c4; display: block; text-align: center; min-height: 0; } .bossbar.sealed .boss-hp i { filter: grayscale(.8) brightness(.7); }
+.toast.face { max-width: 560px; font-size: 15px; line-height: 1.4; padding: 10px 20px; border-color: #ff6fa5; border-width: 1px 1px 1px 4px; background: rgba(38,10,22,.96); color: #ffe6ee; }
+.awaits { font: italic 14px var(--serif) !important; color: #d9b3bd !important; margin: 2px 0 5px !important; cursor: help; } .awaits b { color: #ff8fb4; font-weight: 400; }

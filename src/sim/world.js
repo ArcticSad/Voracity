@@ -126,7 +126,7 @@ export class World {
     if (this.teams[0].heartId) unpackItems(this, 0);
     if (this.teams[1].heartId) {
       applyAffixes(this);
-      if (opts.boss) initBoss(this);
+      if (opts.boss) initBoss(this, opts.face);
     }
     if (opts.hazards !== false) initHazards(this);
     if (opts.omens !== false) initOmens(this);

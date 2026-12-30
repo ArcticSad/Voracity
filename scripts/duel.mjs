@@ -27,7 +27,7 @@ function parseArgs(argv) {
 export const LAYER = { diff: [0.7, 0.85, 1.05, 1.25, 1.5, 1.9], size: [96, 96, 104, 112, 120, 128], boons: [0, 8, 16, 24, 33, 41], rival: [0, 3, 7, 11, 16, 20] };
 export const layerOpts = (l) => ({ diff: LAYER.diff[l], size: LAYER.size[l], boons: LAYER.boons[l], boonsB: LAYER.rival[l], boss: l === 5 });
 
-export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0, boonsB = 0 } = {}) {
+export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = 'rot', diff = 1, diffA = 0, diffB = 0, minutes = 20, rush = false, proxy = false, boss = false, boons = 0, boonsB = 0, face } = {}) {
   // a stand-in human is as good in the first region as in the last
   const skill = [diffA || (proxy ? 1 : diff), diffB || diff];
   // one at a time, so stacking and prerequisites work as in a run
@@ -38,7 +38,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
   };
   const ais = [];
   const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
-  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, boss,
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, boss, face: face ?? ['maw', 'mirror', 'hearts'][seed % 3],
     boons: [evolve(seed * 31 + 5, a, boons), evolve(seed * 53 + 11, b, boonsB)], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
@@ -109,7 +109,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
 
   return {
     seed, biome, a, b,
-    winner: world.winner,
+    face: world.boss?.face, winner: world.winner,
     withered: world.endedBy === 'wither',
     winnerStrain: world.winner < 0 ? 'draw' : [a, b][world.winner],
     duration: +(world.time / 60).toFixed(1),

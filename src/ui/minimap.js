@@ -93,7 +93,7 @@ export function createMinimap(game) {
       const s = Math.max(b.size, b.kind === 'vein' ? 0.7 : 1.6);
       g.fillStyle = teamColor(world, b.team);
       g.fillRect(b.cx - s / 2, b.cy - s / 2, s, s);
-      if (b.kind === 'heart') { g.strokeStyle = '#f3e9d2'; g.lineWidth = 1 / scale * 1.5; g.strokeRect(b.cx - s / 2, b.cy - s / 2, s, s); }
+      if (b.kind === 'heart' || b.kind === 'lesser') { g.strokeStyle = '#f3e9d2'; g.lineWidth = 1 / scale * 1.5; g.strokeRect(b.cx - s / 2, b.cy - s / 2, s, s); }
     }
     for (const u of world.units.values()) {
       if (u.team !== me && (!seen(u.x, u.y, 2) || !perceives(me, u))) continue;
@@ -110,6 +110,12 @@ export function createMinimap(game) {
       const s = 3.4 + (document.body.classList.contains('reduced') ? 0 : Math.sin(now / 260) * 0.6);
       g.fillStyle = OMEN_BY_ID[om.id].color; g.strokeStyle = '#140608'; g.lineWidth = 1.5 / scale;
       g.beginPath(); g.moveTo(om.x, om.y - s); g.lineTo(om.x + s, om.y); g.lineTo(om.x, om.y + s); g.lineTo(om.x - s, om.y); g.closePath(); g.fill(); g.stroke();
+    }
+    // the seals of the Many-Hearted are felt from anywhere
+    if (world.boss?.sealed) for (const b of world.lists.lesser) {
+      const k = document.body.classList.contains('reduced') ? 0.5 : (now / 1400 + b.id * 0.31) % 1;
+      g.fillStyle = '#ff6fa5'; g.beginPath(); g.arc(b.cx, b.cy, 2.2, 0, 7); g.fill();
+      g.strokeStyle = `rgba(255,111,165,${1 - k})`; g.lineWidth = 1.5 / scale; g.beginPath(); g.arc(b.cx, b.cy, 2.2 + k * 6, 0, 7); g.stroke();
     }
     pings = pings.filter((p) => now - p.t < 4000);
     const still = document.body.classList.contains('reduced');

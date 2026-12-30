@@ -544,6 +544,12 @@ export function createHazardFx(ctx, kit) {
       fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 5, [1.3, 0.12, 0.05], 0.7);
       fx.dustSkirt(e.hx, e.hy, 4, [0.16, 0.07, 0.05], 12);
       shake(0.8, e.hx, e.hy);
+    } else if (e.phase === 'seal') {
+      fissure(e.hx, e.hy, e.r, e.warn, e.warn);
+      fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 5, [1.3, 0.12, 0.05], 0.7);
+      shake(0.9, e.hx, e.hy);
+    } else if (e.phase === 'rise' || e.phase === 'beat') {
+      for (const p of e.pts) { fx.flash(p.x, ground(p.x, p.y) + 1.2, p.y, 3, e.phase === 'rise' ? [0.7, 0.9, 1.3] : [1.2, 0.15, 0.25], 0.6); fx.dustSkirt(p.x, p.y, 2.4, [0.22, 0.1, 0.12], 16); decal('blood', p.x, p.y, 1.8); }
     } else if (e.phase === 'quake') {
       fx.power('quake', e.hx, e.hy, e.r);
       fx.dustSkirt(e.hx, e.hy, e.r, [0.34, 0.2, 0.12], 60);

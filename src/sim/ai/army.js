@@ -188,6 +188,11 @@ export class Army {
   }
 
   pickTarget(from) {
+    // nothing reaches a sealed Heart: first the ones that keep it
+    if (this.team === 0 && this.world.boss?.sealed) {
+      const [l] = this.world.lists.lesser.map((b) => ({ x: b.cx, y: b.cy, id: b.id, d: dist(b.cx, b.cy, from.x, from.y) })).sort((a, b) => a.d - b.d);
+      if (l) return l;
+    }
     if (this.allIn) {
       const h = [...this.seenOrgans.values()].find((o) => o.kind === 'heart');
       return h ? { x: h.x, y: h.y, id: h.id } : { x: this.foe.x, y: this.foe.y };

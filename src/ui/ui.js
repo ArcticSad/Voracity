@@ -1,4 +1,5 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import { FACES } from '../config/faces.js';
 import { traitsOf } from '../config/boons.js';
 import { MARK_TEXT } from './genecard.js';
 import { GENE } from '../render/geneart.js';
@@ -98,10 +99,10 @@ export function createUI(game) {
       t.dataset.msg = msg;
       t._names = [msg];
       toasts.append(t);
-      while (toasts.children.length > 2) (toasts.querySelector('.toast:not(.trait)') ?? toasts.firstChild).remove();
+      while (toasts.children.length > 2) (toasts.querySelector('.toast:not(.trait):not(.face)') ?? toasts.firstChild).remove();
     }
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm epoch' ? 6000 : cls === 'trait' ? 7000 : cls === 'alarm' ? 3000 : 2200);
+    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm epoch' ? 6000 : cls === 'trait' ? 7000 : cls === 'face' ? 14000 : cls === 'alarm' ? 3000 : 2200);
   }
 
   function alert(x, y, msg) {
@@ -164,6 +165,8 @@ export function createUI(game) {
     rivalSeen = world.teams[1]?.boons.length || 0;
     traitsSeen = new Set(); readTraits(world, true);
     toasts.replaceChildren();
+    const face = FACES[world.boss?.face];
+    if (face) toast(`${face.name}. ${face.desc}`, 'face');
     overlay_.reset();
     boons.close();
     selection.node._sig = null;

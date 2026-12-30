@@ -8,6 +8,7 @@ import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
 import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
 import { depthEffects } from '../config/depths.js';
+import { FACES, FACE_IDS } from '../config/faces.js';
 import { newTangle, turned, spent, prizeOf } from '../config/tangle.js';
 import { mulberry32 } from '../sim/util.js';
 
@@ -149,7 +150,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
       node.name = pick(rng, free.length ? free : PLACES[node.type]);
     } else do node.name = `${pick(rng, NAME_A)} ${pick(rng, NAME_B[node.biome])}`; while (names.has(node.name));
     names.add(node.name);
-    if (node.type === 'boss') node.name = 'The Maw of the First Hunger';
+    if (node.type === 'boss') { node.face = FACE_IDS[mulberry32((node.seed ^ 0x46414345) >>> 0)() * 3 | 0]; node.name = FACES[node.face].place; }
     node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0) + (node.type === 'boss' && deep.boss ? 2 : 0));
     if (node.type === 'elite') node.affixes = rollAffixes(node.seed, (l >= 4 ? 2 : 1) + deep.affix);
     else if (node.type === 'boss' && deep.boss) node.affixes = rollAffixes(node.seed, 2);
@@ -338,7 +339,7 @@ export function battleConfig(run, node) {
     boons: [[...run.boons], [...node.rivalBoons, ...extra]],
     aiTeams: [1],
     affixes: [...(node.affixes ?? [])],
-    boss: node.type === 'boss', law: node.law ?? null,
+    boss: node.type === 'boss', face: node.face, law: node.law ?? null,
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
     perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls + (STRAINS[run.strain]?.rerolls ?? 0), banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, adds: fx.adds, flags: fx.flags } },

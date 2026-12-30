@@ -1,7 +1,7 @@
 // What is known of the rival mind: a small left-column panel, the boss's health bar, and wave warnings.
 import { el, btn, text, toggle, show, width, keyed } from './dom.js';
 import { BUILDINGS, UNITS, BOONS, STRAINS } from './cfg.js';
-import { BOSS } from '../sim/boss.js';
+import { FACES } from '../config/faces.js';
 import { findWave, compass } from './advice.js';
 import { sigil } from './icons.js';
 import { readPref, writePref } from './prefs.js';
@@ -12,8 +12,8 @@ export function createRival(game) {
   const head = btn('r-head', () => { open = !open; writePref('hud', { ...readPref('hud'), rival: open }); update(); }, mark, el('span', 'r-name', title, sub));
   const node = el('section', 'rival panel', head, body);
 
-  const bossFill = el('i'), bossBar = el('div', 'boss-hp', bossFill, BOSS.thresholds.map((t) => el('s', { style: `left:${t * 100}%` })));
-  const bossNode = el('div', { class: 'bossbar', hidden: true, role: 'status' }, el('b', null, 'The First Hunger'), bossBar);
+  const bossFill = el('i'), bossBar = el('div', 'boss-hp', bossFill), bossName = el('b', null, 'The First Hunger'), bossSeal = el('span', 'seals');
+  const bossNode = el('div', { class: 'bossbar', hidden: true, role: 'status' }, bossName, bossBar, bossSeal);
 
   let world = null, known, scanAt = -1, warnAt = -99, wave = null, bossSeen = false;
   const me = () => game.local || 0;
@@ -22,6 +22,10 @@ export function createRival(game) {
     world = w;
     known = { organs: new Set(), units: new Set() };
     scanAt = -1; warnAt = -99; wave = null; bossSeen = false;
+    if (w?.boss) {
+      text(bossName, FACES[w.boss.face].name);
+      bossBar.replaceChildren(bossFill, ...w.boss.marks.map((t) => el('s', { style: `left:${t * 100}%` })));
+    }
     node._strain = null; body._sig = null;
   }
 
@@ -74,10 +78,11 @@ export function createRival(game) {
       ]);
     }
     const heart = w.buildings.get(team.heartId);
-    if (w.boss && heart) bossSeen ||= w.vis[me()][Math.floor(heart.cy) * w.W + Math.floor(heart.cx)] >= 1;
+    if (w.boss && heart) bossSeen ||= w.boss.sealed > 0 || w.vis[me()][Math.floor(heart.cy) * w.W + Math.floor(heart.cx)] >= 1;
     const boss = !!w.boss && bossSeen;
     show(bossNode, boss);
     toggle(document.body, 'has-boss', boss);
+    if (boss) { bossNode.classList.toggle('sealed', !!w.boss.sealed); text(bossSeal, w.boss.sealed ? `Sealed: ${w.boss.sealed} Lesser Heart${w.boss.sealed === 1 ? '' : 's'} still beat${w.boss.sealed === 1 ? 's' : ''}` : ''); }
     if (boss) width(bossFill, heart ? heart.hp / heart.maxHp : 0);
   }
 

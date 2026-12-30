@@ -2,6 +2,8 @@
 import { World, DT } from './sim/world.js';
 import { spawnUnit } from './sim/units.js';
 import { addBuilding, killBuilding } from './sim/build.js';
+import { mulberry32 } from './sim/util.js';
+import { rollBoons } from './config/boons.js';
 import { createEngine } from './render/engine.js';
 import { CameraRig } from './render/cameraRig.js';
 import { createTerrain } from './render/terrain.js';
@@ -99,7 +101,7 @@ export class Game {
       this.autoplaying = params.get('auto') === '1';
       await this.startQuick({
         biome: params.get('biome') || undefined, strain: params.get('strain') || undefined,
-        rival: params.get('rival') || undefined, law: params.get('law'), seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+        rival: params.get('rival') || undefined, law: params.get('law'), face: params.get('face'), seed: params.has('seed') ? Number(params.get('seed')) : undefined,
       });
       if (params.has('skip')) await this.skipTo(Number(params.get('skip')));
     } else {
@@ -353,7 +355,7 @@ export class Game {
         if (!run.quick) { recordRun(run, false); clearRun(); }
       }
     }
-    if (!run.quick) s.result.deeds = recordDeeds({ won, type: s.node.type, law: s.node.law, endedBy: world.endedBy, time: world.time, stats: s.result.stats, hungers: reached, throes: world.buildings.get(team.heartId)?.throes ?? 0, run }).map((d) => d.id);
+    if (!run.quick) s.result.deeds = recordDeeds({ won, type: s.node.type, law: s.node.law, face: s.node.face, endedBy: world.endedBy, time: world.time, stats: s.result.stats, hungers: reached, throes: world.buildings.get(team.heartId)?.throes ?? 0, run }).map((d) => d.id);
     s.result.essence = earned.filter((e) => e[1]);
     s.result.essenceTotal = loadMeta().essence;
     this.controls.cancel();
@@ -599,11 +601,17 @@ export class Game {
   }
 
   // ---------- debug / test helpers ----------
-  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory, law = null } = {}) {
+  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory, law = null, face = null } = {}) {
     const run = newRun(seed, strain, memory);
     run.quick = true;
     const node = run.nodes[0];
     Object.assign(node, { biome, rival, seed, law, type: 'battle', size: 96, rivalBoons: [] });
+    // ?face=mirror goes straight to the end, with the evolutions a run would have brought
+    if (face) {
+      Object.assign(node, { face, type: 'boss', biome: 'caldera', rival: 'hunger', size: 128, difficulty: 1.9 });
+      const rng = mulberry32(seed), team = { boons: run.boons, strain };
+      for (let i = 0; i < 30; i++) run.boons.push(...rollBoons(rng, team, 1));
+    }
     if (difficulty) node.difficulty = difficulty;
     this.run = run;
     await this.startBattle(node);

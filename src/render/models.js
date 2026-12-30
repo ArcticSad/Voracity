@@ -48,7 +48,8 @@ export function getUnitModel(kind) {
 
 export function getBuildingModel(kind) {
   return memo('b:' + kind, () => {
-    const m = withLod(ORGAN_BUILDERS[kind] || ORGAN_BUILDERS.polyp);
+    const m = withLod(ORGAN_BUILDERS[kind === 'lesser' ? 'heart' : kind] || ORGAN_BUILDERS.polyp);
+    if (kind === 'lesser') m.geometry.scale(0.62, 0.62, 0.62);
     m.geometry.computeBoundingBox();
     return { kind, ...m, height: Math.max(m.geometry.boundingBox.max.y, m.head ? (m.headY + 0.8) : 0) };
   });
