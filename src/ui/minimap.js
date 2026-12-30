@@ -111,6 +111,9 @@ export function createMinimap(game) {
       g.fillStyle = OMEN_BY_ID[om.id].color; g.strokeStyle = '#140608'; g.lineWidth = 1.5 / scale;
       g.beginPath(); g.moveTo(om.x, om.y - s); g.lineTo(om.x + s, om.y); g.lineTo(om.x, om.y + s); g.lineTo(om.x - s, om.y); g.closePath(); g.fill(); g.stroke();
     }
+    // a champion is felt from anywhere
+    const lord = world.champion?.phase === 'here' ? world.champion.unit : null;
+    if (lord && !lord.dead) { g.fillStyle = '#ff4a3a'; g.strokeStyle = '#ffe7a3'; g.lineWidth = 1.5 / scale; g.beginPath(); g.arc(lord.x, lord.y, 2.8, 0, 7); g.fill(); g.stroke(); }
     // the seals of the Many-Hearted are felt from anywhere
     if (world.boss?.sealed) for (const b of world.lists.lesser) {
       const k = document.body.classList.contains('reduced') ? 0.5 : (now / 1400 + b.id * 0.31) % 1;

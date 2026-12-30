@@ -29,6 +29,7 @@ export const DEEDS = [
   deed('crowned', 'Crowned Thrice', 'Carry 3 apex evolutions.', 3, 'carapace', ['behemoth', 1], (d) => of(d.run, 'apex') >= 3),
   deed('ring_bearer', 'Rings on Every Finger', 'Carry 7 plasmids.', 3, 'mind', ['~orb', 1], (d) => (d.run.plasmids ?? []).length >= 7),
   deed('hoarder', 'Loose Letters', 'Hold 400 Codons.', 2, 'carapace', ['ventricle', 1], (d) => (d.run.codons ?? 0) >= 400),
+  deed('champion', 'Second in Command', 'Kill a rival\'s champion.', 2, 'venom', ['ravager', 1], (d) => d.won && d.stats.champions > 0),
   deed('devoured', 'Voracity', 'Digest the First Hunger.', 4, 'swarm', ['behemoth', 3], digested),
   deed('as_choir', 'Sung to Sleep', 'Digest it as the Choir.', 3, 'swarm', ['cantor', 1], (d) => digested(d) && d.run.strain === 'choir'),
   deed('as_bloomkin', 'Overgrown', 'Digest it as the Bloomkin.', 3, 'carapace', ['sower', 1], (d) => digested(d) && d.run.strain === 'bloomkin'),

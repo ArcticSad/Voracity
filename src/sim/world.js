@@ -13,6 +13,7 @@ import { initProjectiles, stepProjectiles } from './projectiles.js';
 import { stepTurrets } from './combat.js';
 import { usePower, stepPowers } from './powers.js';
 import { initHazards, stepHazards } from './hazards.js';
+import { initChampion, stepChampion } from './champion.js';
 import { initBoss, applyAffixes, unpackItems, stepBoss } from './boss.js';
 import { stepThroes } from './throes.js';
 import * as build from './build.js';
@@ -127,6 +128,7 @@ export class World {
     if (this.teams[1].heartId) {
       applyAffixes(this);
       if (opts.boss) initBoss(this, opts.face);
+      if (opts.champion) initChampion(this, opts.champion);
     }
     if (opts.hazards !== false) initHazards(this);
     if (opts.omens !== false) initOmens(this);
@@ -209,6 +211,7 @@ export class World {
     stepPowers(this, DT);
     stepHazards(this, DT);
     stepBoss(this, DT);
+    stepChampion(this, DT);
     stepThroes(this);
     stepOmens(this, DT);
     stepProjectiles(this, DT);

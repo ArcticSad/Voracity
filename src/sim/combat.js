@@ -1,4 +1,5 @@
 // Damage, death, vision, target acquisition and turrets.
+import { CHAMPION } from '../config/champions.js';
 import { UNITS, HEART_COAT } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RI } from '../config/resources.js';
@@ -152,6 +153,7 @@ export function damageUnit(world, u, dmg, src, opts) {
   if (src?.kind === 'hazard' && has(own, 'native')) return 0;
   dmg *= prowess(world, src);
   if (src?.kind === 'hazard') dmg *= mul(own, 'hazard.dmg');
+  if (u.gift === 'plated') dmg *= CHAMPION.plated;
   if (world.time - (u.movedAt ?? -9) > 2 && has(own, 'stonestill')) dmg *= 0.75;
   if (src?.maxHp && !isBuilding(src) && src.team < 2 && u.hp < u.maxHp * 0.35 && has(world.teams[src.team], 'mercy')) dmg *= 1.45;
   const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u, src);

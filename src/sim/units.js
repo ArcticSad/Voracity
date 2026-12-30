@@ -1,4 +1,5 @@
 // Unit behaviour, movement, formations and commands.
+import { CHAMPION } from '../config/champions.js';
 import { UNITS, NEUTRAL_AGGRO, NEUTRAL_LEASH } from '../config/units.js';
 import { has } from './mods.js';
 import { emit } from './util.js';
@@ -270,6 +271,7 @@ function attack(world, u, def, st, t) {
   let dmg = st.dmg;
   if (has(team, 'homecreep') && world.creep?.[Math.floor(u.y) * world.W + Math.floor(u.x)] === u.team + 1) dmg *= 1.15;
   dmg = strikeDamage(world, u, def, t, dmg);
+  if (u.grand) dmg *= CHAMPION.dmg;
   const tx = isBuilding(t) ? t.cx : t.x, ty = isBuilding(t) ? t.cy : t.y;
   emit(world, 'attack', { id: u.id, kind: u.kind, x: u.x, y: u.y, tx, ty, team: u.team });
   if (def.shout) shout(world, u, def, t, dmg);

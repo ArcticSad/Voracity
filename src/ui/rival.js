@@ -79,6 +79,13 @@ export function createRival(game) {
     }
     const heart = w.buildings.get(team.heartId);
     if (w.boss && heart) bossSeen ||= w.boss.sealed > 0 || w.vis[me()][Math.floor(heart.cy) * w.W + Math.floor(heart.cx)] >= 1;
+    const lord = w.champion?.phase === 'here' && !w.champion.unit.dead ? w.champion.unit : null;
+    if (lord && !w.boss) {
+      text(bossName, w.champion.def.name); text(bossSeal, w.champion.def.desc);
+      show(bossNode, true); toggle(document.body, 'has-boss', true);
+      width(bossFill, lord.hp / lord.maxHp);
+      return;
+    }
     const boss = !!w.boss && bossSeen;
     show(bossNode, boss);
     toggle(document.body, 'has-boss', boss);

@@ -287,7 +287,7 @@
 .region .law { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #ffd25e; background: #ffd25e12; } .region .law b { font: 18px var(--serif); color: #ffe7a3; } .region .law p { margin: 2px 0 0; }
 .node .nlaw { display: block; font: italic 12.5px var(--serif); color: #ffd98a; text-shadow: 0 1px 4px #000; }
 .race { padding: 8px 12px; margin-bottom: 8px; display: grid; gap: 4px; font: 13px var(--sans); border-left: 3px solid #ffd25e; } .race[hidden] { display: none; } .race b { font: 16px var(--serif); color: #ffe7a3; } .race > div { display: flex; justify-content: space-between; align-items: center; }
-.pips { display: flex; gap: 5px; } .pips i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pip); opacity: .45; } .pips i.on { background: var(--pip); opacity: 1; box-shadow: 0 0 8px var(--pip); }
+.race .pips { display: flex; gap: 5px; } .race .pips i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pip); opacity: .45; } .race .pips i.on { background: var(--pip); opacity: 1; box-shadow: 0 0 8px var(--pip); }
 .voice { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: 560px; padding: 9px 20px 10px 10px; pointer-events: none; background: linear-gradient(90deg, rgba(14,5,9,.94) 70%, rgba(14,5,9,.7)); border-left: 3px solid var(--voice); border-radius: 4px; }
 .voice[hidden] { display: none; } .voice.in { animation: speak 6.5s both; } .v-mark svg { width: 40px; height: 40px; display: block; }
 .voice b { display: block; font: 13px var(--sans); color: var(--voice); } .voice q { font: italic 19px/1.25 var(--serif); color: #f6e9da; }
@@ -314,7 +314,7 @@
 .echo-foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 62px; } .echo-foot p { margin: 0; } .echo-foot .turns { font: italic 18px var(--serif); color: #f3dfc4; } .echo-foot .said { font: 14.5px var(--sans); color: #c9b6ae; min-height: 1.4em; margin-top: 3px; }
 #vui .echo-foot .act.primary { padding: 12px 24px; font-size: 17px; background: var(--oxblood-hi); border-color: #c06a50; }
 @media (prefers-reduced-motion: reduce) { .cell .flip { transition: none; } .cell .back i { animation: none; } }
-.seals { font: 13px var(--sans); color: #ffb3c4; display: block; text-align: center; min-height: 0; } .bossbar.sealed .boss-hp i { filter: grayscale(.8) brightness(.7); }
+.seals { margin-top: 4px; text-shadow: 0 1px 2px #000, 0 0 6px #000; font: 13px var(--sans); color: #ffd3dc; display: block; text-align: center; min-height: 0; } .bossbar.sealed .boss-hp i { filter: grayscale(.8) brightness(.7); }
 .toast.face { max-width: 560px; font-size: 15px; line-height: 1.4; padding: 10px 20px; border-color: #ff6fa5; border-width: 1px 1px 1px 4px; background: rgba(38,10,22,.96); color: #ffe6ee; }
 .awaits { font: italic 14px var(--serif) !important; color: #d9b3bd !important; margin: 2px 0 5px !important; cursor: help; } .awaits b { color: #ff8fb4; font-weight: 400; }
 @media (max-width: 1500px) { .mem-info { width: 236px; padding: 16px; } .locus span { font-size: 14px; } #vui .locus { gap: 10px; } }

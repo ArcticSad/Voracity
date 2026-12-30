@@ -114,12 +114,13 @@ export function createAudio(opts = {}) {
       case 'hazard': return e.breach ? 'worm_breach' : e.phase === 'warn' ? (e.kind === 'crossing' ? 'omen_warn' : `hazard_${e.kind === 'whiteout' ? 'bonewind' : e.kind}_warn`) : e.phase === 'strike' ? (e.kind === 'crossing' ? 'power_replicate' : `hazard_${e.kind === 'whiteout' ? 'bonewind' : e.kind}`) : e.type;
       case 'boss': return e.phase === 'roar' || e.phase === 'seal' ? 'boss_roar' : e.phase === 'rise' || e.phase === 'beat' ? 'power_replicate' : e.phase === 'tendril-warn' ? 'power_quake' : e.phase === 'quake' || e.phase === 'tendril' ? 'boom' : e.type;
       case 'throes': return 'throes';
+      case 'champion': return e.phase === 'rise' ? 'boss_roar' : 'omen_ours';
       case 'omen': return e.phase === 'warn' ? 'omen_warn' : e.phase === 'claimed' ? (e.team === 0 ? 'omen_ours' : 'omen_theirs') : 'omen_open';
       case 'gameover': return e.winner === 0 ? 'win' : 'lose';
       default: return e.type;
     }
   }
-  const GLOBAL = new Set(['milestone', 'offer', 'evolved', 'alert', 'heartHit', 'reject', 'gameover', 'omen', 'throes']);
+  const GLOBAL = new Set(['milestone', 'offer', 'evolved', 'alert', 'heartHit', 'reject', 'gameover', 'omen', 'throes', 'champion']);
   // events that are feedback for one team only
   const OWN_ONLY = new Set(['milestone', 'offer', 'evolved', 'alert', 'reject', 'heartHit']);
 

@@ -17,7 +17,7 @@ describe('deeds', () => {
     const swarm = BOONS.filter((b) => b.family === 'swarm' && !b.cross).slice(0, 10).map((b) => b.id), by = (r) => BOONS.filter((b) => b.rarity === r).map((b) => b.id);
     const six = ['swarm', 'carapace', 'venom', 'mind', 'bloom', 'helix'].map((f) => BOONS.find((b) => b.family === f).id);
     const seen = new Set([
-      facts({ type: 'elite', time: 600 }), facts({ time: 1700 }, {}, { unitsLost: 3 }), facts({ endedBy: 'omens', throes: 2, hungers: 9 }, {}, { kills: 400, organsKilled: 90, alphaKills: 1, hatchedT3: 7, omens: 4 }),
+      facts({ type: 'elite', time: 600 }), facts({ time: 1700 }, {}, { unitsLost: 3 }), facts({ endedBy: 'omens', throes: 2, hungers: 9 }, {}, { kills: 400, organsKilled: 90, alphaKills: 1, champions: 1, hatchedT3: 7, omens: 4 }),
       facts({}, { boons: swarm }), facts({}, { boons: six }), facts({}, { boons: by('chimera').slice(0, 3), codons: 500, plasmids: Array(7).fill('x') }), facts({}, { boons: by('apex').slice(0, 3) }),
       facts({ type: 'boss', face: 'mirror' }), facts({ type: 'boss', face: 'hearts' }),
       ...['choir', 'bloomkin', 'silence', 'unwritten'].map((strain) => facts({ type: 'boss' }, { strain, depth: 8 })),

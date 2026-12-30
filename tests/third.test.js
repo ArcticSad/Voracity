@@ -5,6 +5,7 @@ import { newRun, battleConfig } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
+import { CHAMPIONS, CHAMPION } from '../src/config/champions.js';
 import { RI } from '../src/config/resources.js';
 import { traitsOf } from '../src/config/boons.js';
 const world = (...boons) => flatWorld({ hazards: false, omens: false, boons: [boons, []] });
@@ -48,5 +49,34 @@ describe('third generation evolutions', () => {
     const a = spawnUnit(w, 0, 'behemoth', 40, 40), b = spawnUnit(w, 1, 'behemoth', 50, 40);
     expect(mul(w.teams[0], 'omen.claim')).toBeCloseTo(1.25 * mul(w.teams[1], 'omen.claim'));
     expect(damageUnit(w, a, 100, land)).toBeLessThan(damageUnit(w, b, 100, land) * 0.75);
+  });
+});
+
+describe('champions', () => {
+  const at = (id) => {
+    const w = flatWorld({ hazards: false, omens: false, champion: { id, front: 2 } });
+    w.time = 700;
+    w.step();
+    return { w, u: w.champion.unit };
+  };
+  it('every one rises large, keeps its size through a new evolution, and heads for the Heart', () => {
+    for (const c of CHAMPIONS) {
+      const { w, u } = at(c.id), t = w.teams[1];
+      expect(u.maxHp).toBeGreaterThan(1200);
+      const was = u.maxHp;
+      recompute(w, t.id);
+      expect(u.maxHp).toBeCloseTo(was);
+      const heart = w.buildings.get(w.teams[0].heartId), far = Math.hypot(u.x - heart.cx, u.y - heart.cy);
+      for (let i = 0; i < 100; i++) w.step();
+      expect(Math.hypot(u.x - heart.cx, u.y - heart.cy)).toBeLessThan(far);
+    }
+  });
+  it('pays once for its death', () => {
+    const { w, u } = at('ninth_wall'), t = w.teams[0], picks = t.picks.length;
+    killUnit(w, u, { team: 0, kind: 'x' });
+    for (let i = 0; i < 40; i++) w.step();
+    expect(t.stats.codons).toBe(CHAMPION.prize);
+    expect(t.picks.length).toBe(picks + 1);
+    expect(w.champion.phase).toBe('dead');
   });
 });

@@ -101,7 +101,7 @@ export class Game {
       this.autoplaying = params.get('auto') === '1';
       await this.startQuick({
         biome: params.get('biome') || undefined, strain: params.get('strain') || undefined,
-        rival: params.get('rival') || undefined, law: params.get('law'), face: params.get('face'), seed: params.has('seed') ? Number(params.get('seed')) : undefined,
+        rival: params.get('rival') || undefined, law: params.get('law'), face: params.get('face'), champion: params.get('champion'), seed: params.has('seed') ? Number(params.get('seed')) : undefined,
       });
       if (params.has('skip')) await this.skipTo(Number(params.get('skip')));
     } else {
@@ -601,7 +601,7 @@ export class Game {
   }
 
   // ---------- debug / test helpers ----------
-  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory, law = null, face = null } = {}) {
+  async startQuick({ biome = 'dunes', strain = 'choir', rival = 'rot', seed = 7, difficulty, memory, law = null, face = null, champion = null } = {}) {
     const run = newRun(seed, strain, memory);
     run.quick = true;
     const node = run.nodes[0];
@@ -612,6 +612,7 @@ export class Game {
       const rng = mulberry32(seed), team = { boons: run.boons, strain };
       for (let i = 0; i < 30; i++) run.boons.push(...rollBoons(rng, team, 1));
     }
+    if (champion) node.champion = champion; else delete node.champion;
     if (difficulty) node.difficulty = difficulty;
     this.run = run;
     await this.startBattle(node);

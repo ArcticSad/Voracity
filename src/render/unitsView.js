@@ -1,4 +1,5 @@
 // Draws all units: one instanced pool per kind, limb animation in the vertex shader, body motion here.
+import { CHAMPION } from '../config/champions.js';
 import * as THREE from 'three';
 import { UNITS } from '../config/units.js';
 import { getUnitModel } from './models.js';
@@ -158,7 +159,7 @@ export function createUnitsView(ctx, world) {
       const dist = Math.hypot(x - st.x, y - st.y);
       st.x = x; st.y = y;
       const radius = UNITS[u.kind]?.radius ?? 0.5;
-      const size = model.scale * (0.92 + ((u.id * 0.3819) % 1) * 0.16) * (1 + 0.045 * (u.pages ?? 0));
+      const size = model.scale * (0.92 + ((u.id * 0.3819) % 1) * 0.16) * (1 + 0.045 * (u.pages ?? 0)) * (u.grand ? CHAMPION.size[u.kind] ?? 2 : 1);
       // one gait cycle covers four stride amplitudes, so planted feet hold the ground
       st.phase = (st.phase + dist / (Math.max(0.08, model.gait[0]) * size * 4)) % 1000;
       const walking = dt > 0 && dist / dt > 0.25 ? 1 : u.moving ? 0.7 : 0;

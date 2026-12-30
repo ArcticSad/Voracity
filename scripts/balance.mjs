@@ -9,7 +9,7 @@ const mine = ['choir', 'bloomkin', 'silence', 'unwritten'], theirs = ['rot', 'gl
 const jobs = layers.flatMap((l) => Array.from({ length: games }, (_, i) => ({ l, seed: from + i + l * 100, i })));
 const out = [];
 const one = (j) => new Promise((ok) => {
-  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 4], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
+  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, ...(process.argv.includes('--lords') ? ['--lords'] : []), '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 4], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
   let s = '', err = '';
   p.stdout.on('data', (d) => (s += d)); p.stderr.on('data', (d) => (err += d));
   p.on('close', () => { try { out.push({ l: j.l, ...JSON.parse(s) }); } catch { console.log('failed', j, err.slice(0, 300)); } ok(); });
@@ -21,6 +21,7 @@ if (layers.includes(5)) for (const f of ['maw', 'mirror', 'hearts']) {
   const g = out.filter((r) => r.l === 5 && r.face === f), d = g.map((r) => +(r.duration / (r.duration > 90 ? 60 : 1)).toFixed(1)).sort((a, b) => a - b);
   if (g.length) console.log(`  face ${f}: win ${g.filter((r) => r.winner === 0).length} of ${g.length}, minutes ${d.join(' ')}`);
 }
+if (process.argv.includes('--lords')) console.log('  champions', JSON.stringify(out.reduce((o, r) => ((o[r.lord] = (o[r.lord] ?? 0) + 1), o), {})));
 for (const l of layers) {
   const g = out.filter((r) => r.l === l);
   if (!g.length) continue;

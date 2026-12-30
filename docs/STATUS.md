@@ -8,6 +8,10 @@ From play feedback: too fleshy, cards too plain, veins laid oddly, battles over 
 - [x] One or two stops between every pair of battles; Codons, Gene Markets, plasmids, vials, splicing, vaults, rests, Tales
 - [x] Throes: failing Hearts clench and birth a last brood, so a won clash is not yet a won battle
 - [x] Laws of the ground: nine rules a region can have, one of them a race for Omens that wins the battle
+- [x] Champions: eight named bodies, `src/config/champions.js` and `src/sim/champion.js` (`?champion=ash_king`, `balance.mjs --lords`)
+- [x] Ancestral Memory: a seventh chromosome, the Land (56 genes)
+- [x] The Gene Market sells something wrapped; 8 more plasmids, 4 more vials
+- [x] Ten third-generation evolutions; eight more encounters and two that come back
 - [x] The Coiled Reef and the Cold Archive, with hazards Crossing Over and Whiteout
 - [x] Three faces of the First Hunger (src/config/faces.js, src/sim/boss.js; `?quick=1&face=maw|mirror|hearts` opens one)
 - [x] Echoing halls (openEchoes/askEcho in src/meta/run.js)

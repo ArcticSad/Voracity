@@ -3,6 +3,7 @@ import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS, STRAINS } from '../config/strains.js';
 import { LAWS } from '../config/laws.js';
+import { CHAMPIONS } from '../config/champions.js';
 import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
@@ -72,6 +73,13 @@ function rollLaw(seed, near) {
 function rollAffixes(seed, n) {
   const rng = mulberry32((seed ^ 0x41464658) >>> 0), pool = AFFIXES.map((a) => a.id);
   return Array.from({ length: n }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+}
+
+/** Every entrenched rival has a champion, and from the third front some others do too. */
+function rollChampion(node) {
+  const rng = mulberry32((node.seed ^ 0x4348) >>> 0);
+  if (node.type !== 'elite' && !(node.type === 'battle' && node.front >= 2 && rng() < 0.4)) return null;
+  return CHAMPIONS[Math.floor(rng() * CHAMPIONS.length)].id;
 }
 
 /** The path: a front, one or two stops where nobody fights, the next front, and so on. */
@@ -154,6 +162,8 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
     names.add(node.name);
     if (node.type === 'boss') { node.face = FACE_IDS[mulberry32((node.seed ^ 0x46414345) >>> 0)() * 3 | 0]; node.name = FACES[node.face].place; }
     node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0) + (node.type === 'boss' && deep.boss ? 2 : 0));
+    const lord = rollChampion({ ...node, front: l });
+    if (lord) node.champion = lord;
     if (node.type === 'elite') node.affixes = rollAffixes(node.seed, (l >= 4 ? 2 : 1) + deep.affix);
     else if (node.type === 'boss' && deep.boss) node.affixes = rollAffixes(node.seed, 2);
 
@@ -341,6 +351,7 @@ export function battleConfig(run, node) {
     boons: [[...run.boons], [...node.rivalBoons, ...extra]],
     aiTeams: [1],
     affixes: [...(node.affixes ?? [])],
+    champion: node.champion ? { id: node.champion, front: frontOf(node) } : null,
     boss: node.type === 'boss', face: node.face, law: node.law ?? null,
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,

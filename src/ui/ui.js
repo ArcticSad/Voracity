@@ -1,4 +1,5 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import { CHAMPION, CHAMPION_BY_ID } from '../config/champions.js';
 import { FACES } from '../config/faces.js';
 import { traitsOf } from '../config/boons.js';
 import { MARK_TEXT } from './genecard.js';
@@ -246,6 +247,10 @@ export function createUI(game) {
         const o = OMEN_BY_ID[e.id];
         if (e.phase === 'warn') { game.lastAlert = { x: e.x, y: e.y }; minimap.ping(e.x, e.y); toast(`${o.name}. ${o.line}  ·  Space to look`, 'alarm epoch'); }
         else if (e.phase === 'claimed') toast(e.team === me ? `${o.name} is yours. ${o.gift}` : `The rival has taken the ${o.name.replace(/^The /, '')}`, 'alarm');
+      } else if (e.type === 'champion') {
+        const c = CHAMPION_BY_ID[e.id];
+        if (e.phase === 'rise') { game.lastAlert = { x: e.x, y: e.y }; minimap.ping(e.x, e.y); toast(`${c.name} is coming for your Heart. ${c.line}`, 'alarm epoch'); }
+        else toast(`${c.name} is dead. +${CHAMPION.prize} Codons, and a choice of evolution`);
       } else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
     },
     openPause() {

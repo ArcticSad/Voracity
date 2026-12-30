@@ -5,6 +5,7 @@
 // --proxy makes side A a stand-in for a mid-skill human (slow, no scouting or flanking); --boons N
 // gives it N random evolutions; --boss makes side B the boss fight.
 // --rush makes side A a scripted early rusher: tier 1 only, everything at the Heart from 3:30.
+import { CHAMPIONS } from '../src/config/champions.js';
 import { fileURLToPath } from 'node:url';
 import { World, DT } from '../src/sim/world.js';
 import { createAI } from '../src/sim/ai/ai.js';
@@ -38,7 +39,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
   };
   const ais = [];
   const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
-  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, boss, face: face ?? ['maw', 'mirror', 'hearts'][seed % 3],
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, champion: process.argv.includes('--lords') && !boss ? { id: CHAMPIONS[seed % CHAMPIONS.length].id, front: Number(process.argv[process.argv.indexOf('--layer') + 1]) || 1 } : null, boss, face: face ?? ['maw', 'mirror', 'hearts'][seed % 3],
     boons: [evolve(seed * 31 + 5, a, boons), evolve(seed * 53 + 11, b, boonsB)], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim
@@ -109,7 +110,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
 
   return {
     seed, biome, a, b,
-    face: world.boss?.face, winner: world.winner,
+    lord: world.champion?.phase, face: world.boss?.face, winner: world.winner,
     withered: world.endedBy === 'wither',
     winnerStrain: world.winner < 0 ? 'draw' : [a, b][world.winner],
     duration: +(world.time / 60).toFixed(1),

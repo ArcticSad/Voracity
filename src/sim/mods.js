@@ -75,7 +75,7 @@ export function recompute(world, teamId) {
     e.maxHp = max;
   };
   for (const u of world.units?.values() ?? []) {
-    if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp') * (1 + PAGE * (u.pages ?? 0)));
+    if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp') * (1 + PAGE * (u.pages ?? 0)) * (u.grand ?? 1));
   }
   for (const b of world.buildings?.values() ?? []) {
     if (b.team === team.id && BUILDINGS[b.kind]) // a gentle rival's Heart is as stout as any: a rush must not end a run early

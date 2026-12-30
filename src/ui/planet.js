@@ -6,6 +6,7 @@ import { TALE_BY_ID } from '../config/events.js';
 import { hungersFor } from '../config/milestones.js';
 import { BOON_BY_ID } from '../config/boons.js';
 import { LAW_BY_ID } from '../config/laws.js';
+import { CHAMPION_BY_ID } from '../config/champions.js';
 import { AFFIX_BY_ID } from '../config/affixes.js';
 import { BIOME_HAZARD, HAZARDS } from '../config/hazards.js';
 import { el, btn, cap } from './dom.js';
@@ -93,6 +94,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
           LAW_BY_ID[n.law] ? el('div', 'law', el('div', 'lbl', 'Law of this ground, for both broods'), el('b', null, LAW_BY_ID[n.law].name), el('p', null, LAW_BY_ID[n.law].desc)) : '',
           hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
             : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
+          CHAMPION_BY_ID[n.champion] ? el('div', 'law', el('div', 'lbl', 'Its champion will come for you'), el('b', null, CHAMPION_BY_ID[n.champion].name), el('p', null, CHAMPION_BY_ID[n.champion].desc, ' Kill it for 40 Codons and a choice of evolution.')) : '',
           n.rivalBoons?.length ? genome(n.rivalBoons) : '')
           : el('p', null, STOP[n.type] || ''),
         fight && !taken.has(n.id) ? el('div', 'asks', el('div', 'lbl', 'What this ground hungers for'), el('p', null, hungersFor(n.seed).filter((h) => VARIED.has(h.course)).map((h) => el('span', { title: h.desc }, h.name)))) : '',

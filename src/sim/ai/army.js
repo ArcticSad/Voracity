@@ -100,7 +100,7 @@ export class Army {
     this.foesVisible = [];
     this.neutrals = [];
     for (const u of world.units.values()) {
-      if (u.team === team) this.mine.push(u);
+      if (u.team === team) { if (!u.grand) this.mine.push(u); } // a champion takes no orders
       else if (this.visibleAt(u.x, u.y) && (!u.hidden || (u.spotted >> team) & 1)) {
         if (u.team === 2) this.neutrals.push(u);
         else {
