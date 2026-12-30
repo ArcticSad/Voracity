@@ -18,6 +18,7 @@ export const AFFIXES = [
   a('knitting_walls', 'Knitting Walls', 'Rival organs, all but the Heart, regrow 1.2% health a second.', { flags: ['reef'] }),
   a('carriers', 'Carriers', 'Bodies the rival kills burst for 16 damage around them.', { flags: ['contagion'] }),
   a('numbing', 'Numbing Venom', 'Rival hits slow your bodies by 40% for 1.5 seconds.', { flags: ['numbing'] }),
+  a('teeming_heart', 'Teeming Heart', 'Each last brood of the rival Heart is 50% larger.', { flags: ['rattle'] }),
   a('old_guard', 'The Old Guard', 'Four grown Ravagers already stand beside the rival Heart.', { units: { ravager: 4 } }),
 ];
 export const AFFIX_BY_ID = Object.fromEntries(AFFIXES.map((x) => [x.id, x]));

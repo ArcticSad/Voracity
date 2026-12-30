@@ -10,6 +10,7 @@ import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { applyBoon } from '../src/sim/mods.js';
 import { goalOf } from '../src/sim/milestones.js';
 import { mulberry32 } from '../src/sim/util.js';
+import { stepThroes } from '../src/sim/throes.js';
 import { AFFIXES } from '../src/config/affixes.js';
 import { BUILDINGS } from '../src/config/buildings.js';
 import { UNITS } from '../src/config/units.js';
@@ -18,6 +19,14 @@ import { UNITS } from '../src/config/units.js';
 const solo = (w, T, kind, x, y) => spawnUnit(w, T, kind, x, y);
 const order = (w, T, t, units, x, y, extra) => w.issue(T, { t, units: units.map((u) => u.id), x, y, ...extra });
 const until = (w, done, max = 2000) => { let n = 0; while (!done() && n < max) { w.step(); n++; } return n; };
+/** Push a team's Heart into its throes. */
+const throe = (w, team) => {
+  const heart = w.buildings.get(w.teams[team].heartId), old = new Set(w.units.keys());
+  heart.hp = heart.maxHp * 0.6;
+  stepThroes(w);
+  const brood = [...w.units.values()].filter((u) => !old.has(u.id));
+  return { heart, born: brood.length, health: brood.reduce((s, u) => s + u.hp, 0) };
+};
 /** A sturdy enemy organ in open ground, and a body ordered to attack it. */
 function duel(make, T, kind, from = 27) {
   const w = make(), target = grow(w, 'synapse', 34, 31, {}, 1 - T);
@@ -355,6 +364,10 @@ const FLAGS = {
   numbing: (make, T) => { const w = make(), foe = solo(w, 1 - T, 'behemoth', 31, 30); damageUnit(w, foe, 10, solo(w, T, 'ravager', 30, 30)); return foe.slow; },
   venomground: (make, T) => { const w = make(); paint(w, 26, 26, 38, 38, T); const foe = solo(w, 1 - T, 'behemoth', 31, 30); order(w, 1 - T, 'hold', [foe]); run(w, 4); return foe.maxHp - foe.hp; },
   insight: (make, T) => { const w = make(); w.teams[T].picks = [['quick_clutch']]; const before = w.teams[T].pool[RI.neurogel]; w.issue(T, { t: 'pick', boon: 'quick_clutch' }); w.step(); return w.teams[T].pool[RI.neurogel] - before; },
+  rattle: (make, T) => { const w = make(); return throe(w, T).born; },
+  rigor: (make, T) => { const w = make(); return throe(w, T).heart.clenchUntil; },
+  stillbirth: (make, T) => { const w = make(); return -throe(w, 1 - T).health; },
+  midwife: (make, T) => { const w = make(); return -throe(w, 1 - T).born; },
   openbook: (make, T) => { const w = make(), u = solo(w, T, 'changeling', 30, 30); for (let i = 0; i < 20; i++) killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u); return u.pages; },
   testament: (make, T) => { const w = make(), u = solo(w, T, 'changeling', 30, 30), kin = solo(w, T, 'changeling', 32, 30); u.pages = 6; killUnit(w, u, null); return kin.pages ?? 0; },
   menagerie: (make, T) => firstHit(() => { const w = make(); w.teams[T].plasmids.push('one', 'two'); recompute(w, T); return w; }, T, 'ravager'),

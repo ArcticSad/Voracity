@@ -53,8 +53,8 @@ describe('the First Hunger', () => {
 });
 
 describe('elite affixes', () => {
-  it('has seventeen, each applies to the rival only and survives a new evolution', () => {
-    expect(AFFIXES.length).toBe(17);
+  it('has eighteen, each applies to the rival only and survives a new evolution', () => {
+    expect(AFFIXES.length).toBe(18);
     for (const a of AFFIXES) {
       const base = flatWorld({ hazards: false });
       const w = flatWorld({ hazards: false, affixes: [a.id] });

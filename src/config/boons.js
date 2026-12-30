@@ -109,6 +109,9 @@ export const BOONS = [
   b('unheard', 'Unheard', 'mind', 'rare', 'Hollows are only noticed within 2 tiles.', 'Not a footfall. Not a thought.', { flags: ['unheard'], strain: 'silence' }),
   b('clean_cut', 'Clean Cut', 'venom', 'rare', 'A Hollow\'s strike from hiding deals four times damage, not three.', 'Over before it began.', { flags: ['cleancut'], strain: 'silence' }),
   // ancestral shapes: only offered once Ancestral Memory holds them
+  b('death_rattle', 'Death Rattle', 'bloom', 'common', 'When your Heart convulses, its last brood is 50% larger.', 'It is not finished. It is only loud.', { flags: ['rattle'] }),
+  b('rigor', 'Rigor', 'carapace', 'rare', 'When your Heart convulses it stays shut 10 seconds longer and mends 15% of its health.', 'The body closes round the part that matters.', { flags: ['rigor'] }),
+  b('stillbirth', 'Stillbirth', 'venom', 'rare', 'Bodies born of a rival Heart\'s throes come out with half their health.', 'You were there before the egg was.', { flags: ['stillbirth'] }),
   b('open_book', 'The Open Book', 'helix', 'rare', 'Changelings can hold 16 pages, not 10.', 'There is always room in the margin.', { flags: ['openbook'], strain: 'unwritten' }),
   b('last_testament', 'Last Testament', 'swarm', 'rare', 'A dying Changeling passes on all its pages, not half, and Changelings are 20% faster.', 'It finishes the sentence in another mouth.', { flags: ['testament'], mods: { 'changeling.speed': 1.2 }, strain: 'unwritten' }),
   b('mother_of_teeth', 'Mother of Teeth', 'swarm', 'rare', 'Skitters +50% damage, +30% health and +15% speed. Quillbacks and Ravagers -30% damage.', 'Only the small ones are loved.', { mods: { 'skitter.dmg': 1.5, 'skitter.hp': 1.3, 'skitter.speed': 1.15, 'quill.dmg': 0.7, 'ravager.dmg': 0.7 }, locked: 'ancestors1' }),

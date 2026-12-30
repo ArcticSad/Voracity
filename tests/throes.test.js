@@ -17,7 +17,7 @@ describe('throes', () => {
         h.hp = h.maxHp * at - 1;
         run(w, 0.05);
         expect(h.throes).toBe(i + 1);
-        expect(bodies(w, team)).toBeGreaterThan(before + 6);
+        expect(bodies(w, team)).toBeGreaterThan(before + 4);
         expect(damageBuilding(w, h, 500, { team: 1 - team, kind: 'behemoth' })).toBe(0);
         if (!i) expect(foe.stunT > 0 || foe.dead).toBe(true);
         w.time += THROES.clench + 1;

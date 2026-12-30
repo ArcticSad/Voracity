@@ -36,6 +36,7 @@ export const PLASMIDS = [
   p('sour_blood', 'Sour Blood', 'rare', 'Anything that bites one of your bodies takes 7 damage.', 'An acquired taste. Nobody has acquired it.', { flags: ['acidblood'] }),
   p('pale_milk', 'Pale Milk', 'rare', 'Weavers heal 40% more and have +25% health.', 'For the ones who come back open.', { mods: { 'heal.rate': 1.4, 'weaver.hp': 1.25 } }),
   p('codon_mould', 'Codon Mould', 'rare', 'After every battle, your Codons grow by a fifth, up to 45.', 'Leave letters in the damp, and see what they say.', { run: { interest: 0.2 } }),
+  p('midwife', 'The Midwife', 'rare', 'Last broods of rival Hearts are 35% smaller, and each one you force pays 15 Codons.', 'She has never lost one she did not mean to.', { flags: ['midwife'] }),
   p('long_fuse', 'The Long Fuse', 'rare', 'Tier III predators hatch 25% faster.', 'Lit before you were born.', { mods: { 'hatch.t3': 0.75 } }),
 
   p('primordial_soup', 'Primordial Soup', 'apex', 'Each battle starts with +50 chitin, +30 bile and +30 neurogel.', 'Still warm, four billion years on.', { start: { chitin: 50, acid: 30, neurogel: 30 } }),
