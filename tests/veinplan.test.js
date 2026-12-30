@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planVein } from '../src/input/veinpath.js';
+import { planVein as plan, VeinTrace } from '../src/input/veinpath.js';
 import { suggestRes, suppliedTo, createMeter } from '../src/ui/flow.js';
 import { killBuilding } from '../src/sim/build.js';
 import { flatWorld, grow, run, ore, paint, RI } from './helpers.js';
@@ -12,8 +12,15 @@ const base = () => {
 };
 const lay = (w, p) => {
   if (p.ganglion) w.issue(0, { t: 'build', kind: 'ganglion', x: p.ganglion[0], y: p.ganglion[1] });
-  w.issue(0, { t: 'veinPath', cells: p.path });
+  w.issue(0, { t: 'veinPath', cells: p.path, exact: true });
   run(w, 2);
+};
+/** a straight stroke of the hand from one tile to another, starting on an organ if there is one */
+const planVein = (w, team, sx, sy, ex, ey, ...rest) => {
+  const b = veinAt(w, sx, sy);
+  const t = new VeinTrace(sx, sy, b && !['vein', 'crossvein', 'ganglion'].includes(b.kind) ? b : null);
+  for (let i = 0; i <= 60; i++) t.to(sx + 0.5 + (ex - sx) * i / 60, sy + 0.5 + (ey - sy) * i / 60);
+  return plan(w, team, t.cells, ...rest);
 };
 const veinAt = (w, x, y) => w.buildings.get(w.occ[y * w.W + x]);
 

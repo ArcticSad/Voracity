@@ -220,7 +220,8 @@ function endDir(world, teamId, x, y, dir, prev) {
   return consumer ?? sides[0] ?? dir;
 }
 
-export function veinPath(world, teamId, rawCells) {
+/** Lay a line of tiles. `exact`: a drawn line, so the end keeps the direction it was drawn in. */
+export function veinPath(world, teamId, rawCells, exact = false) {
   if (!Array.isArray(rawCells)) return 0;
   // connect() walks tile by tile: a fractional, NaN or far-off cell would never be reached
   const valid = rawCells.filter((c) => Number.isInteger(c?.[0]) && Number.isInteger(c[1]) && c[0] >= 0 && c[1] >= 0 && c[0] < world.W && c[1] < world.H);
@@ -241,7 +242,7 @@ export function veinPath(world, teamId, rawCells) {
       else aim(world, old, dir);
       continue;
     }
-    if (!next) dir = endDir(world, teamId, x, y, dir, prev);
+    if (!next && !exact) dir = endDir(world, teamId, x, y, dir, prev);
     const check = canPlace(world, teamId, 'vein', x, y, dir);
     if (!check.ok) {
       if (check.reason === 'Not enough matter') {

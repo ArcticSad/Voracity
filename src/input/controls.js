@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BUILDINGS, UNITS, POWERS } from '../ui/cfg.js';
 import { perceives } from '../sim/signatures.js';
-import { planVein } from './veinpath.js';
+import { planVein, VeinTrace } from './veinpath.js';
 import { suggestRes } from '../ui/flow.js';
 import { mul } from '../ui/cfg.js';
 
@@ -182,9 +182,12 @@ export function createControls(game) {
     const w = game.world;
     return tx >= 0 && ty >= 0 && tx < w.W && ty < w.H ? w.buildings.get(w.occ[ty * w.W + tx]) : null;
   };
-  function veinPlan(sx, sy, tx, ty) {
+  function veinPlan(trace) {
     const team = game.world.teams[me()];
-    return planVein(game.world, me(), sx, sy, tx, ty, team.pool[0], mul(team, 'build.cost'));
+    return planVein(game.world, me(), trace.cells, team.pool[0], mul(team, 'build.cost'));
+  }
+  function startTrace(tx, ty, body) {
+    return new VeinTrace(tx, ty, body ? { x: body.x, y: body.y, size: BUILDINGS[body.kind].size } : null);
   }
   function updateGhost() {
     if (!game.placement || !game.world) return;
@@ -194,11 +197,12 @@ export function createControls(game) {
     if (mode === 'vein') {
       const [tx, ty] = tileOf(g);
       const s = drag?.kind === 'vein' ? drag : null;
-      const key = `v${s?.sx},${s?.sy},${tx},${ty},${w.topo},${Math.floor(pool[0])},${drag?.kind}`;
+      const line = s?.trace.cells;
+      const key = `v${line ? line.join(';') : `${tx},${ty}`},${w.topo},${Math.floor(pool[0])},${drag?.kind}`;
       if (key === ghostKey) return;
       ghostKey = key;
-      if (s && (tx !== s.sx || ty !== s.sy)) {
-        plan = veinPlan(s.sx, s.sy, tx, ty);
+      if (line?.length > 1) {
+        plan = veinPlan(s.trace);
         preview = { type: 'vein', ...plan };
         game.buildingsView?.setGhost?.(plan.ok ? { cells: plan.cells.map((c) => [c.x, c.y]) } : null);
       } else {
@@ -248,7 +252,7 @@ export function createControls(game) {
   function commitVein(p) {
     if (!p.path.length) { sound('deny'); game.ui?.toast?.(`No vein: ${p.reason || 'no route'}`); return; }
     if (p.ganglion) game.issue({ t: 'build', kind: 'ganglion', x: p.ganglion[0], y: p.ganglion[1], rot: 0 });
-    game.issue({ t: 'veinPath', cells: p.path });
+    game.issue({ t: 'veinPath', cells: p.path, exact: true });
     if (!p.ok) game.ui?.toast?.(p.reason);
     sound('place');
   }
@@ -330,7 +334,7 @@ export function createControls(game) {
         const body = bodyAt(g);
         const feeds = body && body.team === me() && (DRAG_SOURCES.has(BUILDINGS[body.kind]?.cat) || body.kind === 'siphon');
         const [sx, sy] = feeds ? [Math.floor(body.cx), Math.floor(body.cy)] : tileOf(g);
-        drag = { kind: 'vein', sx, sy, x: e.clientX, y: e.clientY }; ghostKey = ''; updateGhost();
+        drag = { kind: 'vein', trace: startTrace(sx, sy, feeds ? body : null), x: e.clientX, y: e.clientY }; ghostKey = ''; updateGhost();
       }
       return;
     }
@@ -343,7 +347,7 @@ export function createControls(game) {
     }
     // a drag that starts on a feeder organ draws a vein out of it
     const under = g && bodyAt(g);
-    const feeder = under && under.team === me() && (DRAG_SOURCES.has(BUILDINGS[under.kind]?.cat) || under.kind === 'siphon') ? [Math.floor(under.cx), Math.floor(under.cy)] : null;
+    const feeder = under && under.team === me() && (DRAG_SOURCES.has(BUILDINGS[under.kind]?.cat) || under.kind === 'siphon') ? under : null;
     drag = { kind: 'box', x: e.clientX, y: e.clientY, moved: false, feeder };
   }
   function move(e) {
@@ -355,10 +359,10 @@ export function createControls(game) {
     } else if (drag?.kind === 'box') {
       drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5;
       if (drag.moved && drag.feeder && !e.shiftKey) {
-        const [sx, sy] = drag.feeder, { x, y } = drag;
+        const { x, y, feeder } = drag;
         enter('vein');
         game.placement = { kind: 'vein', rot: 0, res: null };
-        drag = { kind: 'vein', sx, sy, x, y, once: true };
+        drag = { kind: 'vein', trace: startTrace(Math.floor(feeder.cx), Math.floor(feeder.cy), feeder), x, y, once: true };
       } else if (drag.moved) {
         boxEl.hidden = false;
         Object.assign(boxEl.style, {
@@ -377,7 +381,16 @@ export function createControls(game) {
         if (!drag.done.has(k)) { drag.done.add(k); tryBuild(g, true); }
       }
     }
+    if (drag?.kind === 'vein') traceTo(e);
     updateGhost();
+  }
+  /** every position the pointer passed through, so a quick stroke keeps its shape */
+  function traceTo(e) {
+    const seen = e.getCoalescedEvents?.() ?? [];
+    for (const p of seen.length ? seen : [e]) {
+      const g = ground(p.clientX, p.clientY);
+      if (g) drag.trace.to(g.x, g.y, e.shiftKey);
+    }
   }
   function up(e) {
     const d = drag;
@@ -396,9 +409,8 @@ export function createControls(game) {
     if (d.kind === 'vein') {
       const g = ground(e.clientX, e.clientY);
       if (g && mode === 'vein') {
-        const [tx, ty] = tileOf(g);
-        if (tx !== d.sx || ty !== d.sy) commitVein(veinPlan(d.sx, d.sy, tx, ty));
-        else clickVein(tx, ty);
+        if (d.trace.cells.length > 1) commitVein(veinPlan(d.trace));
+        else if (!d.trace.body) clickVein(...d.trace.cells[0]);
       }
       ghostKey = '';
       if (d.once) cancel(); else updateGhost();

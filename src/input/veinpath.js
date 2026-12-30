@@ -1,167 +1,183 @@
-// Vein planning: cheapest orthogonal route with a turn penalty (prefers clean L shapes),
-// snapping to organs, branching off existing veins, and explaining why a drag cannot work.
+// Vein drawing: the line follows the hand. A VeinTrace turns cursor motion into a clean run of tiles,
+// planVein says what laying those tiles would do and why some of them cannot be laid.
 import { BUILDINGS } from '../config/buildings.js';
 
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const BELT = new Set(['vein', 'crossvein']);
+/** small organs matter runs straight through, so a line may be drawn across them */
+const THROUGH = new Set(['vein', 'crossvein', 'ganglion', 'valve']);
+const EATS = new Set(['core', 'refine', 'hatch']);
 
-const tools = (world, team) => {
-  const { W, H, map, occ, creep } = world;
-  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x, y) => (inside(x, y) && occ[y * W + x] ? world.buildings.get(occ[y * W + x]) : null);
-  const why = (x, y) => {
-    if (!inside(x, y)) return 'Out of bounds';
-    const i = y * W + x;
-    if (map.tile[i] !== 0) return 'Blocked ground';
-    if (creep?.[i] && creep[i] !== team + 1) return 'Enemy creep';
-    const b = at(x, y);
-    if (b && !(b.team === team && BELT.has(b.kind))) return 'Occupied';
-    return null;
-  };
-  const stepCost = (x, y) => (why(x, y) ? 0 : at(x, y) ? 3 : 1);
-  return { inside, at, why, stepCost };
-};
-
-/** The friendly organ an end of a drag refers to: the one under it, else one it touches. */
-export function snapOrgan(world, team, x, y, exclude = null) {
-  const { at } = tools(world, team);
-  const ok = (b) => b && b.team === team && !BELT.has(b.kind) && b.id !== exclude?.id;
-  const here = at(x, y);
-  if (ok(here)) return here;
-  if (here) return null; // resting on a vein means the vein
-  // only organs that take matter pull the end in from the side
-  for (let d = 0; d < 4; d++) {
-    const b = at(x + DX[d], y + DY[d]);
-    if (ok(b) && (['core', 'refine', 'hatch'].includes(BUILDINGS[b.kind]?.cat) || b.kind === 'ventricle')) return b;
-  }
-  return null;
-}
-
-export function findVeinPath(world, team, sx, sy, ex, ey) {
-  const { W, H } = world;
-  const { inside, at, stepCost } = tools(world, team);
-  if (!inside(sx, sy) || !inside(ex, ey)) return [];
-  const source = snapOrgan(world, team, sx, sy);
-  const target = snapOrgan(world, team, ex, ey, source);
-  // an end resting on an organ means "the free tiles that touch it"
-  const terminals = (x, y, b) => {
-    if (!b) return stepCost(x, y) ? [y * W + x] : [];
-    const out = [];
-    for (let k = 0; k < b.size; k++) {
-      for (const [tx, ty] of [[b.x + k, b.y - 1], [b.x + k, b.y + b.size], [b.x - 1, b.y + k], [b.x + b.size, b.y + k]]) {
-        if (inside(tx, ty) && stepCost(tx, ty)) out.push(ty * W + tx);
-      }
-    }
-    return out;
-  };
-  const from = terminals(sx, sy, source), to = new Set(terminals(ex, ey, target));
-  if (!from.length || !to.size) return [];
-
-  const best = new Float64Array(W * H * 4).fill(Infinity), prev = new Int32Array(W * H * 4).fill(-1);
-  const heap = [];
-  const push = (cost, s) => {
-    let i = heap.push([cost, s]) - 1;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heap[p][0] <= cost) break;
-      heap[i] = heap[p]; i = p;
-    }
-    heap[i] = [cost, s];
-  };
-  const pop = () => {
-    const top = heap[0], last = heap.pop();
-    if (heap.length) {
-      let i = 0;
-      for (;;) {
-        let c = i * 2 + 1;
-        if (c >= heap.length) break;
-        if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-        if (heap[c][0] >= last[0]) break;
-        heap[i] = heap[c]; i = c;
-      }
-      heap[i] = last;
-    }
-    return top;
-  };
-  // ties: prefer running along the longer axis first
-  const major = Math.abs(ex - sx) >= Math.abs(ey - sy) ? 0 : 1;
-  for (const i of from) for (let d = 0; d < 4; d++) {
-    best[i * 4 + d] = d % 2 === major ? 0 : 0.01;
-    push(best[i * 4 + d], i * 4 + d);
-  }
-  while (heap.length) {
-    const [cost, s] = pop();
-    if (cost > best[s]) continue;
-    const i = s >> 2, dir = s & 3;
-    if (to.has(i)) {
-      const path = [];
-      for (let k = s; k >= 0; k = prev[k]) path.push([(k >> 2) % W, Math.floor((k >> 2) / W)]);
-      return path.reverse();
-    }
-    const x = i % W, y = (i / W) | 0;
-    const under = at(x, y);
-    for (let d = 0; d < 4; d++) {
-      if (d === ((dir + 2) & 3) && prev[s] >= 0) continue;
-      // an existing vein may be followed or crossed straight, never turned on
-      if (under && prev[s] >= 0 && d !== dir) continue;
-      const nx = x + DX[d], ny = y + DY[d];
-      const step = stepCost(nx, ny);
-      if (!step) continue;
-      const n = (ny * W + nx) * 4 + d;
-      const c = cost + step + (d === dir ? 0 : 0.6);
-      if (c < best[n]) { best[n] = c; prev[n] = s; push(c, n); }
-    }
-  }
-  return [];
-}
+const LANE = 0.8;      // how far (tiles, from the middle of the lane) the hand may wander before the line leaves it
+const TURN = 1.4;      // how far a sideways stroke must run before its corner is fixed
+const MEMORY = 1.6;    // tiles of recent motion that decide whether the hand has turned
 
 const dirTo = (a, b) => (b[0] > a[0] ? 0 : b[1] > a[1] ? 1 : b[0] < a[0] ? 2 : 3);
 
-/** Where a straight L from a to b would run (only used to show what is in the way). */
-function elbow(sx, sy, ex, ey) {
-  const out = [[sx, sy]];
-  let x = sx, y = sy;
-  const h = () => { while (x !== ex) { x += Math.sign(ex - x); out.push([x, y]); } };
-  const v = () => { while (y !== ey) { y += Math.sign(ey - y); out.push([x, y]); } };
-  if (Math.abs(ex - sx) >= Math.abs(ey - sy)) { h(); v(); } else { v(); h(); }
-  return out;
+/**
+ * Follows one drag. Straight strokes stay in their lane whatever the hand wobbles, a clear turn fixes a
+ * corner where it was made, and going back along the line takes it up again. Nothing already drawn moves,
+ * except the corner being drawn right now, which slides with the hand until the turn is clear.
+ */
+export class VeinTrace {
+  /** origin: the tile pressed; body: {x, y, size} when the drag starts on an organ, so the line leaves by the side the hand does */
+  constructor(x, y, body = null) {
+    this.body = body;
+    this.corners = [[x, y]];
+    this.axis = null;
+    this.recent = [];
+    this.end = [x, y];
+    this.gone = !body;
+  }
+
+  /** Move the hand to (px, py) in tiles; `straight` keeps to one line from the last corner. */
+  to(px, py, straight = false) {
+    const t = [Math.floor(px), Math.floor(py)];
+    if (!this.gone) this.leave(t);
+    const p = [px, py];
+    this.recent.push(p);
+    const far = (q) => Math.abs(q[0] - px) + Math.abs(q[1] - py);
+    while (this.recent.length > 2 && far(this.recent[1]) > MEMORY) this.recent.shift();
+
+    let c = this.corners[this.corners.length - 1];
+    if (this.axis === null) {
+      if (t[0] === c[0] && t[1] === c[1]) { this.end = t; return this; }
+      this.axis = Math.abs(px - c[0] - 0.5) >= Math.abs(py - c[1] - 0.5) ? 0 : 1;
+      this.sign = 0;
+    }
+    // back over a fixed corner: take the corner up
+    while (this.corners.length > 1 && (t[this.axis] - c[this.axis]) * this.sign <= 0) {
+      this.corners.pop();
+      this.axis = 1 - this.axis;
+      const before = this.corners[this.corners.length - 1];
+      this.sign = Math.sign(c[this.axis] - before[this.axis]);
+      c = before;
+    }
+    const a = this.axis, b = 1 - a;
+    if (this.corners.length === 1) {
+      // the first stroke is free to change its mind about its direction while it is short
+      const along = Math.abs(p[a] - c[a] - 0.5), across = Math.abs(p[b] - c[b] - 0.5);
+      if ((along < 1.5 && across > along) || (straight && across > along)) {
+        this.axis = b; this.end = this.settle(t, p, straight); return this;
+      }
+    }
+    this.end = this.settle(t, p, straight);
+    if (straight) return this;
+    // a decided sideways stroke fixes its corner
+    const off = Math.abs(p[b] - c[b] - 0.5), from = this.recent[0];
+    const da = Math.abs(p[a] - from[a]), db = Math.abs(p[b] - from[b]);
+    if (off >= TURN && db > 1 && db >= da * 2 && this.end[a] !== c[a]) {
+      const corner = [...c];
+      corner[a] = this.end[a];
+      this.corners.push(corner);
+      this.sign = Math.sign(p[b] - corner[b] - 0.5);
+      this.axis = b;
+      this.end = this.settle(t, p, false);
+    }
+    return this;
+  }
+
+  /** the tile the line ends on: in the lane unless the hand has really left it */
+  settle(t, p, straight) {
+    const c = this.corners[this.corners.length - 1], b = 1 - this.axis, end = [...t];
+    if (straight || Math.abs(p[b] - c[b] - 0.5) <= LANE) end[b] = c[b];
+    return end;
+  }
+
+  /** until the hand is clear of the organ it started on, the line starts at the side it is leaving by */
+  leave(t) {
+    const { x, y, size } = this.body;
+    const cx = Math.max(x, Math.min(x + size - 1, t[0])), cy = Math.max(y, Math.min(y + size - 1, t[1]));
+    this.corners = [[cx, cy]];
+    this.axis = null;
+    this.recent.length = 0;
+    const out = Math.max(Math.abs(t[0] - cx), Math.abs(t[1] - cy));
+    if (out) this.axis = Math.abs(t[0] - cx) >= Math.abs(t[1] - cy) ? 0 : 1;
+    if (out >= 2) this.gone = true;
+    this.sign = 0;
+  }
+
+  /** every tile of the line, in order of flow */
+  get cells() {
+    const out = [[...this.corners[0]]];
+    const run = (x, y) => {
+      let [cx, cy] = out[out.length - 1];
+      while (cx !== x || cy !== y) {
+        if (cx !== x) cx += Math.sign(x - cx); else cy += Math.sign(y - cy);
+        out.push([cx, cy]);
+      }
+    };
+    for (const c of this.corners.slice(1)) run(c[0], c[1]);
+    const last = this.corners[this.corners.length - 1];
+    if (this.axis === 1) { run(last[0], this.end[1]); run(this.end[0], this.end[1]); }
+    else { run(this.end[0], last[1]); run(this.end[0], this.end[1]); }
+    return out;
+  }
 }
 
 /**
- * Everything a drag from s to e would do.
- * cells: [{x,y,dir,bad}], path: the cell list to send with `veinPath`, ganglion: split tile or null.
+ * Everything laying a drawn line would do.
+ * cells: [{x,y,dir,bad}] in order, path: the tiles to send with `veinPath`, ganglion: split tile or null.
  */
-export function planVein(world, team, sx, sy, ex, ey, biomass = Infinity, costMul = 1) {
-  const { at, why, inside } = tools(world, team);
+export function planVein(world, team, line, biomass = Infinity, costMul = 1) {
+  const { W, H, map, occ, creep } = world;
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const at = (x, y) => (inside(x, y) && occ[y * W + x] ? world.buildings.get(occ[y * W + x]) : null);
+  const mine = (b) => b && b.team === team;
+  const why = (x, y) => {
+    if (!inside(x, y)) return 'Out of bounds';
+    const i = y * W + x, b = at(x, y);
+    if (map.tile[i] !== 0) return 'Blocked ground';
+    if (creep?.[i] && creep[i] !== team + 1) return 'Enemy creep';
+    if (b && !(mine(b) && THROUGH.has(b.kind))) return mine(b) ? `Cannot run through a ${BUILDINGS[b.kind].name}` : 'Occupied';
+    return null;
+  };
   const price = (kind) => Math.ceil(BUILDINGS[kind].cost.biomass * costMul - 1e-9);
-  const source = snapOrgan(world, team, sx, sy);
-  const target = snapOrgan(world, team, ex, ey, source);
-  const found = findVeinPath(world, team, sx, sy, ex, ey);
-  if (!found.length) {
-    const cells = elbow(sx, sy, ex, ey).filter(([x, y]) => inside(x, y) && !(at(x, y) && !BELT.has(at(x, y).kind)));
-    const reason = cells.map(([x, y]) => why(x, y)).find(Boolean) || why(ex, ey) || 'No route';
+
+  // leave the organ the drag began on
+  const first = at(line[0][0], line[0][1]);
+  const source = mine(first) && !THROUGH.has(first.kind) ? first : null;
+  let start = 0;
+  if (source) while (start < line.length && at(line[start][0], line[start][1])?.id === source.id) start++;
+  const run = line.slice(start);
+
+  // the line holds until the first tile it cannot use; an organ there is fed
+  let n = 0;
+  while (n < run.length && !why(run[n][0], run[n][1])) n++;
+  let target = null, reason = null, tail = null;
+  if (n < run.length) {
+    const [x, y] = run[n], b = at(x, y);
+    if (mine(b) && b.id !== source?.id && n) {
+      target = b; tail = [x, y];
+      if (run.slice(n).some(([cx, cy]) => at(cx, cy)?.id !== b.id)) reason = why(x, y);
+    } else reason = why(x, y);
+  }
+  const good = run.slice(0, n), rest = target && !reason ? [] : run.slice(n).filter(([x, y]) => inside(x, y) && !(at(x, y) && at(x, y).id === (target ?? source)?.id));
+  if (!good.length) {
     return {
-      ok: false, reason, cells: cells.map(([x, y], i) => ({ x, y, dir: cells[i + 1] ? dirTo([x, y], cells[i + 1]) : 0, bad: !!why(x, y) })),
-      path: [], cost: 0, ganglion: null, source, target,
+      ok: false, reason: reason || 'Draw away from the organ', path: [], cost: 0, ganglion: null, source, target: null,
+      cells: rest.map(([x, y], i) => ({ x, y, dir: rest[i + 1] ? dirTo([x, y], rest[i + 1]) : 0, bad: true })),
     };
   }
-  // the organ tile at the end makes the last vein face into it
-  let tail = null;
-  if (target) {
-    const [lx, ly] = found[found.length - 1];
-    for (let d = 0; d < 4 && !tail; d++) if (at(lx + DX[d], ly + DY[d])?.id === target.id) tail = [lx + DX[d], ly + DY[d]];
+  // a line that stops beside a hungry organ feeds it, and the preview shows the last tile turning
+  if (!tail && !reason) {
+    const last = good[good.length - 1], prev = good[good.length - 2];
+    const ahead = prev ? dirTo(prev, last) : 0;
+    const eats = (d) => { const b = at(last[0] + DX[d], last[1] + DY[d]); return mine(b) && b.id !== source?.id && (EATS.has(BUILDINGS[b.kind].cat) || b.kind === 'ventricle') ? b : null; };
+    const d = [ahead, (ahead + 1) % 4, (ahead + 3) % 4].find(eats);
+    if (d !== undefined && !at(last[0], last[1])) { tail = [last[0] + DX[d], last[1] + DY[d]]; target = eats(d); }
   }
-  const path = tail ? [...found, tail] : found;
-  let cost = 0, reason = null, ganglion = null;
-  const cells = found.map(([x, y], i) => {
-    const next = path[i + 1], prev = found[i - 1];
-    const old = at(x, y);
+
+  const path = tail ? [...good, tail] : good;
+  let cost = 0, ganglion = null;
+  const cells = good.map(([x, y], i) => {
+    const next = path[i + 1], prev = good[i - 1], old = at(x, y);
     let dir = next ? dirTo([x, y], next) : prev ? dirTo(prev, [x, y]) : 0;
     let price1 = 0, kind = 'vein';
     if (!old) price1 = price('vein');
     else if (old.kind === 'vein') {
-      const fx = x + DX[old.rot], fy = y + DY[old.rot], f = at(fx, fy);
-      const flowsOn = f && f.team === team && !(f.kind === 'vein' && f.rot === (old.rot + 2) % 4) && BUILDINGS[f.kind].cat !== 'extract';
+      const f = at(x + DX[old.rot], y + DY[old.rot]);
+      const flowsOn = mine(f) && !(f.kind === 'vein' && f.rot === (old.rot + 2) % 4) && BUILDINGS[f.kind].cat !== 'extract';
       if (i === 0 && !source && next && flowsOn && dir !== old.rot && dir !== (old.rot + 2) % 4) {
         ganglion = [x, y]; kind = 'ganglion'; price1 = price('ganglion');
       } else if (prev && next && old.rot % 2 !== dir % 2 && dirTo(prev, [x, y]) === dir) {
@@ -173,5 +189,6 @@ export function planVein(world, team, sx, sy, ex, ey, biomass = Infinity, costMu
     if (bad) reason = 'Not enough biomass';
     return { x, y, dir, kind, bad };
   });
+  cells.push(...rest.map(([x, y], i) => ({ x, y, dir: rest[i + 1] ? dirTo([x, y], rest[i + 1]) : cells[cells.length - 1].dir, kind: 'vein', bad: true })));
   return { ok: !reason, reason, cells, path, cost, ganglion, source, target };
 }

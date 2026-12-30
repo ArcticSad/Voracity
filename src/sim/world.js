@@ -162,7 +162,7 @@ export class World {
     if ((teamId !== 0 && teamId !== 1) || !cmd) return; // neutrals and unknown teams take no orders
     switch (cmd.t) {
       case 'build': build.place(this, teamId, cmd.kind, cmd.x, cmd.y, cmd.rot ?? 0, cmd.res); break;
-      case 'veinPath': build.veinPath(this, teamId, cmd.cells); break;
+      case 'veinPath': build.veinPath(this, teamId, cmd.cells, cmd.exact === true); break;
       case 'aim': build.reaim(this, teamId, cmd.id, cmd.rot); break;
       case 'demolish': build.demolish(this, teamId, cmd.ids); break;
       case 'rally': build.setRally(this, teamId, cmd.ids, cmd.x, cmd.y); break;
