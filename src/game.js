@@ -25,7 +25,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, strike, crossbreed, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
+import { newRun, dailyOf, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, strike, crossbreed, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordDeeds, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -133,6 +133,15 @@ export class Game {
   startRun(strain, depth = 0) {
     const meta = loadMeta();
     this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain, meta.memory, Math.min(depth, deepest(meta)));
+    saveRun(this.run);
+    this.ui.show(...this.nextPage());
+  }
+
+  /** today's planet: the same seed and strain for everyone, with nothing remembered */
+  startDaily() {
+    const d = dailyOf();
+    this.run = newRun(d.seed, d.strain, []);
+    this.run.daily = d.day;
     saveRun(this.run);
     this.ui.show(...this.nextPage());
   }

@@ -7,7 +7,7 @@ const SETTINGS = 'voracity.settings';
 const META = 'voracity.meta';
 
 export const DEFAULT_SETTINGS = { master: 0.8, sfx: 0.9, music: 0.6, quality: 'high', edgePan: true, shake: true, uiScale: 'auto' };
-const DEFAULT_META = { runs: 0, wins: 0, regions: 0, bestLayer: 0, essence: 0, depth: 0, memory: [], deeds: [] };
+const DEFAULT_META = { runs: 0, wins: 0, regions: 0, bestLayer: 0, essence: 0, depth: 0, memory: [], deeds: [], daily: null };
 
 function store() {
   try {
@@ -73,6 +73,7 @@ export function loadMeta() {
   for (const k of ['runs', 'wins', 'regions', 'bestLayer', 'essence', 'depth']) meta[k] = count(meta[k]);
   meta.memory = Array.isArray(meta.memory) ? [...new Set(meta.memory.filter((id) => typeof id === 'string'))] : [];
   meta.deeds = Array.isArray(meta.deeds) ? [...new Set(meta.deeds.filter((id) => typeof id === 'string'))] : [];
+  meta.daily = typeof meta.daily?.day === 'string' ? { day: meta.daily.day, best: count(meta.daily.best), won: !!meta.daily.won } : null;
   return meta;
 }
 export const saveMeta = (meta) => write(META, meta);
@@ -104,6 +105,10 @@ export function recordRun(run, won = run.won) {
   meta.essence += run.essence - (run.banked ?? 0);
   run.banked = run.essence;
   meta.bestLayer = Math.max(meta.bestLayer, run.front ?? run.layer ?? 0);
+  if (run.daily) {
+    const was = meta.daily?.day === run.daily ? meta.daily : { best: 0, won: false };
+    meta.daily = { day: run.daily, best: Math.max(was.best, run.front ?? run.layer ?? 0), won: was.won || !!won };
+  }
   saveMeta(meta);
   return meta;
 }

@@ -1,7 +1,7 @@
 // A run: a branching path of regions ending at the First Hunger. Plain JSON, deterministic.
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
-import { RIVAL_STRAINS, STRAINS } from '../config/strains.js';
+import { RIVAL_STRAINS, PLAYER_STRAINS, STRAINS } from '../config/strains.js';
 import { LAWS } from '../config/laws.js';
 import { CHAMPIONS } from '../config/champions.js';
 import { AFFIXES } from '../config/affixes.js';
@@ -93,6 +93,14 @@ function plan() {
   return out;
 }
 
+/** One planet a day, the same for everybody: {day, seed, strain}. */
+export function dailyOf(date = new Date()) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  let seed = 2166136261;
+  for (const ch of 'voracity' + day) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rng = mulberry32(seed);
+  return { day, seed: seed & 0x7fffffff, strain: PLAYER_STRAINS[Math.floor(rng() * PLAYER_STRAINS.length)] };
+}
 export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [], depth = 0) {
   const deep = depthEffects(depth);
   const fx = memoryEffects(memory);

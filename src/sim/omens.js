@@ -119,5 +119,8 @@ function grant(world, id, a) {
     const mend = (e, k) => { e.hp = Math.min(e.maxHp, e.hp + e.maxHp * k); };
     for (const u of world.units.values()) if (u.team === id) mend(u, 0.5);
     for (const b of world.buildings.values()) if (b.team === id && b.progress >= 1) mend(b, b.kind === 'heart' ? 0.2 : 0.5);
-  } else if (a.id === 'cyst') { give({ biomass: 150 }); team.stats.codons = (team.stats.codons ?? 0) + 40; }
+  } else if (a.id === 'rain') {
+    for (const u of world.units.values()) if (u.team === id) u.rageT = Math.max(u.rageT ?? 0, 40);
+  } else if (a.id === 'egg') spawnUnit(world, id, 'behemoth', a.x, a.y);
+  else if (a.id === 'cyst') { give({ biomass: 150 }); team.stats.codons = (team.stats.codons ?? 0) + 40; }
 }

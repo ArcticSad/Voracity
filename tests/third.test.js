@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld } from './helpers.js';
 import { World } from '../src/sim/world.js';
-import { newRun, battleConfig } from '../src/meta/run.js';
+import { newRun, battleConfig, dailyOf } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
@@ -109,5 +109,15 @@ describe('the Grafted', () => {
     expect(s.scraps).toBe(0);
     killUnit(w, spawnUnit(w, 1, 'skitter', 60, 40), null);
     expect(s.scraps).toBe(0);
+  });
+});
+
+describe("today's strand", () => {
+  it('is the same all day, changes with the date, and keeps the best of the day', () => {
+    const a = dailyOf(new Date(2027, 0, 5, 1)), b = dailyOf(new Date(2027, 0, 5, 23)), days = Array.from({ length: 60 }, (_, i) => dailyOf(new Date(2027, 0, 1 + i)));
+    expect(a).toEqual(b);
+    expect(new Set(days.map((d) => d.seed)).size).toBe(60);
+    expect(new Set(days.map((d) => d.strain)).size).toBe(5);
+    expect(newRun(a.seed, a.strain, []).nodes).toEqual(newRun(b.seed, b.strain, []).nodes);
   });
 });

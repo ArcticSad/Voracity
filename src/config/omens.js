@@ -8,6 +8,8 @@ export const OMENS = [
   { id: 'geyser', name: 'Strand Geyser', color: '#ff5fb0', line: 'Old code is boiling out of a crack in the rock.', gift: 'Neurogel, bile and Apex Strand.' },
   { id: 'strays', name: 'The Strays', color: '#e8c27a', line: 'A wild brood stands in the open, waiting to be told what it is.', gift: 'An Alpha and its pack join you.' },
   { id: 'salve', name: 'Milk of the Deep', color: '#5be0b0', line: 'A white spring opens. Everything nearby stops bleeding.', gift: 'Your bodies and organs heal by half, your Heart by a fifth.' },
+  { id: 'rain', name: 'Rain of Letters', color: '#7fb4ff', line: 'It is raining, a little, in four colours. Everything it touches wants to be quicker.', gift: 'Every body you have attacks half again as fast for 40 seconds.' },
+  { id: 'egg', name: 'The Late Egg', color: '#f0e0b0', line: 'It should have hatched an age ago. It has been listening instead.', gift: 'A Behemoth hatches, and it is yours.' },
   { id: 'cyst', name: 'Codon Cyst', color: '#ffd25e', line: 'A blister of loose letters, big as a hatchery and nearly ripe.', gift: '40 Codons to carry out of the battle, and a meal now.' },
 ];
 export const OMEN_BY_ID = Object.fromEntries(OMENS.map((o) => [o.id, o]));

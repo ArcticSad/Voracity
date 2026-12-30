@@ -1,7 +1,7 @@
 // every Omen, up close: node scripts/play.mjs "http://localhost:5199/?quick=1&seed=4" --steps=scripts/steps-omen.mjs --name=om
 export default async ({ page, shot, sleep }) => {
   await page.waitForFunction(() => window.__game?.world?.time > 1, null, { timeout: 60000 });
-  for (const id of ['bloom', 'carcass', 'geyser', 'strays', 'salve', 'cyst']) {
+  for (const id of ['bloom', 'carcass', 'geyser', 'strays', 'salve', 'cyst', 'rain', 'egg']) {
     await page.evaluate((id) => {
       const w = __game.world, o = w.omens; o.active = null; const a = __game.omen(id);
       a.phase = 'open'; a.left = 95; __game.rig?.focus?.(a.x, a.y, true);

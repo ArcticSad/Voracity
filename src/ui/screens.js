@@ -22,7 +22,7 @@ import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
-import { canChoose, costOf, openMarket, brood, BED_CUT, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
+import { canChoose, dailyOf, costOf, openMarket, brood, BED_CUT, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run', unwritten: 'Digest the First Hunger once', grafted: 'Kill a rival\'s champion, and win that battle' };
 /** how far each locked strain is, from the meta record */
@@ -74,11 +74,17 @@ export function createScreens(game, ui) {
         el('nav', 'menu',
           btn('big primary', () => ui.show('strains'), 'New Run'),
           cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${Math.min(6, (saved.front ?? saved.layer) + 1)}`)) : '',
+          btn('big day', () => game.startDaily(), 'Today\'s Strand', el('small', null, todayLine(meta))),
           btn('big mem', () => ui.show('memory'), 'Ancestral Memory', el('small', 'num', `${meta.essence} essence`)),
           btn('big', () => ui.show('deeds'), 'Deeds', el('small', 'num', `${meta.deeds.length} of ${DEEDS.length}`)),
           btn('big', () => ui.show('codex', { back: 'title' }), 'Codex'),
           btn('big', () => ui.show('settings', { back: 'title' }), 'Settings')),
         record(meta)));
+  }
+
+  function todayLine(meta) {
+    const d = dailyOf(), mine = meta.daily?.day === d.day ? meta.daily : null;
+    return `${STRAINS[d.strain].name}${mine ? mine.won ? ' · devoured' : ` · reached front ${Math.min(6, mine.best + 1)}` : ''}`;
   }
 
   function deeds() {
