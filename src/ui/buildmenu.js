@@ -107,7 +107,7 @@ export function createBuildMenu(game) {
     }
     const mode = game.controls?.mode;
     text(hint, armed ? 'Press an organ key · Esc cancels'
-      : mode === 'vein' ? 'Drag to lay a vein · release to grow it · right-click stops'
+      : mode === 'vein' ? 'Drag: the vein follows your hand · Shift straightens · drag back to undo · right-click stops'
       : game.placement ? `Placing ${BUILDINGS[game.placement.kind]?.name} · R rotate · Shift repeat · right-click cancel`
       : 'B then a letter · V draws veins');
     toggle(node, 'armed', armed);

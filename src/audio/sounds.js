@@ -7,7 +7,7 @@ export const TRIM = {
   shout: 2.2, song: 1,
   volatile: 3.37, arc: 5.82, heal: 1.08, hatch: 6.78, hatch_big: 1.54, hatch_huge: 1.06,
   place: 2.48, grown: 4.23, demolished: 7.08, craft: 11.34, power_rage: 1.36, power_miasma: 2.56,
-  power_quake: 1.01, power_spawnrain: 1.44, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
+  power_quake: 1.01, power_spawnrain: 1.44, power_replicate: 1.5, power_graft: 1.5, power_stasis: 1.4, power_unravel: 1.3, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
   heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, heart_death: 1.38,
   hazard_worm_warn: 0.94, hazard_worm: 1.3, hazard_eruption_warn: 1.24, hazard_eruption: 1.23, hazard_leech_warn: 5.88, hazard_leech: 4.25,
   hazard_spores_warn: 3.47, hazard_spores: 1.81, hazard_bonewind_warn: 3.39, hazard_bonewind: 3.13, worm_breach: 1.83,
@@ -179,6 +179,23 @@ export const SOUNDS = {
   power_spawnrain: [2, 0.5, 2.5, (s, o, t) => {
     s.noise(o, t, { dur: 0.8, gain: 0.3, type: 'bandpass', f: 4000, to: 500, q: 3, attack: 0.3 });
     for (let i = 0; i < 8; i++) { const at = t + 0.4 + i * 0.09; s.thump(o, at, s.R(80, 130), 0.25, 0.45); s.squelch(o, at, { f: s.R(150, 300), dur: 0.2, gain: 0.2 }); }
+  }],
+  power_replicate: [2, 0.5, 2, (s, o, t) => {
+    for (let i = 0; i < 9; i++) { s.tone(o, t + i * 0.07, { type: 'triangle', f: 220 * Math.pow(1.122, i), dur: 0.5, gain: 0.1, attack: 0.01, lp: 2600 }); s.squelch(o, t + i * 0.07, { f: 130 + i * 25, dur: 0.18, gain: 0.16 }); }
+  }],
+  power_graft: [2, 0.5, 2.5, (s, o, t) => {
+    [196, 294, 392].forEach((f, i) => s.bowed(o, t + i * 0.12, { f, dur: 2, gain: 0.1 }));
+    s.squelch(o, t, { f: 100, dur: 0.9, gain: 0.35, rate: 8 });
+  }],
+  power_stasis: [2, 0.5, 2.5, (s, o, t) => {
+    s.noise(o, t, { dur: 1.2, gain: 0.3, type: 'bandpass', f: 200, to: 3800, q: 4, attack: 0.5 });
+    [880, 1318, 1760].forEach((f, i) => s.tone(o, t + 0.3 + i * 0.05, { type: 'sine', f, dur: 2, gain: 0.06, attack: 0.05, lp: 4000 }));
+    s.thump(o, t + 0.25, 60, 0.9, 0.7);
+  }],
+  power_unravel: [2, 0.5, 2.5, (s, o, t) => {
+    for (let i = 0; i < 16; i++) s.bone(o, t + 0.45 + i * 0.03 + s.R(0, 0.02), s.R(500, 1900), 0.18);
+    s.noise(o, t, { dur: 1, gain: 0.4, type: 'bandpass', f: 3000, to: 160, q: 3, attack: 0.3 });
+    s.thump(o, t + 0.5, 70, 1.1, 0.9);
   }],
   milestone: [1, 1, 2.5, (s, o, t) => [146.8, 220, 293.7].forEach((f, i) => s.tone(o, t + i * 0.16, { type: 'sawtooth', f, dur: 1.8 - i * 0.2, gain: 0.14, attack: 0.12, lp: 1100 }))],
   offer: [1, 1, 3, (s, o, t) => { [587, 880, 1175].forEach((f, i) => s.bowed(o, t + i * 0.1, { f: f / 2, dur: 2.6, gain: 0.07 })); s.thump(o, t, 70, 0.8, 0.5); }],

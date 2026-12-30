@@ -1,3 +1,4 @@
+import { goalOf } from '../sim/milestones.js';
 import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
 import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
 import { markText, RULE } from './wither.js';
@@ -76,7 +77,7 @@ export function createHud(game, api) {
     const done = team.milestones.done, prog = team.milestones.progress || {};
     const all = Object.values(MILESTONES);
     const open = all.filter((m) => !done.has(m.id)).map((m) => {
-      const goal = m.target ?? m.goal ?? m.n ?? m.count ?? m.amount ?? 1;
+      const goal = goalOf(team, m);
       const raw = team.stats?.[m.stat];
       // stats are exact; progress[id] is the same thing as a 0..1 fraction
       const cur = (m.res ? raw?.[RES.indexOf(m.res)] : raw) ?? (prog[m.id] ?? 0) * goal;

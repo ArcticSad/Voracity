@@ -25,7 +25,7 @@ Open `dist/index.html` in a desktop browser (Chrome or Edge recommended). It is 
 | Right click | Move, attack, or set a rally point |
 | A, S, H | Attack-move, stop, hold |
 | B, then a letter | Grow an organ (R rotates) |
-| V, then drag | Lay a vein in the direction of flow |
+| V, then drag | Lay a vein in the direction of flow. It follows the cursor; Shift pulls it straight, dragging back undoes |
 | Ctrl + number, number | Set and recall a group |
 | Arrows, screen edge, wheel, Q / E | Move, zoom and rotate the camera |
 | F2, Space, Tab | Whole army, last alert, evolutions |

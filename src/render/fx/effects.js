@@ -384,6 +384,19 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
     });
   }
 
+  /** a double strand of light winds up out of the ground */
+  function helixRise(x, z, radius, height, c1, c2, delay = 0, n = 60) {
+    const g = ground(x, z);
+    for (let i = 0; i < n; i++) emitters.later(delay + i / n * 0.55, () => {
+      const t = i / n, a = t * TAU * 2.2;
+      for (const [off, c] of [[0, c1], [2.3, c1]]) spawn({ x: x + Math.cos(a + off) * radius, y: g + 0.1 + t * height, z: z + Math.sin(a + off) * radius, vy: 0.25, frame: F.GLOW, s0: 0.13, s1: 0.05, life: 1.1, hold: 0.5, add: 1, lit: 0, soft: 0, a: 1, ground: g, ...rgb(c) });
+      if (i % 5 === 0) for (let k = 1; k < 5; k++) {
+        const f = k / 5, px = Math.cos(a) * (1 - f) + Math.cos(a + 2.3) * f, pz = Math.sin(a) * (1 - f) + Math.sin(a + 2.3) * f;
+        spawn({ x: x + px * radius, y: g + 0.1 + t * height, z: z + pz * radius, vy: 0.25, frame: F.DOT, s0: 0.05, s1: 0.03, life: 1, add: 1, lit: 0, soft: 0, a: 0.8, ground: g, ...rgb(c2) });
+      }
+    });
+  }
+
   function power(id, x, z, r = 4) {
     const g = ground(x, z);
     if (id === 'rage') {
@@ -427,6 +440,36 @@ export function createEffects({ P, debris, lights, emitters, ground, decal, shak
           chunks(px, ground(px, pz), pz, 2, 2.4, 0x4a3522, 0.09, { vy: R(3, 6), life: R(2, 4) });
         }
         shake(0.4, x, z);
+      });
+    } else if (id === 'replicate') {
+      flash(x, g + 1, z, 2.2, [0.5, 1.5, 1.2]);
+      for (let i = 0; i < 6; i++) helixRise(x + R(-0.6, 0.6) * r, z + R(-0.6, 0.6) * r, 0.45, 2.2, [0.4, 3.2, 2.2], [3.4, 2.4, 0.7], i * 0.07);
+    } else if (id === 'graft') {
+      flash(x, g + 1, z, 2.4, [0.4, 1.6, 0.6]);
+      helixRise(x, z, r * 0.8, 3, [0.4, 3, 1], [2.6, 3.2, 1.2], 0, 90);
+      emitters.add(x, z, 1.4, 60, () => { const a = R(0, TAU), d = Math.sqrt(Math.random()) * r; heal(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.5); });
+    } else if (id === 'stasis') {
+      flash(x, g + 1, z, 2.6, [0.5, 0.9, 2.2]);
+      const wall = () => {
+        const a = R(0, TAU), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        spawn({ x: px, y: ground(px, pz) + R(0.05, 1.6), z: pz, vy: 0.12, frame: F.DOT, s0: 0.06, s1: 0.03, life: R(0.7, 1.4), fadeIn: 0.2, add: 1, lit: 0, soft: 0, a: 0.9, ground: g, ...rgb([0.7, 1.4, 3.6]) });
+      };
+      for (let i = 0; i < 110; i++) wall();
+      emitters.add(x, z, 4, 90, wall);
+      emitters.add(x, z, 4, 16, () => { // motes that hang where they are
+        const a = R(0, TAU), d = Math.sqrt(Math.random()) * r;
+        spawn({ x: x + Math.cos(a) * d, y: g + R(0.2, 1.4), z: z + Math.sin(a) * d, frame: F.GLOW, s0: 0.1, s1: 0.16, life: 1.6, fadeIn: 0.3, add: 1, lit: 0, soft: 0, a: 0.4, ground: g, ...rgb([0.5, 0.9, 2.6]) });
+      });
+    } else if (id === 'unravel') {
+      flash(x, g + 1, z, 2.8, [1.8, 0.5, 2.2]);
+      shake(0.4, x, z);
+      helixRise(x, z, 0.9, 4.2, [3, 0.7, 3.8], [3.6, 3, 1], 0, 110);
+      emitters.later(0.55, () => { // the strand comes apart
+        for (let i = 0; i < 70; i++) {
+          const a = R(0, TAU), v = R(1, 5);
+          spawn({ x, y: g + R(0.3, 3.6), z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R(0, 2.5), grav: 6, drag: 1, frame: F.SPARK, stretch: 0.1, s0: 0.07, s1: 0.02, life: R(0.6, 1.3), add: 1, lit: 0, ground: g, ...rgb(i % 3 ? [3, 0.7, 3.8] : [3.6, 3, 1]) });
+        }
+        decal('crack', x, z, 1.4);
       });
     } else if (id === 'spawnrain') {
       for (let i = 0; i < 8; i++) {

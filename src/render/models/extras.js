@@ -89,6 +89,9 @@ export function dressVein(g, shape) {
   }
   along(g, sOf);
   addRootlets(g, shape, sOf);
+  // how far each point lies to the right of the flow: lets the shader wind strands round the hose
+  const A = g.attributes.aAnim, Q = g.attributes.position;
+  for (let i = 0; i < Q.count; i++) A.setY(i, corner ? 0.5 - Math.hypot(Q.getX(i) + 0.5, Q.getZ(i) - 0.5) : Q.getZ(i));
   g.computeBoundingSphere();
 }
 

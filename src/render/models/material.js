@@ -43,7 +43,7 @@ function detailTexture() {
   return detail;
 }
 
-const VARY = 'varying float vGlow;\nvarying vec4 vFx;\nvarying vec3 vTint;\nvarying vec2 vSurf;\nvarying float vMask;\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec3 vReg;\n';
+const VARY = 'varying float vGlow;\nvarying vec4 vFx;\nvarying vec3 vTint;\nvarying vec2 vSurf;\nvarying float vMask;\nvarying vec3 vObj;\nvarying vec3 vObjN;\nvarying vec3 vReg;\nvarying vec2 vStrand;\n';
 
 const SURFACE = /* glsl */`
 vec3 tw = pow(abs(normalize(vObjN)), vec3(4.0)); tw /= (tw.x + tw.y + tw.z);
@@ -87,6 +87,40 @@ float dust = 0.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.19, 0.095), dust * 0.6);
 #endif
 `;
+
+// the genome showing through the skin
+const GENES = /* glsl */`
+{
+  vec3 gene = vTint / max(max(vTint.r, vTint.g), max(vTint.b, 0.001));
+  gene = mix(gene, vec3(1.0), 0.12);
+  #ifdef VEIN
+    // two strands wound round the hose, four turns to the metre pair, so pieces always meet
+    float ang = atan(vObj.y - 0.05, vStrand.y);
+    float tw1 = abs(fract(vStrand.x * 2.0 + ang / 6.2831853) - 0.5) * 2.0;
+    float tw2 = abs(fract(vStrand.x * 2.0 + ang / 6.2831853 + 0.36) - 0.5) * 2.0;
+    float aa = fwidth(vStrand.x) * 3.0;
+    float st = max(1.0 - smoothstep(0.12, 0.2 + aa, tw1), 1.0 - smoothstep(0.12, 0.2 + aa, tw2));
+    float rd = pow(0.5 + 0.5 * sin((vStrand.x - uTime * 0.7) * 6.2831853), 6.0);
+    totalEmissiveRadiance += gene * st * (0.10 + 0.22 * rd + 0.5 * vGlow) * (1.0 - vFx.x * 0.7);
+  #elif defined(ORGAN)
+    // strands climb the flanks of an organ and brighten while it works
+    float turn = atan(vObj.z, vObj.x) / 6.2831853, wall = smoothstep(0.75, 0.35, abs(vObjN.y)) * smoothstep(0.12, 0.3, vObj.y) * (1.0 - wB);
+    float w1 = vObj.y * 0.9, k1 = abs(fract(turn * 3.0 + 0.5 * sin(w1 * 5.0) * 0.55) - 0.5), k2 = abs(fract(turn * 3.0 - 0.5 * sin(w1 * 5.0) * 0.55) - 0.5);
+    float oa = max(fwidth(vObj.y), fwidth(vObj.x)) * 0.7;
+    float os = max(1.0 - smoothstep(0.035, 0.06 + oa, k1), 1.0 - smoothstep(0.035, 0.06 + oa, k2));
+    float between = step(min(k1, k2), 0.275) * step(abs(fract(turn * 3.0) - 0.5), abs(sin(w1 * 5.0)) * 0.275);
+    float rg = between * (1.0 - smoothstep(0.12, 0.2 + oa * 9.0, abs(fract(vObj.y * 9.0) - 0.5))) * 0.55;
+    float rd = pow(0.5 + 0.5 * sin(vObj.y * 4.0 - uTime * 2.2 + vFx.w * 5.0), 5.0);
+    totalEmissiveRadiance += gene * wall * max(os, rg) * (0.16 + 0.6 * rd) * (1.0 - vFx.z * 0.9) * (1.0 - vFx.x);
+  #else
+    // karyotype bands down the back of every body: the same code, in the same order, on every one of a kind
+    float bx = vObj.x * 11.0, cell = floor(bx), code = fract(sin(cell * 78.23 + 3.1) * 437.58);
+    float band = step(0.42, code) * smoothstep(0.0, 0.16, fract(bx)) * smoothstep(1.0, 0.84, fract(bx));
+    float back = smoothstep(0.35, 0.65, vObjN.y) * smoothstep(0.26, 0.12, abs(vObj.z)) * (1.0 - wB * 0.85) * clamp(1.5 - fwidth(bx) * 1.4, 0.0, 1.0);
+    float rd = pow(0.5 + 0.5 * sin(vObj.x * 3.2 + uTime * 2.6 + vFx.w * 6.28), 4.0);
+    totalEmissiveRadiance += gene * band * back * (0.2 + 0.75 * code * rd) * (1.0 - vFx.x) * (1.0 - vFx.z);
+  #endif
+}`;
 
 const BUMP = /* glsl */`
 {
@@ -291,7 +325,7 @@ export function createCreatureMaterial({ organ = false, vein = false, ghost = fa
     sh.uniforms.uTime = uTime;
     sh.uniforms.uGait = uGait;
     sh.uniforms.uNeck = uNeck;
-    sh.vertexShader = PARS + VARY + sh.vertexShader.replace('#include <begin_vertex>', MOVE + '\n#ifdef VEIN\nvFx = vec4(iFx, iState.w, 0.0, iState.x);\n#elif defined(ORGAN)\nvFx = vec4(iFx, iState.w, iPose.y, iState.x);\n#else\nvFx = vec4(iFx, iState.w, iPose.z, iState.x);\n#endif\n vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;');
+    sh.vertexShader = PARS + VARY + sh.vertexShader.replace('#include <begin_vertex>', MOVE + '\n#ifdef VEIN\nvFx = vec4(iFx, iState.w, 0.0, iState.x);\n#elif defined(ORGAN)\nvFx = vec4(iFx, iState.w, iPose.y, iState.x);\n#else\nvFx = vec4(iFx, iState.w, iPose.z, iState.x);\n#endif\n vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;\n#ifdef VEIN\nvStrand = vec2(aAnim.x, aAnim.y);\n#else\nvStrand = vec2(0.0);\n#endif\n');
   };
   material.onBeforeCompile = sh => {
     vert(sh);
@@ -326,6 +360,7 @@ export function createCreatureMaterial({ organ = false, vein = false, ghost = fa
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * vSurf.y * (0.75 + 0.25 * sin(uTime * 3.0 + vFx.w * 7.0 + vObj.y * 5.0));
+        ${GENES}
         totalEmissiveRadiance += vec3(0.9, 0.35, 0.25) * vFx.y * HURT;
         #ifndef VEIN
           totalEmissiveRadiance += diffuseColor.rgb * vGlow * 1.3;
@@ -359,7 +394,7 @@ export function createSilhouetteMaterial({ gait = [0.12, 0.09, 0.14, 0], neck = 
     sh.uniforms.uGait = { value: new THREE.Vector4(...gait) };
     sh.uniforms.uNeck = { value: neck };
     sh.vertexShader = PARS + VARY + sh.vertexShader
-      .replace('#include <begin_vertex>', MOVE + '\nvFx = vec4(iFx, 0.0, 0.0, 0.0); vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg;')
+      .replace('#include <begin_vertex>', MOVE + '\nvFx = vec4(iFx, 0.0, 0.0, 0.0); vTint = iTeam; vSurf = aSurf; vMask = aAnim.w; vObj = position; vObjN = normal; vReg = aReg; vStrand = vec2(0.0);')
       // pulled toward the eye, so feet sunk in the soil and pebbles do not count as cover
       .replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz -= normalize(mvPosition.xyz) * 0.7; gl_Position = projectionMatrix * mvPosition;');
     // a fixed two-in-five stipple reads as 40% and never doubles up where limbs overlap

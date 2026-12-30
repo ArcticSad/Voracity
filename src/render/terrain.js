@@ -206,7 +206,7 @@ function buildGround(map, W, H) {
 const GROUND_PARS = `
 uniform sampler2D uDetail, uNormals, uFlesh, uOre, uCreep, uDecals, uLobes, uMarks;
 uniform vec3 uSky, uC1, uC2, uC3, uRockCol, uLiquid, uPal[15];
-uniform float uGloss[3];
+uniform float uGloss[3]; uniform vec3 uGen[3];
 uniform vec4 uBlast;
 uniform vec2 uSize; uniform float uTime, uRipple, uCrack, uWet, uTrack, uSalt, uBasalt, uMoss, uIron;
 uniform vec3 uHaze;
@@ -497,6 +497,31 @@ const GROUND_MAIN = `
     bump = mix(bump, (fb * (0.3 + 0.55 * swell) + vec2(0.83, 0.55) * cos(ph) * foldW * 0.4) * (1.0 - far * 0.4), body * (1.0 - onRock));
     bump += anN * body * (1.0 - far * 0.35);
     gEmit += lig * (vein * pulse * 0.035 + lip * torn * 0.06) * body;
+    // the genome runs under the hide: long luminous double strands with their rungs, surfacing here and there
+    {
+      vec3 gen = uGen[0] * tw.x + uGen[1] * tw.y + uGen[2] * tw.z;
+      vec2 q = rot2(P);
+      q.y += sin(q.x * 0.11 + 1.3) * 2.2 + sin(q.x * 0.27 + q.y * 0.05) * 0.7;
+      float lane = floor(q.y / 5.2), v = (fract(q.y / 5.2) - 0.5) * 5.2;
+      float h = fract(sin(lane * 91.7) * 437.5);
+      float u = q.x + h * 37.0, a = u * 2.9, fw = max(fwidth(q.y), 0.012);
+      float seen = smoothstep(0.52, 0.66, texture2D(uDetail, vec2(u / 46.0, lane * 0.37)).r + (d2.r - 0.5) * 0.1) * body * (1.0 - onRock);
+      if (seen > 0.0) {
+        float A = 0.36, s1 = sin(a) * A, s2 = sin(a + 2.3) * A;
+        float w1 = 0.036 + 0.02 * cos(a), w2 = 0.036 + 0.02 * cos(a + 2.3);
+        // slope of the curve: keeps the strand as thick on its flanks as on its crests
+        float n1 = abs(v - s1) / sqrt(1.0 + pow(cos(a) * A * 2.9, 2.0)), n2 = abs(v - s2) / sqrt(1.0 + pow(cos(a + 2.3) * A * 2.9, 2.0));
+        float strand = max(1.0 - smoothstep(w1, w1 + fw + 0.015, n1), 1.0 - smoothstep(w2, w2 + fw + 0.015, n2));
+        float ru = u * 5.0, rung = (1.0 - smoothstep(0.1, 0.2 + fw * 5.0, abs(fract(ru) - 0.5))) * step(min(s1, s2), v) * step(v, max(s1, s2)) * clamp(1.4 - fw * 9.0, 0.0, 1.0);
+        float letter = fract(sin(floor(ru) * 12.99 + lane * 7.1) * 437.5);
+        float read = pow(0.5 + 0.5 * sin(u * 0.55 - uTime * 1.3 + h * 6.28), 8.0);
+        float halo = exp(-v * v * 3.2);
+        col = mix(col, under * 0.35, halo * seen * 0.5);
+        vec3 rc = mix(gen, letter < 0.5 ? vec3(1.0, 0.72, 0.3) : vec3(0.45, 0.8, 0.85), 0.45);
+        col = mix(col, gen * 0.5, strand * seen);
+        gEmit += seen * (gen * (strand * (0.16 + 0.75 * read) + halo * (0.012 + 0.05 * read)) + rc * rung * (1.0 - strand) * (0.12 + 0.5 * read));
+      }
+    }
     // the hive whose Heart just burst: its hide greys and shrivels outward from the wound
     if (uBlast.w == float(ti)) {
       float w = (1.0 - smoothstep(-2.0, 1.0, distance(P, uBlast.xy) - max(0.0, uBlast.z - 1.2) * 3.2 - (d1.r - 0.5) * 3.0)) * cov;
@@ -705,6 +730,12 @@ function buildOreClusters(world, heightAt) {
 
 // ------------------------------------------------------------------ public
 // linear colours: hide, bruised undertone, ligament, pustule, torn rim; then wet roughness
+/** the light a mind's genome gives off: its own hue, always bright enough to read on its hide */
+function geneTint(team) {
+  const s = team?.strain, c = new THREE.Color(STRAINS[s?.id || s]?.color ?? '#c8503a'), hsl = c.getHSL({});
+  return c.setHSL(hsl.h, Math.max(0.75, hsl.s), Math.max(0.5, Math.min(0.58, hsl.l)));
+}
+
 const CREEP_PAL = {
   choir: [[0.07, 0.012, 0.009], [0.035, 0.006, 0.014], [0.2, 0.055, 0.035], [0.34, 0.15, 0.08], [0.3, 0.12, 0.09], 0.34],
   bloomkin: [[0.1, 0.038, 0.006], [0.05, 0.012, 0.008], [0.3, 0.13, 0.018], [0.5, 0.32, 0.04], [0.36, 0.2, 0.07], 0.36],
@@ -763,6 +794,7 @@ export function createTerrain(ctx, world) {
     uSky: { value: color(biome.sky) }, uC1: { value: mud(lift(color(g[0]))) }, uC2: { value: mud(lift(color(g[1]))) }, uC3: { value: mud(lift(color(g[2]))) }, uRockCol: { value: lift(color(biome.rock)) },
     uLiquid: { value: color({ redmarsh: '#35524f', fungal: '#2c3a18', caldera: '#3a2410', boneflats: '#35524e' }[biome.id] || '#2e4a44') },
     uPal: { value: [0, 1, 2].flatMap((i) => creepPal(i).slice(0, 5).map((c) => new THREE.Color().setRGB(...c))) },
+    uGen: { value: [0, 1, 2].map((i) => geneTint(world.teams?.[i])) },
     uGloss: { value: [0, 1, 2].map((i) => creepPal(i)[5]) },
     uBlast: { value: new THREE.Vector4(0, 0, -1, -1) },
     uSize: { value: new THREE.Vector2(W, H) }, uTime: { value: 0 },
