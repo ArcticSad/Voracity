@@ -180,9 +180,6 @@
 /* codex entries */
 .fam-head { grid-column: 1 / -1; font-size: 22px !important; margin-top: 12px !important; }
 .fam-head small { display: block; font: 13px var(--sans); color: var(--bone-3); }
-.swatch { width: 14px; align-self: stretch; border-radius: 3px; background: #888; flex: none; }
-.swatch.fam-swarm { background: #ff4a30; } .swatch.fam-carapace { background: #e6a23c; } .swatch.fam-venom { background: #9bd62c; } .swatch.fam-mind { background: #4aa4ff; } .swatch.fam-bloom { background: #35d6a2; } .swatch.fam-helix { background: #d560ff; }
-.swatch.ring { background: #c79a5e; } .swatch.ring.rar-rare { background: #4fc3d9; } .swatch.ring.rar-apex { background: #ffb52e; } .swatch.vial { background: #ff6d8d; }
 
 @media (max-height: 800px) { .gart { height: 180px; } #vui .gene { min-height: 440px; } .strain .gart { height: 250px; } .scene .vista { height: 250px; } }
 @media (prefers-reduced-motion: reduce) { .gene, .locus i { animation: none !important; } }
@@ -255,7 +252,6 @@
 #vui .gene.rar-chimera::after { box-shadow: none; border: 2px solid transparent; border-image: linear-gradient(100deg, var(--gene) 35%, var(--gene-two) 65%) 1; }
 #vui .gene.rar-chimera:hover:not([aria-disabled])::after, #vui .gene.rar-chimera:focus-visible::after { border-width: 3px; }
 .rar-chimera .grar { font-weight: 700; background: linear-gradient(90deg, var(--gene), var(--gene-two)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.swatch.cross { background: linear-gradient(115deg, var(--gene) 48%, var(--gene-two) 52%); }
 .choice .returns { display: block; margin-top: 3px; font: italic 13.5px var(--serif); color: #e7a7ff; }
 .tale { align-self: center; font: italic 14px var(--serif); color: #e7a7ff; padding: 6px 13px; border: 1px dashed #8d5aa5; border-radius: 22px; background: rgba(12,5,8,.82); }
 @media (max-height: 800px) {
@@ -282,3 +278,8 @@
 .prizes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font: 15px var(--sans); color: #d9cabd; } .prizes li { display: flex; gap: 14px; padding: 4px 10px; border-left: 3px solid #5b3a3a; } .prizes li span { min-width: 128px; color: #b39c8e; }
 .prizes li.now { border-color: #ffd36b; background: #ffd36b14; color: #fff2cf; } .prizes li.gone { opacity: .38; text-decoration: line-through; }
 #vui .tangle-foot .act.primary { padding: 12px 24px; font-size: 17px; background: var(--oxblood-hi); border-color: #c06a50; }
+.entry.of-gene { position: relative; padding: 0; gap: 14px; overflow: hidden; min-height: 110px; border-color: color-mix(in srgb, var(--gene) 34%, #2a1219); border-radius: 6px; background: linear-gradient(100deg, transparent 132px, rgba(46,21,30,.55)); }
+.entry.of-gene > div { padding: 11px 12px 9px 0; } .entry.of-gene .lbl { color: color-mix(in srgb, var(--gene) 70%, #fff); text-transform: none; letter-spacing: .02em; font-size: 12.5px; }
+.lazyart { width: 132px; height: auto; min-height: 108px; align-self: stretch; object-fit: cover; flex: none; opacity: 0; transition: opacity .3s; background: #120810; -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); } .lazyart.in { opacity: 1; }
+.entry.rar-apex.of-gene { border-color: #d9a441; } .entry.rar-rare.of-gene { border-color: color-mix(in srgb, var(--gene) 70%, #2a1219); }
+.codex-body { grid-auto-rows: max-content; }

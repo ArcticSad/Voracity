@@ -55,14 +55,33 @@ const FORMS = ['cross', 'cross', 'column', 'cross'];
 const RING = { common: ['#c79a5e', '#ffe9c0'], rare: ['#4fc3d9', '#d2fbff'], apex: ['#ffb52e', '#fff1c0'] };
 const VIAL = ['#ff6d8d', '#ffe0e8'];
 
-export function plateFor(kind, id, big = false) {
+export function plateFor(kind, id, w = 460, h = 380) {
   const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id];
   const [subject, count] = item ? subjectOf(item) : [null, 1], seed = hashOf(id);
   const [color, accent] = kind === 'boon' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
   const form = kind === 'plasmid' ? 'ring' : kind === 'vial' ? 'column' : subject ? FORMS[seed % 4] : 'open';
   try {
-    return genePlate({ twin: item?.cross ? GENE[item.cross[1]][0] : null, subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w: big ? 560 : 460, h: big ? 460 : 380 });
+    return genePlate({ twin: item?.cross ? GENE[item.cross[1]][0] : null, subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w, h });
   } catch (e) { console.warn('[card art]', e.message); return ''; }
+}
+
+/** A small plate that is only drawn once it is scrolled into view, one a frame, so a page of a hundred opens at once. */
+const waiting = [];
+let drawing = 0;
+const drawNext = () => {
+  const img = waiting.shift();
+  if (img?.isConnected) { img.src = plateFor(img.dataset.kind, img.dataset.id, 264, 216); img.classList.add('in'); }
+  drawing = waiting.length ? requestAnimationFrame(drawNext) : 0;
+};
+const watcher = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((seen) => {
+  for (const e of seen) if (e.isIntersecting) { watcher.unobserve(e.target); waiting.push(e.target); }
+  if (waiting.length && !drawing) drawing = requestAnimationFrame(drawNext);
+}, { rootMargin: '160px' });
+export function lazyPlate(kind, id) {
+  const img = el('img', { class: 'lazyart', alt: '', draggable: 'false' });
+  img.dataset.kind = kind; img.dataset.id = id;
+  watcher?.observe(img);
+  return img;
 }
 
 /** The card's own banding, as a chromosome would show it. */

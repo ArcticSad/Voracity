@@ -12,7 +12,7 @@ import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.j
 import { runSummary } from '../meta/chronicle.js';
 import { createPlanetScreen } from './planet.js';
 import { memoryPage } from './memory.js';
-import { geneCard, codon, lineageRow, plateFor, FAMILY } from './genecard.js';
+import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
@@ -447,6 +447,12 @@ export function createScreens(game, ui) {
   function codex(data = {}) {
     const body = el('div', 'codex-body');
     const entry = (art, name, sub, desc, ...extra) => el('article', 'entry', art, el('div', null, el('h3', null, name), sub ? el('div', 'lbl', sub) : '', el('p', null, desc), ...extra));
+    const gene = (kind, b, sub) => {
+      const n = entry(lazyPlate(kind, b.id), b.name, sub, numbers(b.desc));
+      n.classList.add('of-gene', `rar-${b.rarity || 'common'}`);
+      n.style.setProperty('--gene', kind === 'boon' ? GENE[b.family][0] : kind === 'vial' ? '#ff6d8d' : { common: '#c79a5e', rare: '#4fc3d9', apex: '#ffb52e' }[b.rarity]);
+      return n;
+    };
     const stat = (list) => el('div', 'stats num', list.filter((x) => x[1]).map(([k, v]) => el('span', null, `${k} ${v}`)));
     const heart = BUILDINGS.heart, port = BUILDINGS.ventricle;
     const notes = [
@@ -475,14 +481,11 @@ export function createScreens(game, ui) {
       Organs: () => Object.entries(BUILDINGS).map(([k, b]) => entry(portraitNode(game, k, b.name), b.name, b.cat, b.desc, recipeNode(b) || '', stat([['hp', b.hp]]), costNode(b.cost))),
       Evolutions: () => FAMILIES.flatMap((f) => [
         el('h2', 'fam-head', `${FAMILY[f]} lineage`, el('small', null, TRAITS[f].map((t, i) => `At ${TRAIT_AT[i]}, ${t.name}: ${t.desc}`).join('   '))),
-        ...Object.values(BOONS).filter((b) => b.family === f && !b.cross).map((b) => entry(el('span', { class: `swatch fam-${f} rar-${b.rarity}` }), b.name, `${cap(b.rarity)}${b.strain ? ` · ${STRAINS[b.strain].name}` : ''}${b.locked ? ' · from Ancestral Memory' : ''}`, b.desc))]),
+        ...Object.values(BOONS).filter((b) => b.family === f && !b.cross).map((b) => gene('boon', b,  `${cap(b.rarity)}${b.strain ? ` · ${STRAINS[b.strain].name}` : ''}${b.locked ? ' · from Ancestral Memory' : ''}`))]),
       Chimeras: () => [el('h2', 'fam-head', 'Chimeras', el('small', null, `Offered only once both lineages run at least ${CHIMERA_AT} deep. Each counts toward both.`)),
-        ...Object.values(BOONS).filter((b) => b.cross).map((b) => {
-          const s = el('span', 'swatch cross'); s.style.setProperty('--gene', GENE[b.cross[0]][0]); s.style.setProperty('--gene-two', GENE[b.cross[1]][0]);
-          return entry(s, b.name, b.cross.map((f) => FAMILY[f]).join(' × '), b.desc);
-        })],
-      Plasmids: () => [...PLASMIDS.map((b) => entry(el('span', { class: `swatch ring rar-${b.rarity}` }), b.name, `${cap(b.rarity)} plasmid`, b.desc)),
-        ...Object.values(VIAL_BY_ID).map((b) => entry(el('span', { class: 'swatch vial' }), b.name, 'Vial', b.desc))],
+        ...Object.values(BOONS).filter((b) => b.cross).map((b) => gene('boon', b, b.cross.map((f) => FAMILY[f]).join(' × ')))],
+      Plasmids: () => [...PLASMIDS.map((b) => gene('plasmid', b, `${cap(b.rarity)} plasmid`)),
+        ...Object.values(VIAL_BY_ID).map((b) => gene('vial', b, 'Vial'))],
       Matter: () => RES.map((id) => entry(el('span', { class: 'portrait big-ri', html: resIcon(id) }), resName(id), ['Raw', 'Raw', 'Refined', 'Apex'][RES_INFO[id].tier] || `Tier ${RES_INFO[id].tier}`, RES_INFO[id].desc || '')),
       Strains: () => Object.values(STRAINS).map((s) => entry(el('span', { class: 'portrait', html: sigil(s.name.replace(/^The /, ''), s.color) }), s.name, s.title, s.desc, s.signature ? el('p', 'dim', s.signature) : '')),
     };

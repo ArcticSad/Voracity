@@ -2,9 +2,15 @@
 
 A roguelike real-time strategy game about a living factory. You are a hivemind on the planet Voracity.
 
-Cross the planet front by front: take a rival's region, then choose where to go next. Between battles there are Gene Markets,
-splicing pools, vaults, dormancies and strange bargains, paid for in Codons. Every evolution belongs to one of six lineages;
-three of a lineage express a trait, six express a second. What you learn outlives the run in Ancestral Memory.
+Cross the planet front by front: take a rival's region, then choose where to go next.
+
+- **Four strains.** The Choir, the Bloomkin, the Silence and the Unwritten, each with a creature only it can hatch.
+- **Evolutions** belong to six lineages. Three of a lineage express a trait, six express a second, and two deep lineages
+  can meet in a Chimera. You evolve by sating Hungers in battle; which Hungers depends on the region.
+- **Between battles** there are Gene Markets, splicing pools, vaults, dormancies, tangled strands to mend and strange
+  bargains, paid for in Codons. Some bargains are Tales: they come back later in the run.
+- **Omens** open on neutral ground during a battle, for whichever brood claims them.
+- **Ancestral Memory** outlives the run: 48 genes on six chromosomes. After a victory, eight **Depths** make the planet harder.
 
 ## Play
 
@@ -19,6 +25,8 @@ desktop browser (Chrome or Edge recommended). The built game is that one file: i
 | `npm run build` | Writes `dist/index.html` |
 | `npm test` | Runs the test suite |
 | `node scripts/flow.mjs` | Clicks through a whole run in a real browser (needs `npm run dev`) |
+| `node scripts/pages.mjs http://localhost:5199/ market,codex 1280x720` | Photographs any screens into `shots/` |
+| `node scripts/economy.mjs` | Codons, markets and stops over many runs |
 | `node scripts/balance.mjs --games 6` | Win rates and battle length on each front |
 | `node scripts/duel.mjs --seeds 1 --a choir --b rot` | Plays rival AI against rival AI without graphics |
 
@@ -35,6 +43,7 @@ desktop browser (Chrome or Edge recommended). The built game is that one file: i
 | V, then drag | Lay a vein in the direction of flow. It follows the cursor; Shift pulls it straight, dragging back undoes |
 | Ctrl + number, number | Set and recall a group |
 | Arrows, screen edge, wheel, Q / E | Move, zoom and rotate the camera |
+| 1, 2, 3 while evolving | Take that evolution |
 | F2, Space, Tab | Whole army, last alert, evolutions |
 | P, Esc | Pause, menu |
 
