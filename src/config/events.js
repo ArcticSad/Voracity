@@ -4,6 +4,7 @@
 //   pick: {what, rarity, family}  choose one of three  splice: op              choose an evolution to alter
 //   lose: n  shed: rarity  loses evolutions            codons, essence, bonus: {res: n} at every battle start
 //   rivalBoon: n  difficulty: x  what the rivals gain  gamble: {p, win, lose}  chance, with an effect each way
+//   slay: 1  unlaw: 1    the next front with a champion loses it; the next battles lose their laws
 //   tale: id  something that comes back later in the run (see TALES)
 // `cost` is paid in Codons; `needs` is the least number of evolutions the choice asks for.
 const e = (id, art, title, text, ...choices) => ({ id, art, title, text, choices });
@@ -271,6 +272,50 @@ export const EVENTS = [
     c('Do it quickly. Gain Mercy Gene.', { boon: 'coup_de_grace' }, { cost: 40 }),
     c('Sit down too. Rivals weaken a little; lose 50 biomass at each battle start.', { difficulty: -0.07, bonus: { biomass: -50 } }),
     c('Ask what it knows. Choose a Carapace evolution.', { pick: { what: 'boon', family: 'carapace' } }, { cost: 35 })),
+
+  // ---------- of what waits ahead: these change the map ----------
+  e('champions_wetnurse', 'spores', 'The One Who Raised It', 'She raised the thing that is coming to kill you. She says it was a sweet child, and afraid of one word.',
+    c('Learn the word. No champion rises on the next front that has one.', { slay: 1 }, { cost: 55 }),
+    c('Ask how she did it. Gain a common evolution and 2 essence.', { common: 1, essence: 2 }),
+    c('Take what she is feeding now. Gain a rare evolution; rivals grow fiercer.', { rare: 1, difficulty: 0.08 })),
+  e('duel', 'eye', 'A Glove on the Ground', 'It is enormous, and still warm. Something ahead of you would like to be taken seriously.',
+    c('Send your best, alone. Even odds: no champion rises on the next front that has one, or lose a random evolution.', { gamble: { p: 0.5, win: { slay: 1 }, lose: { lose: 1 } } }, { needs: 1 }),
+    c('Sell the glove. Gain 60 Codons.', { codons: 60 }),
+    c('Wear it. Gain a common evolution and a vial.', { common: 1, vials: 1 })),
+  e('lawgiver', 'titan', 'The Lawgiver Is Tired', 'It decided how the ground would behave, a long time ago. It is no longer sure about some of it.',
+    c('Agree with it. The laws of the next front are lifted.', { unlaw: 1 }, { cost: 30 }),
+    c('Argue. Choose a Mind evolution.', { pick: { what: 'boon', family: 'mind' } }, { cost: 40 }),
+    c('Let it sleep. Gain 3 essence.', { essence: 3 })),
+  e('road_eaters', 'worm', 'Something Ate the Road', 'The way ahead has been chewed smooth. The culprits are lying in it, round and sorry.',
+    c('Follow the chewed road. The laws of the next front are lifted; lose 70 biomass at each battle start.', { unlaw: 1, bonus: { biomass: -70 } }),
+    c('Put them to work. Gain a random plasmid; future rivals gain 1 evolution.', { plasmids: 1, rivalBoon: 1 }),
+    c('Roll them downhill. Gain 40 Codons.', { codons: 40 })),
+
+  // ---------- of small and unwise things ----------
+  e('committee', 'husk', 'The Committee', 'Seven dead minds have been in session since the seas dried. They have reached the matter of you.',
+    c('Accept their findings. Two evolutions change; gain 40 Codons.', { swap: 2, codons: 40 }, { needs: 2 }),
+    c('Move to adjourn. Gain 2 essence and 20 Codons.', { essence: 2, codons: 20 }),
+    c('Appeal. One chance in three: an apex evolution, or lose a random one.', { gamble: { p: 0.34, win: { apex: 1 }, lose: { lose: 1 } } }, { needs: 1 })),
+  e('museum', 'amber', 'A Museum of You', 'Every body you have ever hatched, mounted and labelled. The last three plinths are empty, and say when.',
+    c('Correct the labels. Copy one of your evolutions.', { splice: 'copy' }, { cost: 70, needs: 1 }),
+    c('Steal the future. Choose one of three evolutions; rivals grow fiercer.', { pick: { what: 'boon' }, difficulty: 0.06 }),
+    c('Sign the guest book. Gain 2 essence.', { essence: 2 })),
+  e('honest_market', 'market', 'The Honest Stall', 'Everything is labelled with exactly what is wrong with it. It has never sold a thing.',
+    c('Buy the worst one. Gain a rare evolution; lose 90 calcite at each battle start.', { rare: 1, bonus: { calcite: -90 } }, { cost: 25 }),
+    c('Buy the second worst. Gain a random plasmid; lose 50 biomass at each battle start.', { plasmids: 1, bonus: { biomass: -50 } }),
+    c('Admire the principle. Gain a vial.', { vials: 1 })),
+  e('tooth_fairy', 'rest', 'It Pays for Teeth', 'It comes in the night, very small, with a sack. It is polite about it. It has brought a hammer.',
+    c('Sell a few. Gain 65 Codons; lose 40 chitin at each battle start.', { codons: 65, bonus: { chitin: -40 } }),
+    c('Buy some back. Choose a rare evolution from three.', { pick: { what: 'boon', rarity: 'rare' } }, { cost: 75 }),
+    c('Keep your mouth shut. Gain a common evolution.', { common: 1 })),
+  e('letter_home', 'pool', 'A Letter, Unsent', 'A rival wrote it to the thing that made it. It is mostly questions. Some of them are yours.',
+    c('Send it on. Someone may answer.', { tale: 'reply' }),
+    c('Keep it. Rivals weaken a little.', { difficulty: -0.05 }),
+    c('Correct the spelling. Gain a common evolution and 15 Codons.', { common: 1, codons: 15 })),
+  e('wager', 'eye', 'Two Beetles, Betting', 'They are betting on you. One of them has staked its legs.',
+    c('Back yourself. You will meet them again.', { tale: 'wager' }, { cost: 40 }),
+    c('Back the other one. Gain 50 Codons; future rivals gain 1 evolution.', { codons: 50, rivalBoon: 1 }),
+    c('Eat the stakes. +90 biomass and +20 chitin at each battle start.', { bonus: { biomass: 90, chitin: 20 } })),
 ];
 
 /** What some choices leave behind. Each comes back once the next battle is won, or at the latest before the First Hunger. */
@@ -312,6 +357,13 @@ export const TALES = [
     c('Merge. Gain a rare evolution and a random plasmid.', { rare: 1, plasmids: 1 }),
     c('Trade lives. Three evolutions change; gain 80 Codons.', { swap: 3, codons: 80 }, { needs: 3 }),
     c('Wish it well. Gain 4 essence.', { essence: 4 })),
+  t('reply', 'A letter, on its way', 'pool', 'The Reply', 'It has come back opened. In the margin, in a hand like weather: I made you both. I am sorry it had to be a race.',
+    c('Read it aloud before the next battle. Rivals are weakened. Gain 2 essence.', { difficulty: -0.12, essence: 2 }),
+    c('Read what is under the ink. Gain a rare evolution and a common one.', { rare: 1, common: 1 })),
+  t('wager', 'A bet on yourself', 'eye', 'The Beetle Pays Up', 'One of them is rich. The other is being carried.',
+    c('Collect. Gain 130 Codons.', { codons: 130 }),
+    c('Let it ride on the road ahead. Even odds: an apex evolution, or nothing but its apology.', { gamble: { p: 0.5, win: { apex: 1 }, lose: {} } }),
+    c('Take the legs. Gain a rare plasmid.', { plasmids: 'rare' })),
 ];
 export const TALE_BY_ID = Object.fromEntries(TALES.map((x) => [x.id, x]));
 export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((x) => [x.id, x]));

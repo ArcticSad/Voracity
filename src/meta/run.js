@@ -432,6 +432,17 @@ function applyEffect(run, e, rng, out) {
     out.notes.push(won ? 'The odds fall your way' : 'The odds fall the other way');
     applyEffect(run, (won ? e.gamble.win : e.gamble.lose) ?? {}, rng, out);
   }
+  if (e.slay || e.unlaw) {
+    const here = nodeById(run, run.current)?.layer ?? -1, ahead = run.nodes.filter((n) => n.layer > here && !n.stop && n.type !== 'boss');
+    const strip = (key, from, yes, no) => {
+      const layer = Math.min(...from.map((n) => n.layer)), hit = ahead.filter((n) => n.layer === layer && n[key]);
+      for (const n of hit) delete n[key];
+      out.notes.push(hit.length ? yes : no);
+      if (!hit.length) run.codons = (run.codons ?? 0) + 40;
+    };
+    if (e.slay) strip('champion', ahead.filter((n) => n.champion), 'A champion ahead will not rise', 'No champion was left to stop: +40 Codons');
+    if (e.unlaw) strip('law', ahead, 'The next ground keeps no laws', 'The next ground had no laws: +40 Codons');
+  }
   if (e.tale) (run.tales ??= []).push({ id: e.tale, due: run.front + 1 });
   if (e.pick) offerPick(run, e.pick, rng);
   if (e.splice) run.splice = { op: e.splice, uses: 1 };

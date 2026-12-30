@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/meta/run.js';
-import { newRun, battleConfig, costOf, claimReward, ripen, available, enterRegion, completeRegion } from '../src/meta/run.js';
+import { newRun, battleConfig, costOf, claimReward, ripen, available, enterRegion, completeRegion, SPLICES } from '../src/meta/run.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALES, TALE_BY_ID } from '../src/config/events.js';
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS, PLASMID_BY_ID, VIAL_BY_ID } from '../src/config/plasmids.js';
@@ -299,6 +299,16 @@ describe('Depths', () => {
 });
 
 describe('what a choice says', () => {
+  it('names only things that exist', () => {
+    const verbs = new Set(['common', 'rare', 'apex', 'boon', 'plasmid', 'plasmids', 'vials', 'vialIds', 'pick', 'splice', 'lose', 'swap', 'codons', 'essence', 'bonus', 'rivalBoon', 'difficulty', 'gamble', 'tale', 'slay', 'unlaw']);
+    const check = (e, at) => {
+      for (const k of Object.keys(e)) expect(verbs.has(k), `${at}: ${k}`).toBe(true);
+      if (e.splice) expect(SPLICES[e.splice], `${at}: ${e.splice}`).toBeTruthy();
+      if (e.tale) expect(TALE_BY_ID[e.tale], `${at}: ${e.tale}`).toBeTruthy();
+      for (const x of [e.gamble?.win, e.gamble?.lose]) if (x) check(x, at);
+    };
+    for (const ev of [...EVENTS, ...TALES]) for (const c of ev.choices) check(c.effect, `${ev.id}: ${c.text}`);
+  });
   it('is what it does, to the number', () => {
     const all = [...[...EVENTS, ...TALES].flatMap((e) => e.choices.map((c) => [e.id, c])), ...FEAST_BONUSES.map((c) => ['feast', c]), ...REST_CHOICES.map((c) => ['rest', c])];
     for (const [id, c] of all) {
@@ -309,6 +319,8 @@ describe('what a choice says', () => {
       if (e.difficulty > 0) expect(say, at).toMatch(/fiercer/);
       if (e.difficulty < 0) expect(say, at).toMatch(/weak/);
       if (e.rivalBoon) expect(say, at).toMatch(new RegExp(`rivals gain ${e.rivalBoon} evolution`));
+      if (e.slay || e.gamble?.win?.slay) expect(say, at).toMatch(/no champion rises on the next front that has one/i);
+      if (e.unlaw) expect(say, at).toMatch(/laws of the next front are lifted/);
       if (e.gamble) expect(say, at).toMatch({ 50: /even odds/i, 34: /one chance in three/i, 60: /three chances in five/i, 65: /two chances in three/i }[Math.round(e.gamble.p * 100)]);
     }
   });

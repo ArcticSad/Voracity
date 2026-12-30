@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld } from './helpers.js';
 import { World } from '../src/sim/world.js';
-import { newRun, battleConfig, dailyOf } from '../src/meta/run.js';
+import { newRun, battleConfig, dailyOf, claimReward } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
@@ -10,6 +10,8 @@ import { RI } from '../src/config/resources.js';
 import { traitsOf } from '../src/config/boons.js';
 const world = (...boons) => flatWorld({ hazards: false, omens: false, boons: [boons, []] });
 const foe = { team: 1, kind: 'x' };
+
+import { EVENT_BY_ID } from '../src/config/events.js';
 
 describe('third generation evolutions', () => {
   it('Standing Stone rewards standing still', () => {
@@ -119,5 +121,22 @@ describe("today's strand", () => {
     expect(new Set(days.map((d) => d.seed)).size).toBe(60);
     expect(new Set(days.map((d) => d.strain)).size).toBe(5);
     expect(newRun(a.seed, a.strain, []).nodes).toEqual(newRun(b.seed, b.strain, []).nodes);
+  });
+});
+
+describe('encounters that change the map', () => {
+  const meet = (run, id, i) => { run.codons = 200; run.reward = { id: 'tale', event: EVENT_BY_ID[id], choices: EVENT_BY_ID[id].choices }; return claimReward(run, i); };
+  it('silence the next champion, and only that front', () => {
+    const run = newRun(5, 'choir', []), had = run.nodes.filter((n) => n.champion && n.type !== 'boss'), first = Math.min(...had.map((n) => n.layer));
+    expect(had.length).toBeGreaterThan(0);
+    expect(meet(run, 'champions_wetnurse', 0)).toBeTruthy();
+    const left = run.nodes.filter((n) => n.champion && n.type !== 'boss');
+    expect(left.map((n) => n.id)).toEqual(had.filter((n) => n.layer !== first).map((n) => n.id));
+  });
+  it('pay instead when there is nothing to change', () => {
+    const run = newRun(5, 'choir', []);
+    for (const n of run.nodes) delete n.champion;
+    meet(run, 'champions_wetnurse', 0);
+    expect(run.codons).toBe(200 - 55 + 40);
   });
 });
