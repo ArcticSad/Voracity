@@ -10,6 +10,7 @@ import { Army } from './army.js';
 
 const DEFAULT_PARAMS = { aggression: 0.5, expand: 0.5, tech: 0.5, air: 0.3, turtle: 0.3 };
 const HATCH = new Set(['broodpit', 'warden', 'crucible']);
+const REFINERY = new Set(['gizzard', 'cortex', 'bilevat', 'helix']);
 // balance-harness corrections to the strain leanings: barbs and wings break on plated organs
 const TUNE = { glass: { air: 0.35, tech: 0.55 } };
 
@@ -97,7 +98,15 @@ export function createAI(world, teamId, opts = {}) {
   function maintain(reserved) {
     for (const p of [...projects]) {
       const missing = p.pieces.filter((q) => !present(q));
-      if (!missing.length) { p.broken = null; continue; }
+      if (!missing.length) {
+        p.broken = null;
+        // whole, yet full of its own make: the way out no longer leads anywhere. Tear it up and lay it anew.
+        const b = REFINERY.has(p.kind) ? organOf(p) : null;
+        const out = b && RI[Object.keys(BUILDINGS[p.kind].recipe.out)[0]];
+        if (!b || b.progress < 1 || b.inv[out] < 4) p.jammed = null;
+        else if (world.time - (p.jammed ??= world.time) > 40) drop(p);
+        continue;
+      }
       if (p.broken === null) p.losses = (p.losses ?? 0) + 1;
       p.broken ??= world.time;
       // something that keeps being torn down is not worth feeding forever
@@ -322,6 +331,7 @@ export function createAI(world, teamId, opts = {}) {
   // ---------------- hatchery throttle ----------------
 
   /** While saving for tech, stop bodies from eating the matter it needs (never when exposed). */
+  let hushed = false;
   function throttle(saving) {
     const t = world.time;
     let lacking = [];
@@ -342,7 +352,7 @@ export function createAI(world, teamId, opts = {}) {
     const owed = !army.threat && done('cortex') && done('bilevat') && t > 420
       ? (!count('crucible') ? BUILDINGS.crucible.cost : !count('helix') ? BUILDINGS.helix.cost
         // then the first apex body gets first call on the plate and the helix its feed
-        : team.stats.hatchedT3 ? null : { chitin: 30, neurogel: 10, acid: 10 }) : null;
+        : team.stats.hatchedT3 ? { chitin: 34 } : { chitin: 30, neurogel: 10, acid: 10 }) : null;
     // late on, organs are plated: small fry may not crowd the siege bodies out of the mind
     let fry = 0;
     for (const u of army.mine) if (u.kind === 'skitter' || u.kind === 'quill') fry++;
@@ -352,6 +362,8 @@ export function createAI(world, teamId, opts = {}) {
     const full = gentle > 0 && (world.used?.[teamId] ?? team.psyche) >= room + (1 - gentle) * 60;
     // a mind with room to spare and matter banked feeds its broods before its ambitions
     const thin = t > 420 && team.psyche < team.psycheCap * 0.6;
+    // an apex body needs a large piece of mind: once its strand is spun, the lesser broods leave that open
+    const throne = done('crucible') && pool('strand') >= 5 && team.psycheCap - (world.used?.[teamId] ?? team.psyche) < 10;
     for (const p of projects) {
       if (!HATCH.has(p.kind)) continue;
       const b = organOf(p);
@@ -365,13 +377,21 @@ export function createAI(world, teamId, opts = {}) {
       // a calcite mountain is better thrown as barbs
       if (want === 'skitter' && pool('calcite') > 500 && pool('biomass') < 250) want = 'quill';
       if ((brutes || (crowded && (!thin || t > 600))) && p.kind === 'broodpit') want = null;
-      if (want && owed && !(thin && pool('biomass') > 250) && team.psyche > team.psycheCap * 0.3 && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
+      if (throne && p.kind !== 'crucible') want = null;
+      if (want && owed && p.kind !== 'crucible' && !(thin && pool('biomass') > 250) && team.psyche > team.psycheCap * 0.3 && Object.keys(UNITS[want].cost).some((r) => owed[r] && pool(r) < owed[r] + 10)) want = null;
       if (full) want = null;
       if (b.make !== want) issue({ t: 'make', id: b.id, unit: want });
     }
     // calcite is what every new siphon costs: shut the calcite taps while it is being saved
     // (even under attack: without that trickle no polyp or siphon is ever paid for again)
     const shut = glut || lacking.includes('calcite') || (!!saving?.calcite && pool('calcite') < saving.calcite && t % 45 < 30);
+    // thought to spare and no bile: the Cortex goes thirsty until the Vat has caught up
+    const vat = done('bilevat') && pool('neurogel') > 60 && pool('acid') < 60 && pool('ichor') < 20;
+    const sips = vat || hushed ? projects.filter((p) => p.kind === 'cortex').flatMap((p) => p.pieces.filter((q) => q.kind === 'siphon' && q.res === 'ichor').map((q) => world.occ[q.y * world.W + q.x])) : [];
+    if (vat !== hushed) {
+      hushed = vat;
+      for (const id of sips) if (world.buildings.get(id)?.kind === 'siphon') issue({ t: 'config', id, res: vat ? null : 'ichor' });
+    }
     for (const b of world.lists.siphon) {
       if (b.team !== teamId) continue;
       if (shut && b.res === 'calcite') { layout.resOf.set(b.id, b.res); issue({ t: 'config', id: b.id, res: null }); }

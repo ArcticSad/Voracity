@@ -26,7 +26,7 @@ export const UNITS = {
  * How hard the computer rival's bodies hit and hold, by difficulty: [difficulty, factor], linear between.
  * The knob that sets the win rate of each run layer (scripts/duel.mjs --layer).
  */
-export const RIVAL_MIGHT = [[0.7, 1.33], [0.85, 1.11], [1.05, 1.01], [1.25, 1.18], [1.5, 1.29], [1.9, 1.11]];
+export const RIVAL_MIGHT = [[0.7, 1.12], [0.85, 1.0], [1.05, 1.0], [1.25, 1.18], [1.5, 1.42], [1.9, 1.03]];
 export function rivalMight(d) {
   const t = RIVAL_MIGHT;
   if (d <= t[0][0]) return t[0][1];
@@ -37,7 +37,7 @@ export function rivalMight(d) {
 }
 
 /** Share of a blow that gets through a Heart's coat, by the tier of the striker: [young Heart, by the Quickening]. */
-export const HEART_COAT = { 1: [0.02, 0.12], 2: [0.05, 0.34], 3: [1.2, 1.2] };
+export const HEART_COAT = { 1: [0.02, 0.08], 2: [0.04, 0.22], 3: [0.24, 1.1] };
 
 export const NEUTRAL_AGGRO = 7;
 export const NEUTRAL_LEASH = 14;

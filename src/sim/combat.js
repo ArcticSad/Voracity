@@ -129,11 +129,17 @@ export function findTarget(world, team, x, y, r, opts) {
   return best;
 }
 
-/** Bodies fighting on their own creep close to their Heart are harder to put down. */
-function homeGuard(world, u) {
+/** How much of its first shelter a young Heart still gives, 1 to 0: whole for nine minutes, gone by the Quickening. */
+export const shelter = (world) => {
+  const g = BUILDINGS.heart.homeGuard;
+  return Math.max(0, Math.min(1, (world.quickenAt - world.time) / (world.quickenAt - g.until)));
+};
+
+/** Bodies fighting on their own creep close to their Heart are harder to put down, most of all while it is young. */
+function homeGuard(world, u, src) {
   if (u.team > 1 || world.creep?.[Math.floor(u.y) * world.W + Math.floor(u.x)] !== u.team + 1) return 1;
   const heart = world.buildings.get(world.teams[u.team].heartId), g = BUILDINGS.heart.homeGuard;
-  return heart && Math.hypot(u.x - heart.cx, u.y - heart.cy) < g.radius ? g.taken : 1;
+  return heart && Math.hypot(u.x - heart.cx, u.y - heart.cy) < g.radius ? g.taken + (UNITS[src?.kind]?.tier === 3 ? 0 : (g.young - g.taken) * shelter(world)) : 1;
 }
 
 /** A selected line hits harder with every kill. */
@@ -143,7 +149,7 @@ export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
   const raw = opts?.pierceArmor;
   dmg *= prowess(world, src);
-  const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u);
+  const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u, src);
   u.hp -= real;
   u.lastHit = world.time;
   if (src?.id != null && src.team !== u.team) { u.attacker = src.id; u.attackerOrgan = isBuilding(src); }
@@ -218,7 +224,10 @@ export function heartCoat(world, src) {
   const range = HEART_COAT[UNITS[src?.kind]?.tier];
   if (!range) return 1;
   const age = Math.max(0, Math.min(1, (world.time - 540) / (world.quickenAt - 540)));
-  const share = (range[0] + (range[1] - range[0]) * age) * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
+  // the first regions' Hearts are younger things, the deep ones old and hard (the First Hunger has its own hide)
+  const d = world.difficulty;
+  const soft = d < 1.05 ? 1 + 0.4 * Math.min(1, (1.05 - d) / 0.35) : world.boss ? 0.55 : 1 / (1 + 0.8 * Math.min(1, (d - 1.05) / 0.45));
+  const share = (range[0] + (range[1] - range[0]) * age) * soft * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
   const thin = world.quickening ? Math.min(1, (world.time - world.quickenAt) / 240) : 0;
   return share + Math.max(0, 1 - share) * thin * 0.7;
 }
@@ -231,6 +240,11 @@ export function damageBuilding(world, b, dmg, src) {
   if (world.quickening) dmg *= 1 + QUICKENING.organDamage * Math.max(0, world.time - world.quickenAt) / 60;
   // a Heart's coat reads simple genes and shrugs them off: evolved bodies break it
   if (b.kind === 'heart') dmg *= heartCoat(world, src);
+  else if (b.team < 2 && UNITS[src?.kind]?.tier < 3) {
+    // the organs round a young Heart share its shelter: an early raid hurts the edges, not the core
+    const h = world.buildings.get(world.teams[b.team].heartId), g = BUILDINGS.heart.homeGuard;
+    if (h && Math.hypot(b.cx - h.cx, b.cy - h.cy) < g.radius) dmg *= 1 + (g.organ - 1) * shelter(world);
+  }
   b.hp -= dmg;
   b.hurtAt = world.time;
   const c = cache(world);

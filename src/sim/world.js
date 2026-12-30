@@ -28,7 +28,7 @@ const DEFAULT_START = { biomass: 220, calcite: 80 };
 export const QUICKENING = {
   organDamage: 0.12, hatchRate: 1.25, witherAfter: 5 * 60, wither: 0.008,
   // [up to this difficulty, seconds into the battle]: early regions are cut short soonest
-  at: [[0.9, 17 * 60], [1.4, 20 * 60], [Infinity, 22 * 60]],
+  at: [[0.9, 17 * 60], [1.4, 21 * 60], [Infinity, 23 * 60]],
 };
 export const quickeningAt = (difficulty) => QUICKENING.at.find(([d]) => difficulty <= d)[1];
 /** A rival in the first regions has a thinner Heart and weaker organ guns; whole from 1.05. */
