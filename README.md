@@ -9,6 +9,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
   can meet in a Chimera. You evolve by sating Hungers in battle; which Hungers depends on the region.
 - **Between battles** there are Gene Markets, splicing pools, vaults, dormancies, tangled strands to mend and strange
   bargains, paid for in Codons. Some bargains are Tales: they come back later in the run.
+- **Hearts fight back.** As one fails it clenches shut, stuns what is on it and births a last brood. Yours does it too.
 - **Omens** open on neutral ground during a battle, for whichever brood claims them.
 - **Ancestral Memory** outlives the run: 48 genes on six chromosomes. After a victory, eight **Depths** make the planet harder.
 
@@ -27,6 +28,7 @@ desktop browser (Chrome or Edge recommended). The built game is that one file: i
 | `node scripts/flow.mjs` | Clicks through a whole run in a real browser (needs `npm run dev`) |
 | `node scripts/pages.mjs http://localhost:5199/ market,codex 1280x720` | Photographs any screens into `shots/` |
 | `node scripts/economy.mjs` | Codons, markets and stops over many runs |
+| `node scripts/endings.mjs 3 1 2` | Army sizes and Heart health through the last minutes of AI battles |
 | `node scripts/balance.mjs --games 6` | Win rates and battle length on each front |
 | `node scripts/duel.mjs --seeds 1 --a choir --b rot` | Plays rival AI against rival AI without graphics |
 

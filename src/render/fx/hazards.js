@@ -567,6 +567,11 @@ export function createHazardFx(ctx, kit) {
     handle(e, world) {
       if (e.type === 'hazard') handleHazard(e, world);
       else if (e.type === 'boss') handleBoss(e);
+      else if (e.type === 'throes') {
+        fissure(e.hx, e.hy, e.r * 0.6, 0.6, e.hold);
+        handleBoss({ ...e, phase: 'quake' });
+        fx.flash(e.hx, ground(e.hx, e.hy) + 3, e.hy, 5, [1.3, 0.12, 0.05], 0.7);
+      }
     },
     update(world, dt) {
       dt = Math.min(dt || 0, 0.1);

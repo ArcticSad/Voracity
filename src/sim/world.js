@@ -13,6 +13,7 @@ import { stepTurrets } from './combat.js';
 import { usePower, stepPowers } from './powers.js';
 import { initHazards, stepHazards } from './hazards.js';
 import { initBoss, applyAffixes, unpackItems, stepBoss } from './boss.js';
+import { stepThroes } from './throes.js';
 import * as build from './build.js';
 import { killBuilding } from './build.js';
 import { initLogistics, stepLogistics } from './logistics.js';
@@ -205,6 +206,7 @@ export class World {
     stepPowers(this, DT);
     stepHazards(this, DT);
     stepBoss(this, DT);
+    stepThroes(this);
     stepOmens(this, DT);
     stepProjectiles(this, DT);
     if (this.tick % 4 === 0) stepCreep(this, DT * 4);
