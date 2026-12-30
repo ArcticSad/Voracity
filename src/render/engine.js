@@ -304,9 +304,9 @@ export function createEngine(canvas, opts = {}) {
     // dark ground gets a longer exposure so ash and mud stay readable
     const lum = ground.r * 0.2126 + ground.g * 0.7152 + ground.b * 0.0722;
     gradeMat.uniforms.uExposure.value = 1.22 * THREE.MathUtils.clamp(Math.pow(0.24 / lum, 0.22), 0.8, 1.35);
-    compMat.uniforms.uCloud.value = { dunes: 0.6, boneflats: 0.55, redmarsh: 0.5, fungal: 0.6, caldera: 0.45 }[bi.id] ?? 0.55;
+    compMat.uniforms.uCloud.value = { dunes: 0.6, boneflats: 0.55, redmarsh: 0.5, fungal: 0.6, caldera: 0.45, reef: 0.5, archive: 0.6 }[bi.id] ?? 0.55;
     compMat.uniforms.uShimmer.value = bi.id === 'dunes' ? 1 : 0;
-    compMat.uniforms.uMist.value = bi.id === 'redmarsh' ? 0.34 : 0;
+    compMat.uniforms.uMist.value = bi.id === 'redmarsh' ? 0.34 : bi.id === 'archive' ? 0.2 : bi.id === 'reef' ? 0.14 : 0;
     scene.background.copy(new THREE.Color(bi.fog ?? '#b7946a')).multiplyScalar(0.55);
     return bi;
   }

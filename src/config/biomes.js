@@ -29,6 +29,18 @@ export const BIOMES = {
     sun: { color: '#ffa066', intensity: 3.3, elev: 18, azim: 140 }, sky: '#6b4a3e', fog: '#4a3a34',
     oreMul: 1, rockDensity: 1.15, props: ['spire', 'boulder', 'tooth', 'deadtree', 'skull', 'thornbush'],
   },
+  reef: {
+    id: 'reef', name: 'The Coiled Reef', desc: 'A drained sea where the old codes grew as big as trees, and turned to stone.',
+    ground: ['#3f5a58', '#567470', '#25393b'], rock: '#3b4a4c', creepTint: '#8a2a3c',
+    sun: { color: '#ffe0b8', intensity: 3.1, elev: 25, azim: 130 }, sky: '#8fb0ae', fog: '#5d7a7a',
+    oreMul: 1.05, rockDensity: 0.75, poolMul: 1.5, props: ['coil', 'coil', 'fan', 'boulder', 'spire', 'tooth'],
+  },
+  archive: {
+    id: 'archive', name: 'The Cold Archive', desc: 'Blue ice over everything that ever failed to live here. All of it is labelled.',
+    ground: ['#93a9ba', '#b0c4d1', '#647b8e'], rock: '#6b8296', creepTint: '#7a2436',
+    sun: { color: '#fff1dc', intensity: 2.7, elev: 21, azim: 120 }, sky: '#a9c1d6', fog: '#a2b8c9',
+    oreMul: 1, rockDensity: 0.95, props: ['cocoon', 'cocoon', 'spire', 'boulder', 'rib', 'coil'],
+  },
 };
 export const BIOME_IDS = Object.keys(BIOMES);
-export const PROP_TYPES = ['rib', 'skull', 'thornbush', 'fungus', 'boulder', 'spire', 'deadtree', 'tuft', 'tooth'];
+export const PROP_TYPES = ['rib', 'skull', 'thornbush', 'fungus', 'boulder', 'spire', 'deadtree', 'tuft', 'tooth', 'coil', 'fan', 'cocoon'];

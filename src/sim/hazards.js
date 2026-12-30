@@ -33,7 +33,7 @@ const event = (world, a, phase, extra) => emit(world, 'hazard', { kind: a.kind, 
 
 function geometry(a) {
   if (a.kind === 'worm') return { line: a.line, halfWidth: a.halfWidth, warn: a.def.warn, dur: a.def.strike };
-  if (a.kind === 'eruption') return { circles: a.circles.map((c) => ({ ...c })), warn: a.def.warn, dur: a.def.strike };
+  if (a.kind === 'eruption' || a.kind === 'crossing') return { circles: a.circles.map((c) => ({ ...c })), warn: a.def.warn, dur: a.def.strike };
   if (a.kind === 'spores') return { clouds: a.clouds.map((c) => ({ ...c })), warn: a.def.warn, dur: a.def.strike };
   return { warn: a.def.warn, dur: a.def.strike };
 }
@@ -75,6 +75,30 @@ function sporeClouds(world, rng) {
   return out;
 }
 
+/** One or two pairs of rings, each facing its twin across the middle of the map. */
+function crossingRings(world, rng) {
+  const { W, H } = world, r = HAZARDS.crossing.r, out = [], [s] = world.map.starts, open = (x, y) => world.map.tile[Math.floor(y) * W + Math.floor(x)] === 0;
+  for (let n = 0, tries = 0; n < 2 && tries < 60; tries++) {
+    const a = rng() * Math.PI * 2, d = 12 + rng() * Math.min(W, H) * 0.24, x = clampTo(W / 2 + Math.cos(a) * d, W), y = clampTo(H / 2 + Math.sin(a) * d, H);
+    if (!open(x, y) || (s && Math.min(Math.hypot(x - s.x, y - s.y), Math.hypot(W - x - s.x, H - y - s.y)) < 20) || out.some((c) => Math.hypot(c.x - x, c.y - y) < 2.4 * r)) continue;
+    out.push({ x, y, r }, { x: W - x, y: H - y, r });
+    n++;
+  }
+  return out;
+}
+
+/** Everything on foot inside a ring trades places with the ring opposite. The map is the same both ways round, so the ground is too. */
+function cross(world, a) {
+  const { W, H } = world;
+  for (const u of groundUnits(world)) {
+    if (u.root > 0 || !a.circles.some((c) => Math.hypot(u.x - c.x, u.y - c.y) <= c.r)) continue;
+    const x = W - u.x, y = H - u.y, i = Math.floor(y) * W + Math.floor(x);
+    if (world.map.tile[i] || world.occ[i]) continue;
+    u.x = u.px = x; u.y = u.py = y;
+    u.stunT = Math.max(u.stunT ?? 0, a.def.stun);
+  }
+}
+
 /** Begin a hazard's warning now (defaults to the biome's own). */
 export function triggerHazard(world, kind) {
   if (!world?.hazards) return null;
@@ -85,6 +109,7 @@ export function triggerHazard(world, kind) {
   if (h.active) finish(world);
   const a = (h.active = { kind, def, phase: 'warn', t: 0 });
   if (kind === 'worm') Object.assign(a, { line: wormGeometry(world, h.rng), halfWidth: def.halfWidth, hit: new Set(), breached: 0 });
+  else if (kind === 'crossing') a.circles = crossingRings(world, h.rng);
   else if (kind === 'eruption') a.circles = eruptionCircles(world, h.rng);
   else if (kind === 'spores') a.clouds = sporeClouds(world, h.rng);
   h.next = world.time + (HAZARD_TIMING.gapMin + h.rng() * (HAZARD_TIMING.gapMax - HAZARD_TIMING.gapMin)) / (LAW_BY_ID[world.law]?.restless ?? 1);
@@ -207,6 +232,7 @@ function stepActive(world, dt) {
     a.t = 0;
     if (a.kind === 'bonewind') h.wind = true;
     if (a.kind === 'eruption') erupt(world, a);
+    if (a.kind === 'crossing') cross(world, a);
     event(world, a, 'strike');
   }
   if (a.kind === 'worm') stepWorm(world, a);
@@ -219,6 +245,8 @@ function stepActive(world, dt) {
       u.slow = Math.max(u.slow, dt * 2);
       bleed(world, u, a.def.drain, dt);
     }
+  } else if (a.kind === 'whiteout') {
+    for (const u of groundUnits(world)) if (world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] !== u.team + 1) u.slow = Math.max(u.slow, dt * 2);
   } else if (a.kind === 'spores') {
     for (const c of a.clouds) {
       c.x += c.vx * dt; c.y += c.vy * dt;

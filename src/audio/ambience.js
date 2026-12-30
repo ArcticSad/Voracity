@@ -4,6 +4,8 @@ const BIOMES = {
   boneflats: { wind: [620, 2.2, 0.9], ticks: 0.5 },
   redmarsh: { wind: [300, 0.8, 0.5], drips: 0.9, insects: 0.8 },
   fungal: { wind: [260, 0.9, 0.45], drips: 0.6, insects: 0.5 },
+  reef: { wind: [340, 0.9, 0.5], drips: 0.35, ticks: 0.2 },
+  archive: { wind: [760, 2.6, 0.8], ticks: 0.3 },
   caldera: { wind: [180, 0.7, 0.55], embers: 3 },
 };
 

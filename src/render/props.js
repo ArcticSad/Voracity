@@ -239,13 +239,13 @@ export function createProps(ctx, world) {
     pebble: { geo: rockGeo(0.14, 0, 11, rock.clone().multiplyScalar(0.45), rock.clone().lerp(ground, 0.2)), list: [], shadow: true },
     stone: { geo: rockGeo(0.3, 1, 17, rock.clone().multiplyScalar(0.35), rock.clone().lerp(ground, 0.15)), list: [], shadow: true },
     grass: {
-      geo: { fungal: () => tuftGeo(11, 0.3, 0.13, '#2c3010', '#b0a84a', 6), caldera: () => tuftGeo(9, 0.24, 0.1, '#0e0a08', '#4a3a30', 6), redmarsh: () => tuftGeo(16, 0.6, 0.11, '#55563a', '#ddd6a8', 6) }[biome.id]?.()
+      geo: { fungal: () => tuftGeo(11, 0.3, 0.13, '#2c3010', '#b0a84a', 6), caldera: () => tuftGeo(9, 0.24, 0.1, '#0e0a08', '#4a3a30', 6), reef: () => tuftGeo(10, 0.34, 0.12, '#1c3a3c', '#6fb0a4', 6), redmarsh: () => tuftGeo(16, 0.6, 0.11, '#55563a', '#ddd6a8', 6) }[biome.id]?.()
         || tuftGeo(14, 0.36, 0.14, '#3c2c12', '#c4a45c', 6), list: [], shadow: true,
     },
     bone: { geo: boneGeo('#8a7a5c', '#d8ccae'), list: [], shadow: true },
     talus: { geo: rockGeo(0.42, 1, 23, rock.clone().multiplyScalar(0.55), rock.clone().lerp(ground, 0.2)), list: [], shadow: true },
   };
-  const dens = { dunes: [0.3, 0.07, 0.07, 0.014], boneflats: [0.36, 0.08, 0.05, 0.05], redmarsh: [0.18, 0.06, 0.22, 0.014], fungal: [0.18, 0.06, 0.36, 0.012], caldera: [0.45, 0.13, 0.045, 0.022] }[biome.id] || [0.3, 0.07, 0.12, 0.02];
+  const dens = { dunes: [0.3, 0.07, 0.07, 0.014], boneflats: [0.36, 0.08, 0.05, 0.05], redmarsh: [0.18, 0.06, 0.22, 0.014], fungal: [0.18, 0.06, 0.36, 0.012], caldera: [0.45, 0.13, 0.045, 0.022], reef: [0.3, 0.08, 0.12, 0.03], archive: [0.3, 0.1, 0.02, 0.02] }[biome.id] || [0.3, 0.07, 0.12, 0.02];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (map.tile[i] === 2 || map.ore[i]) continue;

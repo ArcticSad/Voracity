@@ -120,3 +120,27 @@ describe('hazard effects', () => {
     expect(get()).toEqual([range, speed]);
   });
 });
+
+describe('the two newer regions', () => {
+  it('crossing over trades the ground bodies of facing rings, and only those', () => {
+    const w = new World({ seed: 5, biome: 'reef', size: 96, strains: ['choir', 'rot'], omens: false });
+    const a = triggerHazard(w), [c] = a.circles;
+    expect(a.kind).toBe('crossing');
+    for (const x of a.circles) expect(a.circles.some((y) => Math.abs(y.x - (w.W - x.x)) < 1e-6 && Math.abs(y.y - (w.H - x.y)) < 1e-6)).toBe(true);
+    const foot = spawnUnit(w, 0, 'ravager', c.x, c.y), wing = spawnUnit(w, 0, 'stinger', c.x, c.y), far = spawnUnit(w, 0, 'ravager', w.map.starts[0].x + 5, w.map.starts[0].y + 5);
+    const fx = far.x;
+    foot.stunT = wing.stunT = 99;
+    for (let i = 0; i < (HAZARDS.crossing.warn + 0.3) * 20; i++) w.step();
+    expect(Math.hypot(foot.x - (w.W - c.x), foot.y - (w.H - c.y))).toBeLessThan(3);
+    expect(Math.hypot(wing.x - c.x, wing.y - c.y)).toBeLessThan(3);
+    expect(Math.abs(far.x - fx)).toBeLessThan(6);
+  });
+  it('a whiteout slows bodies off their own creep', () => {
+    const w = new World({ seed: 5, biome: 'archive', size: 96, strains: ['choir', 'rot'], omens: false }), s = w.map.starts[0];
+    const home = spawnUnit(w, 0, 'ravager', s.x + 4, s.y + 4), out = spawnUnit(w, 0, 'ravager', w.W / 2, w.H / 2);
+    triggerHazard(w);
+    for (let i = 0; i < (HAZARDS.whiteout.warn + 1) * 20; i++) w.step();
+    expect(out.slow).toBeGreaterThan(0);
+    expect(home.slow).toBe(0);
+  });
+});

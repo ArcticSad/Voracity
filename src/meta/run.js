@@ -30,6 +30,8 @@ const NAME_B = {
   boneflats: ['Ossuary', 'Pans', 'Ribfields', 'Jawlands', 'Saltwaste'],
   redmarsh: ['Fen', 'Mire', 'Sumps', 'Wallows', 'Bloodflats'],
   fungal: ['Sporewood', 'Caps', 'Rotgrove', 'Mycelia', 'Thicket'],
+  reef: ['Reef', 'Coils', 'Shoals', 'Spiral Beds', 'Dry Sea'],
+  archive: ['Archive', 'Shelves', 'Glacier', 'Cold Stacks', 'Permafrost'],
   caldera: ['Caldera', 'Ashfall', 'Cinders', 'Vents', 'Furnace'],
 };
 

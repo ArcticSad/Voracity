@@ -44,6 +44,8 @@ const HAZARD_HELP = {
   eruption: 'Leave the glowing circles before they burst.',
   leech: 'Ground beside the pools floods, slows and drains. Keep your army on higher ground.',
   spores: 'Inside a cloud bodies mend but sight is halved.',
+  crossing: 'Bodies on the ground inside a ring change places with whatever stands in the ring opposite. Use it, or step out.',
+  whiteout: 'On bare ground bodies crawl. On your own creep they do not.',
   bonewind: 'Sight and ranged reach are halved. Close in with teeth.',
 };
 const name = (r) => RES_INFO[r].name.toLowerCase();

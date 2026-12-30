@@ -5,7 +5,7 @@ import { UNITS } from '../src/config/units.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const layers = String(arg('layers', '0,1,2,3,4,5')).split(',').map(Number), games = +arg('games', 4), from = +arg('from', 1), procs = +arg('procs', 6);
 const script = fileURLToPath(new URL('./duel.mjs', import.meta.url));
-const mine = ['choir', 'bloomkin', 'silence', 'unwritten'], theirs = ['rot', 'glass', 'pale'], biomes = ['dunes', 'fungal', 'caldera', 'redmarsh', 'boneflats'];
+const mine = ['choir', 'bloomkin', 'silence', 'unwritten'], theirs = ['rot', 'glass', 'pale'], biomes = String(arg('biomes', 'dunes,fungal,caldera,redmarsh,boneflats,reef,archive')).split(',');
 const jobs = layers.flatMap((l) => Array.from({ length: games }, (_, i) => ({ l, seed: from + i + l * 100, i })));
 const out = [];
 const one = (j) => new Promise((ok) => {

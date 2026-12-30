@@ -6,7 +6,7 @@ import { mulberry32 } from '../../sim/util.js';
 export const MAX_NODES = 20;
 export const MAX_SEEDS = 56;
 export const REGION_R = 0.17; // angular radius of a region, radians
-const KIND = { dunes: 0, boneflats: 1, redmarsh: 2, fungal: 3, caldera: 4 };
+const KIND = { dunes: 0, boneflats: 1, redmarsh: 2, fungal: 3, caldera: 4, reef: 5, archive: 6 };
 
 export const dirOf = (lon, lat) => new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
 

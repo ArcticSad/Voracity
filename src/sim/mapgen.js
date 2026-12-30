@@ -3,7 +3,7 @@ import { BIOMES } from '../config/biomes.js';
 import { mulberry32 } from './util.js';
 
 const OPEN = 0, ROCK = 1, POOL = 2;
-const TALL = new Set(['rib', 'skull', 'spire', 'boulder', 'tooth', 'deadtree']);
+const TALL = new Set(['rib', 'skull', 'spire', 'boulder', 'tooth', 'deadtree', 'coil', 'cocoon']);
 
 function noise2(seed) {
   const hash = (x, y) => {

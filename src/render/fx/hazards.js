@@ -531,7 +531,23 @@ export function createHazardFx(ctx, kit) {
       else if (e.phase === 'end' && tide) tide.ending = 0;
     } else if (e.kind === 'spores') {
       if (e.phase === 'warn') clouds = { acc: 0, marks: e.clouds.map((c) => Object.assign(disc(c.x, c.y, c.r, [0.3, 0.36, 0.07], e.warn, e.warn + e.dur), { level: 0.6 })) };
-    } else if (e.kind === 'bonewind') {
+    } else if (e.kind === 'crossing') {
+      e.circles.forEach((c, i) => {
+        const hue = i % 4 < 2 ? [0.85, 0.25, 1.2] : [0.15, 0.9, 0.85];
+        if (e.phase === 'warn') {
+          disc(c.x, c.y, c.r, hue, e.warn, e.warn);
+          // two strands climbing round the rim
+          emitters.add(c.x, c.y, e.warn, 26, (k) => {
+            const s = Math.random() < 0.5 ? 0 : Math.PI, w = time * 2.2 + s, x = c.x + Math.cos(w) * c.r * 0.92, z = c.y + Math.sin(w) * c.r * 0.92;
+            spawn({ x, y: ground(x, z) + 0.1, z, vy: 1.6 + k * 2.4, frame: F.DOT, s0: 0.11, s1: 0.02, life: 1.3, add: 1, lit: 0, ...fx.rgb(hue.map((v) => v * 2.2)) });
+          });
+        } else if (e.phase === 'strike') {
+          fx.flash(c.x, ground(c.x, c.y) + 1.4, c.y, 6, hue, 0.6);
+          fx.dustSkirt(c.x, c.y, c.r, [0.16, 0.2, 0.22], 26);
+          shake(0.4, c.x, c.y);
+        }
+      });
+    } else if (e.kind === 'bonewind' || e.kind === 'whiteout') {
       if (e.phase === 'warn') { endWind(); wind = { t: 0, acc: 0, warn: e.warn, ending: -1 }; }
       else if (e.phase === 'strike') shake(0.3, focus.x, focus.z);
       else if (wind) wind.ending = 0;

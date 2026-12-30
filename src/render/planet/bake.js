@@ -44,13 +44,13 @@ void main(){
   float best = -2.0;
   for (int i = 0; i < ${MAX_SEEDS}; i++) best = max(best, dot(q, uSites[i].xyz));
   float dmin = acos(clamp(best, -1.0, 1.0));
-  float w[5]; for (int k = 0; k < 5; k++) w[k] = 0.0;
+  float w[7]; for (int k = 0; k < 7; k++) w[k] = 0.0;
   float sum = 0.0;
   for (int i = 0; i < ${MAX_SEEDS}; i++) {
     float e = exp(-(acos(clamp(dot(q, uSites[i].xyz), -1.0, 1.0)) - dmin) * 55.0);
     w[int(uSites[i].w + 0.5)] += e; sum += e;
   }
-  float dune = w[0]/sum, bone = w[1]/sum, marsh = w[2]/sum, fung = w[3]/sum, cald = w[4]/sum;
+  float dune = w[0]/sum, bone = w[1]/sum, marsh = w[2]/sum, fung = w[3]/sum, cald = w[4]/sum, reef = w[5]/sum, ice = w[6]/sum;
 
   float cont = fbm(p*1.7 + o, 6);
   float fine = fbm(p*14.0 + o, 5);
@@ -101,13 +101,24 @@ void main(){
   vec3 cC = mix(lin(0x17151a), lin(0x47403a), smoothstep(0.34, 0.7, base + fine*0.3));
   cC = mix(cC, lin(0x6b6440), smoothstep(0.28, 0.45, fbm(p*11.0 - o, 4))*0.5);
 
-  float h = dune*hD + bone*hB + marsh*hM + fung*hF + cald*hC;
-  vec3 col = dune*cD + bone*cB + marsh*cM + fung*cF + cald*cC;
+  // coiled reef: teal silt with whorled ridges
+  float whorl = 1.0 - abs(sin(fbm(p*6.0 + o, 4)*26.0)); whorl *= whorl;
+  float hR = mix(base, 0.42, 0.6) + whorl*0.03;
+  vec3 cR = mix(lin(0x1b3436), lin(0x4f7672), smoothstep(-0.3, 0.35, fbm(p*8.0 + o, 4)));
+  cR = mix(cR, lin(0xa58f78), whorl*0.45);
+  // cold archive: shelves of blue ice, split
+  float shelf = fbm(p*vec3(9.0, 21.0, 9.0) + o, 4), split = 1.0 - smoothstep(0.0, 0.05, abs(snoise(p*15.0 + fine)));
+  float hI = mix(base, 0.55, 0.5) + step(0.05, shelf)*0.02 - split*0.02;
+  vec3 cI = mix(lin(0x55728a), lin(0x9db6c6), smoothstep(-0.25, 0.3, shelf + fine*0.4));
+  cI = mix(cI, lin(0x2f5c7c), split*0.75);
+
+  float h = dune*hD + bone*hB + marsh*hM + fung*hF + cald*hC + reef*hR + ice*hI;
+  vec3 col = dune*cD + bone*cB + marsh*cM + fung*cF + cald*cC + reef*cR + ice*cI;
   float wet = water * marsh;
   h += (crater + rim) * (1.0 - wet);
   // high ground weathers to bare rock, cliffs stain dark
   float rock = smoothstep(0.62, 0.78, h) * (1.0 - cald*0.6);
-  col = mix(col, mix(lin(0x5c3c28), lin(0x8b8172), bone), rock*0.7);
+  col = mix(col, mix(lin(0x5c3c28), lin(0x8b8172), max(bone, ice)), rock*0.7*(1.0 - reef*0.7));
   col *= 1.0 + (grit*0.2 + fine*0.34) * (1.0 - wet*0.8);
   col *= 1.0 + rim*3.0 + crater*2.2;
   h += grit*0.006*(1.0 - wet);

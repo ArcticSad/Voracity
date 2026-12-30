@@ -117,4 +117,35 @@ function tooth() {
   return s.build({});
 }
 
-export const PROP_BUILDERS = { rib, skull, thornbush, fungus, boulder, spire, deadtree, tuft, tooth };
+const shell = (hex, rough = 0.6) => ({ ...MAT.boneD, c: new THREE.Color(hex), rough });
+
+// a gene grown as tall as a tree and turned to stone, snapped off at the top
+function coil() {
+  const s = new Sculpt(), N = 16, H = 2.5, a = shell(0x5f8f8a), b = shell(0xb7a884), at = (i, off) => { const w = i / N * Math.PI * 3.1 + off, r = 0.36 - i / N * 0.08; return [Math.cos(w) * r + i / N * 0.28, -0.1 + i / N * H, Math.sin(w) * r]; };
+  for (const [off, end, m] of [[0, N, a], [Math.PI, N - 3, b]]) s.tube(Array.from({ length: end + 1 }, (_, i) => at(i, off)), [0.13, 0.115, 0.09, 0.05], { mat: m, mat2: m, sides: 6, seg: end * 2, rib: 0.1, anim: [0, 0, 0] });
+  for (let i = 1; i < N - 3; i++) if (i !== 6) s.tube([at(i, 0), at(i, Math.PI)], [0.05, 0.04, 0.05], { mat: i % 2 ? a : b, mat2: i % 2 ? b : a, sides: 4, seg: 3, anim: [0, 0, 0] });
+  s.ell([0, 0, 0], [0.55, 0.16, 0.5], { mat: shell(0x44585a, 0.85), k: 0.08 });
+  return s.build({ tris: 1500 });
+}
+
+// a sea fan: ribs spread from one foot
+function fan() {
+  const s = new Sculpt(), m = shell(0x8a4a5c, 0.7), t = shell(0xe0a48c, 0.6);
+  for (let i = 0; i < 9; i++) {
+    const w = -1.15 + i * 0.29, h = 1.15 + rnd(i) * 0.4;
+    s.tube([[0, 0, 0], [Math.sin(w) * h * 0.4, Math.cos(w) * h * 0.55, rnd(i + 3) * 0.1], [Math.sin(w) * h, Math.cos(w) * h * 0.95 + 0.1, rnd(i + 9) * 0.24 - 0.08]], [0.07, 0.045, 0.02], { mat: m, mat2: t, from: 0.3, sides: 5, seg: 7, knuckle: 2, anim: [0, 0, 0] });
+  }
+  return s.build({});
+}
+
+// something kept: a long body in a shell of ice, leaning on its label
+function cocoon() {
+  const s = new Sculpt(), ice = shell(0x9fc4dc, 0.12), dark = shell(0x4a2c38, 0.4);
+  s.horn([[0, -0.1, 0], [0.1, 0.7, 0.05], [0.34, 1.5, 0.02]], [0.42, 0.46, 0.12], { mat: ice, k: 0.05 });
+  s.horn([[-0.34, 0, 0.24], [-0.4, 0.5, 0.3]], [0.2, 0.06], { mat: ice, k: 0.05 });
+  for (const z of [1, -1]) s.tube([[-0.02, 0.2, 0.36 * z], [0.18, 0.62, 0.47 * z], [0.24, 1.05, 0.3 * z], [0.38, 1.3, 0.1 * z]], [0.05, 0.075, 0.06, 0.02], { mat: dark, mat2: dark, sides: 5, seg: 9, rib: 0.12, anim: [0, 0, 0] });
+  for (let i = 0; i < 4; i++) s.tube([[0.12 + i * 0.05, 0.4 + i * 0.2, 0.44 - i * 0.03], [0.44 - i * 0.01, 0.42 + i * 0.22, 0], [0.12 + i * 0.05, 0.4 + i * 0.2, -0.44 + i * 0.03]], [0.03, 0.045, 0.03], { mat: dark, mat2: dark, sides: 4, seg: 6, anim: [0, 0, 0] });
+  return s.build({ tris: 1200 });
+}
+
+export const PROP_BUILDERS = { coil, fan, cocoon, rib, skull, thornbush, fungus, boulder, spire, deadtree, tuft, tooth };
