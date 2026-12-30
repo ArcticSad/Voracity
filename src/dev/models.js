@@ -1,6 +1,7 @@
 // Dev lineup: /dev-models.html?set=units|organs|organs2|props|one&kind=x
 import * as THREE from 'three';
 import { getUnitModel, getBuildingModel, getPropModel, getPortrait, UNIT_KINDS, BUILDING_KINDS, PROP_KINDS } from '../render/models.js';
+import { withGrowths } from '../render/models/growths.js';
 import { createCreatureMaterial, instanced, flush } from '../render/models/material.js';
 
 const q = new URLSearchParams(location.search);
@@ -43,7 +44,8 @@ function place(kind, x, z, yaw, type, team = 0) {
     timings.push([kind, performance.now() - t, g.index.count / 3]);
     return;
   }
-  const model = type === 'unit' ? getUnitModel(kind) : getBuildingModel(kind);
+  const model = { ...(type === 'unit' ? getUnitModel(kind) : getBuildingModel(kind)) };
+  if (type === 'unit' && q.get('mark')) model.geometry = withGrowths(model.geometry, q.get('mark').replace(/ /g, '+'));
   timings.push([kind, performance.now() - t, (model.geometry.index.count + (model.head?.index.count || 0)) / 3]);
   const { material, depth } = createCreatureMaterial({ organ: type !== 'unit', gait: model.gait, time });
   for (const [geo, y] of [[model.geometry, 0], [model.head, model.headY]]) {
@@ -85,6 +87,10 @@ if (set === 'anim') {
 } else if (set === 'units') {
   grid(['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'], 3, 2.1, 2.2, 'unit');
   dist = 13;
+} else if (set === 'marks') {
+  const k = q.get('kind') || 'ravager';
+  place(k, 0, 0, -0.55, 'unit');
+  dist = +q.get('dist') || 4.4; look.y = 0.45;
 } else if (set === 'signature') {
   grid(['cantor', 'sower', 'hollow', 'changeling', 'ravager', 'sower_rooted', 'skitter'], 3, 2.4, 2.6, 'unit');
   dist = 14;

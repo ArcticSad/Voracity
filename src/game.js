@@ -328,7 +328,7 @@ export class Game {
     run.banished = [...(team.banished ?? [])];
     // essence: milestones count whether or not the battle was won
     const reached = team.milestones.done.size;
-    const earned = [[`for ${reached} milestone${reached === 1 ? '' : 's'}`, milestoneEssence(reached)]];
+    const earned = [[`for ${reached} Hunger${reached === 1 ? '' : 's'} sated`, milestoneEssence(reached)]];
     run.essence += earned[0][1];
     if (won) {
       const before = run.essence, purse = run.codons ?? 0;

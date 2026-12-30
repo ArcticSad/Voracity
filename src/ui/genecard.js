@@ -6,6 +6,12 @@ import { TRAITS, TRAIT_AT, lineages, FAMILIES } from '../config/boons.js';
 import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { genePlate, GENE, hashOf } from '../render/geneart.js';
 
+/** What each trait does to the look of a brood (see render/models/growths.js). */
+export const MARK_TEXT = {
+  swarm: ['Your brood bristles.', 'The bristles stand.'], carapace: ['Blades of bone break through your backs.', 'The blades lengthen.'],
+  venom: ['Your brood fills with green.', 'The sacs are full.'], mind: ['Your brood opens another eye.', 'All its eyes are open.'],
+  bloom: ['Your brood flowers.', 'Your brood is a garden.'], helix: ['The code climbs out along your backs.', 'The code stands up.'],
+};
 export const FAMILY = { swarm: 'Swarm', carapace: 'Carapace', venom: 'Venom', mind: 'Mind', bloom: 'Bloom', helix: 'Helix' };
 export const RARITY = { common: 'Common', rare: 'Rare', apex: 'Apex', chimera: 'Chimera' };
 export const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map((p, i) => (i % 2 ? el('b', 'num', p) : p));

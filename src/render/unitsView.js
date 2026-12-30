@@ -4,6 +4,7 @@ import { UNITS } from '../config/units.js';
 import { getUnitModel } from './models.js';
 import { perceives } from '../sim/signatures.js';
 import { createCreatureMaterial, createSilhouetteMaterial } from './models/material.js';
+import { markOf, withGrowths } from './models/growths.js';
 import { Pool, createOverlay, teamColors, selectionOf, cull } from './models/pool.js';
 
 const HOVER = 2;
@@ -34,6 +35,7 @@ export function createUnitsView(ctx, world) {
   const qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), qRoll = new THREE.Quaternion(), q = new THREE.Quaternion();
   const heightAt = (x, y) => ctx.heightAt ? ctx.heightAt(x, y) : 0;
   let frame = 0, level = 0;
+  const marks = ['', '', ''], genes = ['', '', ''];
 
   // ---------- birth fluid ----------
   const dropGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -67,17 +69,18 @@ export function createUnitsView(ctx, world) {
     if (k) dropMesh.instanceMatrix.needsUpdate = true;
   }
 
-  function poolFor(kind, ghost = false) {
-    const key = ghost ? kind + '~' : kind;
+  function poolFor(kind, ghost = false, mark = '') {
+    const key = `${kind}${ghost ? '~' : ''}|${mark}`;
     let e = pools.get(key);
     if (!e) {
-      const model = getUnitModel(kind);
+      const base = getUnitModel(kind), model = mark ? { ...base, geometry: withGrowths(base.geometry, mark) } : base;
       const { material, depth } = createCreatureMaterial({ gait: model.gait, neck: model.neck, ghost, time });
       const sil = ghost ? null : createSilhouetteMaterial({ gait: model.gait, neck: model.neck, time });
-      pools.set(key, e = { model, material, depth, sil, pool: new Pool(scene, model.geometry, material, depth, 32, sil) });
+      pools.set(key, e = { model, material, depth, sil, mark, used: frame, pool: new Pool(scene, model.geometry, material, depth, 32, sil) });
       e.pool.setLod(level);
       e.pool.begin();
     }
+    e.used = frame;
     return e;
   }
 
@@ -86,7 +89,7 @@ export function createUnitsView(ctx, world) {
     const st = {
       x, y, yaw: u.a || 0, turn: 0, move: 0, phase: seed, seed, hp: u.hp, flash: 0, nx: 0, nz: 0,
       atk: u.atk || 0, hitT: 9, sig: 0, head: 0, headTo: 0, glance: seed * 3, born: 9, ox: 0, oy: 0,
-      kind: u.kind, color: colors[u.team], base: new THREE.Vector3(), rot: new THREE.Quaternion(), scale: 1, seen: 0, drawn: 0,
+      kind: u.kind, team: u.team, color: colors[u.team], base: new THREE.Vector3(), rot: new THREE.Quaternion(), scale: 1, seen: 0, drawn: 0,
     };
     const from = births.get(u.id);
     if (from !== undefined) {
@@ -97,6 +100,22 @@ export function createUnitsView(ctx, world) {
     state.set(u.id, st);
     return st;
   }
+
+  /** A lineage that comes to expression changes every body of the team at once. */
+  function readGenes() {
+    for (const t of [0, 1]) {
+      const ids = world.teams?.[t]?.boons ?? [], now = ids.join();
+      if (now === genes[t]) continue;
+      genes[t] = now;
+      const mark = markOf(ids);
+      if (mark === marks[t]) continue;
+      marks[t] = mark;
+      for (const st of state.values()) if (st.team === t && st.born > BIRTH) st.born = BIRTH; // wet again
+    }
+    // shapes nobody wears any more
+    if (frame % 120 === 0) for (const [key, e] of pools) if (e.mark && frame - e.used > 600) { drop(e); pools.delete(key); }
+  }
+  const drop = (e) => { e.pool.dispose(); e.material.dispose(); e.depth.dispose(); e.sil?.dispose(); if (e.mark) e.model.geometry.dispose(); };
 
   // wind up as the cooldown runs out, snap into the strike, ease back
   function attackSignal(st, u, dt) {
@@ -119,6 +138,7 @@ export function createUnitsView(ctx, world) {
     if (w) world = w;
     frame++;
     time.value += dt;
+    readGenes();
     const vis = world.vis?.[local], selection = selectionOf(ctx);
     cull.begin(ctx.camera);
     level = cull.dist > 38 || (cull.dist > 30 && world.units.size > 220) ? 1 : 0;
@@ -131,10 +151,10 @@ export function createUnitsView(ctx, world) {
       let x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha;
       // a rooted Sower is its own shape; a hidden Hollow is a ghost to its owner
       const draw = u.root > 0.5 ? 'sower_rooted' : u.kind;
-      const { model, pool } = poolFor(draw, !!u.hidden && u.team === local);
+      const { model, pool } = poolFor(draw, !!u.hidden && u.team === local, marks[u.team]);
       const st = state.get(u.id) || newState(u, x, y);
       st.seen = frame;
-      st.draw = draw;
+      st.draw = draw; st.mark = marks[u.team];
       const dist = Math.hypot(x - st.x, y - st.y);
       st.x = x; st.y = y;
       const radius = UNITS[u.kind]?.radius ?? 0.5;
@@ -219,7 +239,7 @@ export function createUnitsView(ctx, world) {
       const c = corpses[i];
       c.t += dt;
       if (c.t >= FALL + LIE + SINK) { corpses[i] = corpses[corpses.length - 1]; corpses.pop(); continue; }
-      const { model, pool } = poolFor(c.draw);
+      const { model, pool } = poolFor(c.draw, false, c.mark);
       const k = Math.min(1, c.t / FALL), sunk = Math.max(0, c.t - FALL - LIE) / SINK;
       if (!cull.sees(c.base.x, c.base.y, c.base.z, 3)) continue;
       p.copy(c.base);
@@ -258,7 +278,7 @@ export function createUnitsView(ctx, world) {
     if (corpses.length >= 160) { let old = 0; for (let i = 1; i < corpses.length; i++) if (corpses[i].t > corpses[old].t) old = i; corpses.splice(old, 1); }
     const r = hash(e.id * 7 + 1);
     corpses.push({
-      kind: st.kind, draw: st.draw, color: st.color, phase: st.phase, seed: st.seed, base: st.base, rot: st.rot, scale: st.scale, t: 0,
+      kind: st.kind, draw: st.draw, mark: st.mark, color: st.color, phase: st.phase, seed: st.seed, base: st.base, rot: st.rot, scale: st.scale, t: 0,
       fly: getUnitModel(st.draw).fly, radius: UNITS[st.kind].radius, variant: r < 0.55 && UNITS[st.kind].radius < 0.8 ? 0 : 1, dir: hash(e.id * 11) < 0.5 ? -1 : 1,
       tumble: r < 0.2 ? 2.85 : 1.45, drift: hash(e.id * 13) * 6.283,
     });
@@ -268,7 +288,7 @@ export function createUnitsView(ctx, world) {
   return {
     update, onEvent,
     dispose() {
-      for (const e of pools.values()) { e.pool.dispose(); e.material.dispose(); e.depth.dispose(); e.sil?.dispose(); }
+      for (const e of pools.values()) drop(e);
       pools.clear(); state.clear(); births.clear(); corpses.length = 0;
       scene.remove(dropMesh); dropGeo.dispose(); dropMat.dispose(); dropMesh.dispose();
       overlay.dispose();

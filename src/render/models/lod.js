@@ -33,6 +33,7 @@ function join(a, b) {
   for (let i = 0; i < nb; i++) index[na + i] = b.index.array[i] + nv;
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.userData.ranges = [[0, na], [na, nb]];
+  g.userData.nHi = nv;
   g.setDrawRange(0, na);
   return g;
 }

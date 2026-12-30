@@ -297,3 +297,4 @@
 .plate .pin { position: sticky; bottom: -24px; z-index: 2; align-self: stretch; margin: 0 -34px -20px; padding: 14px 0 20px; display: flex; justify-content: center; border-radius: 0 0 12px 12px; background: linear-gradient(transparent, #10070b 22%); }
 .deed-done { width: 100%; }
 @media (max-height: 800px) { .result .plate.wide { gap: 5px; padding-top: 12px; } .result .chart svg { max-height: 88px; } .result .plate .story { font-size: 14.5px; } .result .last-word { font-size: 18px; margin: 0; } }
+.toast.trait { border-color: var(--gene); border-width: 1px 1px 1px 4px; font-size: 14px; padding: 6px 16px; color: #fff3e2; box-shadow: 0 0 22px -6px var(--gene); }

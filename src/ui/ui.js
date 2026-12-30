@@ -1,4 +1,7 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import { traitsOf } from '../config/boons.js';
+import { MARK_TEXT } from './genecard.js';
+import { GENE } from '../render/geneart.js';
 import { createVoice } from './voice.js';
 import { OMEN_BY_ID } from '../config/omens.js';
 import './styles.css';
@@ -23,6 +26,7 @@ export const autoScale = () => Math.round(Math.max(1, Math.min(innerHeight / 100
 export function createUI(game) {
   let screen = 'title', overlay = null, pausedBefore = false, last = 0, battleWorld = null;
   let organHp = new Map(), rivalSeen = 0, alertAt = -99, warned = null;
+  let traitsSeen = new Set();
 
   const api = { openPause: () => ui.openPause(), toggleEvo: () => hud.toggleEvo() };
   const hud = createHud(game, api);
@@ -94,10 +98,10 @@ export function createUI(game) {
       t.dataset.msg = msg;
       t._names = [msg];
       toasts.append(t);
-      while (toasts.children.length > 2) toasts.firstChild.remove();
+      while (toasts.children.length > 2) (toasts.querySelector('.toast:not(.trait)') ?? toasts.firstChild).remove();
     }
     clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm epoch' ? 6000 : cls === 'alarm' ? 3000 : 2200);
+    t._timer = setTimeout(() => t.remove(), cls === 'rival' ? 3500 : cls === 'alarm epoch' ? 6000 : cls === 'trait' ? 7000 : cls === 'alarm' ? 3000 : 2200);
   }
 
   function alert(x, y, msg) {
@@ -135,12 +139,30 @@ export function createUI(game) {
       }
       rivalSeen = rival.boons.length;
     }
+    readTraits(world);
+  }
+
+  /** A lineage that comes to expression: say what it does, and what it did to the bodies. */
+  function readTraits(world, silent) {
+    for (const t of [0, 1]) {
+      const all = traitsOf(world.teams[t]?.boons ?? []);
+      for (const x of all) {
+        const key = `${t}${x.family}${x.tier}`;
+        if (traitsSeen.has(key)) continue;
+        traitsSeen.add(key);
+        if (silent) continue;
+        const mine = t === (game.local || 0);
+        toast(mine ? `${x.name}. ${x.desc} ${MARK_TEXT[x.family][x.tier - 1]}` : `The rival is ${x.name} now: ${x.desc}`, 'trait');
+        const n = toasts.lastElementChild; n?.style.setProperty('--gene', GENE[x.family][0]);
+      }
+    }
   }
 
   function newBattle(world) {
     battleWorld = world;
     organHp = new Map();
     rivalSeen = world.teams[1]?.boons.length || 0;
+    traitsSeen = new Set(); readTraits(world, true);
     toasts.replaceChildren();
     overlay_.reset();
     boons.close();
