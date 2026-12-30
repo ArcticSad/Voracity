@@ -88,6 +88,12 @@ describe('the run', () => {
     expect(EVENTS.length).toBeGreaterThanOrEqual(28);
     expect(new Set(EVENTS.map((e) => e.id)).size).toBe(EVENTS.length);
     for (const e of EVENTS) expect(e.choices.some((c) => !c.cost && !c.needs)).toBe(true);
+    const own = Object.fromEntries(EVENTS.filter((e) => e.strain).map((e) => [e.id, e.strain])), met = new Set();
+    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten']) for (let seed = 1; seed < 40; seed++) {
+      for (const n of R.newRun(seed, strain).nodes) if (own[n.event?.id]) { expect(own[n.event.id]).toBe(strain); met.add(n.event.id); }
+    }
+    expect(met.size).toBe(8);
+    for (const e of EVENTS) for (const c of e.choices) if (c.effect.boon && e.strain) expect(BOON_BY_ID[c.effect.boon].strain).toBe(e.strain);
     expect(PLASMIDS.length).toBeGreaterThanOrEqual(26);
     expect(BOONS.length).toBeGreaterThanOrEqual(100);
     expect(new Set(BOONS.map((b) => b.id)).size).toBe(BOONS.length);

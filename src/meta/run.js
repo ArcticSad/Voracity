@@ -156,8 +156,9 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
     if (node.type === 'battle' && l >= 1) node.law = rollLaw(node.seed, nodes.filter((n) => n.front === l).map((n) => n.law));
 
     if (node.type === 'mutation') {
-      const fresh = EVENTS.filter((e) => !used.has(e.id));
-      const ev = pick(rng, fresh.length ? fresh : EVENTS);
+      const fits = EVENTS.filter((e) => !e.strain || e.strain === strainId), fresh = fits.filter((e) => !used.has(e.id)), own = fresh.filter((e) => e.strain);
+      // what is meant for you finds you more often than chance would have it
+      const ev = pick(rng, own.length && rng() < 0.22 ? own : fresh.length ? fresh : fits);
       used.add(ev.id);
       node.event = { id: ev.id, art: ev.art, title: ev.title, text: ev.text };
       node.choices = ev.choices;

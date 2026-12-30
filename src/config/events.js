@@ -7,6 +7,8 @@
 //   tale: id  something that comes back later in the run (see TALES)
 // `cost` is paid in Codons; `needs` is the least number of evolutions the choice asks for.
 const e = (id, art, title, text, ...choices) => ({ id, art, title, text, choices });
+/** An event that only finds one strain. */
+const only = (strain, ev) => ({ ...ev, strain });
 const c = (text, effect = {}, more = {}) => ({ text, effect, ...more });
 
 export const EVENTS = [
@@ -173,6 +175,57 @@ export const EVENTS = [
     c('Win it. Even odds: a rare plasmid, or 2 vials.', { gamble: { p: 0.5, win: { plasmids: 'rare' }, lose: { vials: 2 } } }, { cost: 40 }),
     c('Bid them up and leave. Gain 40 Codons; rivals grow fiercer.', { codons: 40, difficulty: 0.04 }),
     c('Watch the bidders. Gain a common evolution.', { common: 1 })),
+  // ---------- for one strain only ----------
+  only('choir', e('lost_voice', 'pool', 'The Lost Voice', 'One of you has stopped singing. It sits by the water with its mouth open, listening to the gap where it was.',
+    c('Teach it a longer song. Gain Long Refrain.', { boon: 'long_refrain' }, { cost: 45 }),
+    c('Sing around the silence. Gain 2 common evolutions.', { common: 2 }),
+    c('Leave the gap in. +15 neurogel at each battle start.', { bonus: { neurogel: 15 } }))),
+  only('choir', e('second_choir', 'titan', 'The Other Choir', 'Across the canyon something sings your song a half-step lower. The rock between you has begun to crack.',
+    c('Match its note. Gain Breaking Note; rivals grow fiercer.', { boon: 'breaking_note', difficulty: 0.05 }),
+    c('Answer in harmony. Choose a Mind evolution.', { pick: { what: 'boon', family: 'mind' } }, { cost: 35 }),
+    c('Fall quiet until it passes. Gain 45 Codons.', { codons: 45 }))),
+  only('bloomkin', e('old_garden', 'spores', 'Your Mother\'s Garden', 'Somebody planted this, in rows, with your hands. The gate has grown shut from the inside.',
+    c('Take cuttings. Gain Perennial Gardens.', { boon: 'perennial' }, { cost: 45 }),
+    c('Weed it. Remove one evolution, gain a rare one.', { splice: 'excise', rare: 1 }, { needs: 2 }),
+    c('Eat the harvest. +180 biomass at each battle start.', { bonus: { biomass: 180 } }))),
+  only('bloomkin', e('deep_water', 'vent', 'Water, Very Far Down', 'Every root you own is pointing the same way.',
+    c('Follow it down. Gain Deep Taproot; lose 60 calcite at each battle start.', { boon: 'deep_taproot', bonus: { calcite: -60 } }),
+    c('Drink what comes up. Choose a Bloom evolution.', { pick: { what: 'boon', family: 'bloom' } }, { cost: 35 }),
+    c('Sell the well. Gain 50 Codons.', { codons: 50 }))),
+  only('silence', e('empty_room', 'eye', 'A Room with Nothing in It', 'You count the nothing. There is one more than there should be.',
+    c('Ask how it does that. Gain Unheard.', { boon: 'unheard' }, { cost: 45 }),
+    c('Stand very still beside it. Gain a rare evolution, lose a random one.', { rare: 1, lose: 1 }, { needs: 1 }),
+    c('Close the door. Gain 3 essence.', { essence: 3 }))),
+  only('silence', e('loud_thing', 'worm', 'The Loud Thing', 'It has followed you for two days, delighted, telling everyone where you are.',
+    c('End it cleanly. Gain Clean Cut; future rivals gain 1 evolution.', { boon: 'clean_cut', rivalBoon: 1 }),
+    c('Let it be loud somewhere else. The rivals follow it. Rivals weaken a little.', { difficulty: -0.05 }),
+    c('Feed it until it sleeps. Gain a vial and a common evolution.', { vials: 1, common: 1 }))),
+  only('unwritten', e('margin', 'helix', 'Notes in the Margin', 'Somebody has been correcting you. The handwriting is yours, and it is right about most of it.',
+    c('Accept the notes. Gain The Open Book.', { boon: 'open_book' }, { cost: 45 }),
+    c('Accept them all, unread. Three evolutions change; gain a rare one.', { swap: 3, rare: 1 }, { needs: 3 }),
+    c('Rub them out. Gain 40 Codons.', { codons: 40 }))),
+  only('unwritten', e('first_draft', 'husk', 'An Earlier Draft', 'It is you, from before the good ideas. It has done surprisingly well.',
+    c('Let it speak for you once. Gain Last Testament; lose a random evolution.', { boon: 'last_testament', lose: 1 }, { needs: 1 }),
+    c('Copy its best page. Copy one of your evolutions.', { splice: 'copy' }, { needs: 1, cost: 30 }),
+    c('Forgive it. Gain a common evolution and 2 essence.', { common: 1, essence: 2 }))),
+
+  // ---------- of Hearts, and the ground ----------
+  e('stopped_heart', 'feast', 'A Heart, Stopped', 'It clenched, and never opened. There are things alive in there. You can hear them being patient.',
+    c('Cut it open. Gain Stillbirth.', { boon: 'stillbirth' }, { cost: 50 }),
+    c('Learn how it closed. Gain Rigor; lose 80 biomass at each battle start.', { boon: 'rigor', bonus: { biomass: -80 } }),
+    c('Knock, and listen. Gain a common evolution.', { common: 1 })),
+  e('midwife', 'egg', 'The Midwife', 'She has nine hands and no opinion. She was at your birth. She was at everybody\'s.',
+    c('Ask her to come along. Gain The Midwife.', { plasmid: 'midwife' }, { cost: 80 }),
+    c('Ask what you were like. Choose one of three evolutions.', { pick: { what: 'boon' } }, { cost: 30 }),
+    c('Pay your respects. Gain 2 essence.', { essence: 2 })),
+  e('surveyors', 'bones', 'The Surveyors', 'Small pale things are measuring the ground and writing its rules on each other\'s backs.',
+    c('Read a back. Your next rivals are weakened a little; lose 40 calcite at each battle start.', { difficulty: -0.06, bonus: { calcite: -40 } }),
+    c('Hire two of them. Gain 2 vials.', { vials: 2 }, { cost: 35 }),
+    c('Move one of their sticks. Even odds: a rare evolution, or future rivals gain 1 evolution.', { gamble: { p: 0.5, win: { rare: 1 }, lose: { rivalBoon: 1 } } })),
+  e('lullaby', 'rest', 'Something Humming', 'The hill is humming. It is not a hill.',
+    c('Hum back. Even odds: an apex evolution, or lose 2 random ones.', { gamble: { p: 0.5, win: { apex: 1 }, lose: { lose: 2 } } }, { needs: 2 }),
+    c('Lie down against it. Gain a common evolution and 2 essence.', { common: 1, essence: 2 }),
+    c('Walk round it quietly. Gain 30 Codons.', { codons: 30 })),
 ];
 
 /** What some choices leave behind. Each comes back once the next battle is won, or at the latest before the First Hunger. */
