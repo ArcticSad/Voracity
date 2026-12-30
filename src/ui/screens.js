@@ -11,6 +11,11 @@ import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.j
 import { runSummary } from '../meta/chronicle.js';
 import { createPlanetScreen } from './planet.js';
 import { memoryPage } from './memory.js';
+import { geneCard, codon, lineageRow, plateFor, FAMILY } from './genecard.js';
+import { genePlate, sceneArt, hashOf } from '../render/geneart.js';
+import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { TRAITS, TRAIT_AT, FAMILIES } from '../config/boons.js';
+import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
 /** how far each locked strain is, from the meta record */
@@ -59,7 +64,7 @@ export function createScreens(game, ui) {
         el('p', 'tagline', 'A planet of apex predators. Only one mind will keep it.'),
         el('nav', 'menu',
           btn('big primary', () => ui.show('strains'), 'New Run'),
-          cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${saved.layer + 1}`)) : '',
+          cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${Math.min(6, (saved.front ?? saved.layer) + 1)}`)) : '',
           btn('big mem', () => ui.show('memory'), 'Ancestral Memory', el('small', 'num', `${meta.essence} essence`)),
           btn('big', () => ui.show('codex', { back: 'title' }), 'Codex'),
           btn('big', () => ui.show('settings', { back: 'title' }), 'Settings')),
@@ -78,44 +83,148 @@ export function createScreens(game, ui) {
   function strains() {
     const open = new Set(unlockedStrains());
     return page('strains',
-      head('Choose your mind', 'Each strain grows the same bodies, and wants different things from them.'),
+      head('Choose your genome', 'Each strain grows the same bodies, and wants different things from them.'),
       el('div', 'cards', PLAYER_STRAINS.map((id) => {
         const s = STRAINS[id];
         const locked = !open.has(id);
+        let art = '';
+        try { art = genePlate({ subject: SIGNATURE[id], color: s.color, accent: s.accent, seed: hashOf(id), form: 'column', behind: 'heart', w: 640, h: 600, zoom: 0.92 }); } catch (e) { console.warn('[strain art]', e.message); }
+        const genes = strainGenes(s);
         const c = btn('strain' + (locked ? ' locked' : ''), () => { if (!locked) game.startRun(id); },
-          el('span', { class: 'art', html: strainArt(s, id) }),
-          el('span', 'bname', s.name),
-          el('span', 'family', s.title),
-          el('span', 'bdesc', s.desc),
-          el('span', 'sig', el('img', { class: 'portrait', src: game.portrait?.(SIGNATURE[id]) || '', alt: '' }), el('span', null, s.signature)),
-          el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'}. Or remember it.` : 'Awaken'));
+          el('span', 'gart', el('img', { src: art, alt: '', draggable: 'false' })),
+          el('span', 'sbody',
+            el('span', 'bname', s.name),
+            el('span', 'family', s.title),
+            el('span', 'bdesc', s.desc),
+            el('span', 'genome', genes.map(([k, v, up]) => el('span', up ? 'up' : 'down', el('i'), k, el('b', 'num', v)))),
+            el('span', 'sig', el('b', null, s.signature.split(':')[0] + ':'), s.signature.split(':').slice(1).join(':')),
+            el('span', 'go', locked ? `${progressText(id, loadMeta()) || UNLOCK[id] || 'Dormant'}. Or remember it.` : 'Awaken')));
         c.style.setProperty('--strain', s.color);
+        c.style.setProperty('--strain-hi', s.accent);
         if (locked) c.setAttribute('aria-disabled', 'true');
         return c;
       })),
       btn('link back', () => ui.show('title'), 'Back'));
   }
 
-  const planet = createPlanetScreen(game, ui, { page, chips, title });
+  const planet = createPlanetScreen(game, ui, { page, chips, title, extras: { codon, lineageRow, plateFor } });
+
+  /** where the run goes next: a waiting reward, an evolution to alter, or the planet */
+  const onward = () => ui.show(...game.nextPage());
+  const purse = (run) => el('div', 'purse', codon(run.codons ?? 0), el('span', 'num dim', `${run.vials?.length || 0}/3 vials`));
+  const art = (name, seed) => { try { return sceneArt(name || 'helix', seed); } catch (e) { console.warn('[scene art]', e.message); return ''; } };
+  const KIND = { feast: 'Feast', mutation: 'Mutation', rest: 'Dormancy', vault: 'Vault' };
 
   function event(data) {
-    const node = data?.choices ? data : data?.node || game.run?.nodes.find((n) => n.id === game.run.pending);
+    const run = game.run;
+    const node = data?.choices ? data : data?.node || run?.nodes.find((n) => n.id === run.pending);
     if (!node) return planet();
-    const feast = node.type === 'feast';
+    const choose = (i) => {
+      game.audio?.ui('click');
+      const out = game.resolveEvent(i);
+      if (!out) return;
+      // one line each way: only two toasts fit, and a gain must never be pushed out by the losses
+      const names = (ids) => ids.map((id) => BOONS[id]?.name || id).join(', ');
+      if (out.lost?.length) ui.toast(`Shed: ${names(out.lost)}`);
+      const got = [out.gained?.length ? `Evolved: ${names(out.gained)}` : '', ...(out.notes || [])].filter(Boolean).join('  ·  ');
+      if (got) ui.toast(got);
+    };
+    // gifts that can be shown are shown as cards; everything else is a line to choose
+    const cards = node.choices.every((c) => c.effect.boon || c.effect.plasmid);
+    const row = (c, i) => {
+      const can = canChoose(run, c);
+      const b = btn('choice' + (can.ok ? '' : ' cannot'), () => { if (can.ok) choose(i); }, el('kbd', null, i + 1),
+        c.effect.plasmid || c.effect.boon ? el('img', { class: 'thumb', src: plateFor(c.effect.plasmid ? 'plasmid' : 'boon', c.effect.plasmid || c.effect.boon), alt: '' }) : '',
+        el('span', null, c.text), c.cost ? codon(can.price) : '', can.ok ? '' : el('small', null, can.reason));
+      if (!can.ok) b.setAttribute('aria-disabled', 'true');
+      return b;
+    };
     return page('event',
-      el('article', 'plate',
-        el('span', { class: 'art', html: glyph(feast ? 'feast' : 'event') }),
-        el('div', 'lbl', `${node.name} · ${feast ? 'Feast' : node.type === 'reward' ? 'Spoils' : 'Mutation'}`),
-        el('h1', null, node.event?.title || 'Something stirs'),
-        el('p', 'story', node.event?.text || ''),
-        el('div', 'choices', node.choices.map((c, i) => btn('choice', () => {
-          game.audio?.ui('click');
-          const out = game.resolveEvent(i);
-          // one line each way: only two toasts fit, and a gain must never be pushed out by the losses
-          const names = (ids) => ids.map((id) => BOONS[id]?.name || id).join(', ');
-          if (out?.lost?.length) ui.toast(`Shed: ${names(out.lost)}`);
-          if (out?.gained?.length) ui.toast(`Evolved: ${names(out.gained)}`);
-        }, el('kbd', null, i + 1), el('span', null, c.text))))));
+      el('article', 'scene' + (cards ? ' brief' : ''),
+        el('img', { class: 'vista', src: art(node.event?.art, hashOf(node.id + node.event?.id)), alt: '', draggable: 'false' }),
+        el('div', 'scene-body',
+          el('div', 'lbl', `${node.name} · ${node.label || KIND[node.type] || 'Mutation'}`),
+          el('h1', null, node.event?.title || 'Something stirs'),
+          el('p', 'story', node.event?.text || ''),
+          cards ? '' : el('div', 'choices', node.choices.map(row)),
+          purse(run))),
+      cards ? el('div', 'cards genes', node.choices.map((c, i) => geneCard(c.effect.boon ? 'boon' : 'plasmid', c.effect.boon || c.effect.plasmid, { owned: run.boons, onclick: () => choose(i), no: i + 1 }))) : '');
+  }
+
+  // ---------- the Gene Market ----------
+  function market(data) {
+    const node = data?.node || data;
+    const root = page('market');
+    const draw = () => {
+      const run = game.run, stock = openMarket(run, node);
+      const shelf = (kind, title, sub) => el('section', 'shelf s-' + kind, el('div', 'shelf-head', el('h2', null, title), el('span', 'dim', sub)),
+        el('div', 'genes', stock.map((item, i) => {
+          if (item.kind !== kind) return '';
+          const price = costOf(run, item.base), short = run.codons < price;
+          const c = geneCard(kind, item.id, {
+            owned: run.boons, small: true, disabled: short || item.sold,
+            foot: el('span', 'price' + (short ? ' short' : ''), item.sold ? 'Taken' : codon(price), item.deal && !item.sold ? el('em', null, 'Half price') : ''),
+            onclick: () => {
+              const out = game.shop('buy', node, i);
+              if (!out.ok) { ui.toast(out.reason); return; }
+              game.audio?.ui('boon');
+              draw();
+            },
+          });
+          if (item.sold) c.classList.add('sold');
+          return c;
+        })));
+      const again = restockPrice(run, node);
+      const fresh = btn('act', () => { if (game.shop('restock', node)) { game.audio?.ui('click'); draw(); } else ui.toast('Not enough Codons'); }, 'Restock ', again ? codon(again) : 'free');
+      const cut = splicePrice(run, { cuts: 1 + (node.cuts ?? 0) });
+      const excise = btn('act', () => (run.boons.length ? pool({ node, op: 'excise', market: true }) : ui.toast('Nothing to cut')), 'Excise an evolution ', codon(cut));
+      const keep = root.scrollTop;
+      root.replaceChildren(
+        el('header', 'stall', el('img', { class: 'vista', src: art('market', 3), alt: '' }),
+          el('div', null, el('div', 'lbl', node.name), el('h1', null, 'The Gene Market'), el('p', 'story', 'Everything here was once part of someone. The stallkeeper has no mouth, and will not lower the price.'),
+            el('div', 'stall-row', el('span', 'big-purse', codon(run.codons)), fresh, excise, btn('act primary', () => { game.shop('leave', node); onward(); }, 'Move on')))),
+        el('div', 'shelves', shelf('boon', 'Evolutions', 'Yours for the run'), shelf('plasmid', 'Plasmids', 'Rings of borrowed code, carried for the run'), shelf('vial', 'Vials', `Spent on the next battle · ${run.vials.length} of 3 carried`)));
+      root.scrollTop = keep;
+    };
+    const pool = (d) => ui.show('splice', { ...d, back: () => ui.show('market', node) });
+    draw();
+    return root;
+  }
+
+  // ---------- altering evolutions: the splicing pool, the market's knife, and events that ask ----------
+  function splice(data = {}) {
+    const run = game.run, node = data.node, once = !!run.splice && !node;
+    let op = data.op || run.splice?.op || 'excise';
+    const root = page('splice');
+    const draw = () => {
+      const ids = [...new Set(run.boons)].sort((a, b) => FAMILIES.indexOf(BOONS[a]?.family) - FAMILIES.indexOf(BOONS[b]?.family));
+      const price = once ? 0 : splicePrice(run, data.market ? { cuts: 1 + (node.cuts ?? 0) } : node);
+      const ops = once || data.market ? [op] : ['excise', 'copy', 'transmute'];
+      const leave = () => {
+        if (once) { game.shop('unsplice'); onward(); } else if (data.market) data.back(); else { game.shop('leave', node); onward(); }
+      };
+      root.replaceChildren(
+        el('header', 'stall', el('img', { class: 'vista', src: art('splice', 5), alt: '' }),
+          el('div', null, el('div', 'lbl', node?.name || 'An alteration'), el('h1', null, once || data.market ? SPLICES[op].name : 'The Splicing Pool'),
+            el('p', 'story', once || data.market ? SPLICES[op].desc : 'Lie in it long enough and the strand comes loose in your hands. The first cut is free.'),
+            el('div', 'stall-row', el('span', 'big-purse', codon(run.codons)),
+              ops.length > 1 ? el('div', 'tabs', ops.map((o) => { const b = btn('tab' + (o === op ? ' on' : ''), () => { op = o; draw(); }, SPLICES[o].name); b.title = SPLICES[o].desc; return b; })) : '',
+              el('span', 'dim', ops.length > 1 ? SPLICES[op].desc : '', price ? el('span', null, '  This one costs ', codon(price)) : ''),
+              btn('act primary', leave, once ? 'Leave it be' : data.market ? 'Back to the market' : 'Move on')))),
+        ids.length ? el('div', 'genes pool', ids.map((id) => geneCard('boon', id, {
+          owned: run.boons.filter((x, i) => run.boons.indexOf(id) !== i), small: true, disabled: !canSplice(run, op, id) || run.codons < price,
+          onclick: () => {
+            const out = game.shop('splice', node, { op, id, once, market: data.market });
+            if (!out) { ui.toast(run.codons < price ? 'Not enough Codons' : 'That one cannot be changed this way'); return; }
+            game.audio?.ui('boon');
+            const names = (list) => list.map((x) => BOONS[x].name).join(', ');
+            ui.toast([out.lost.length ? `Cut: ${names(out.lost)}` : '', out.gained.length ? `Grown: ${names(out.gained)}` : ''].filter(Boolean).join('  ·  '));
+            if (once) onward(); else if (data.market) data.back(); else draw();
+          },
+        }))) : el('p', 'story', 'You carry no evolutions yet. The pool lies still.'));
+    };
+    draw();
+    return root;
   }
 
   function result(data = {}) {
@@ -136,14 +245,15 @@ export function createScreens(game, ui) {
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate wide',
         el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
-        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its flesh becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : ''}Voracity feeds on what you were.`),
-        spared ? el('p', 'story', `The memory holds: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands. It will not happen twice.`) : '',
+        el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its code becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : ''}Voracity feeds on what you were.`),
+        spared ? el('p', 'story', `${spared.spore ? 'The Undying Spore opens' : 'The memory holds'}: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands.`) : '',
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), peak.n ? el('span', null, `peak ${peak.n} at ${clock(peak.t)}`) : '')) : '',
         el('table', 'num',
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),
         el('div', null, el('div', 'lbl', 'Evolved in this battle'), data.gained?.length ? chips(data.gained) : el('span', 'dim', 'Nothing')),
+        data.codons ? el('div', 'essence-gain num', el('span', 'lbl', 'Codons'), codon(`+${data.codons}`), el('b', null, `${data.codonsTotal} in hand`)) : '',
         data.essence ? el('div', 'essence-gain num', el('span', 'lbl', 'Essence'), data.essence.map(([k, n]) => el('span', null, `+${n} ${k}`)),
           el('b', null, gain ? `${data.essenceTotal} in memory` : `none gained · ${data.essenceTotal} in memory`)) : '',
         btn('big primary', () => game.leaveResult(), 'Continue')));
@@ -168,6 +278,7 @@ export function createScreens(game, ui) {
         el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
         summaryTable(run),
         run?.boons.length ? el('div', null, el('div', 'lbl', 'Evolutions at the end'), chips(run.boons)) : '',
+        run?.plasmids?.length ? el('div', null, el('div', 'lbl', 'Plasmids'), el('div', 'chips', run.plasmids.map((id) => el('span', { class: 'chip', title: PLASMID_BY_ID[id]?.desc }, PLASMID_BY_ID[id]?.name)))) : '',
         el('div', 'boon-acts', btn('big primary', () => ui.show('title'), 'Return to the surface'), btn('big mem', () => ui.show('memory'), 'Ancestral Memory'))));
   }
 
@@ -253,6 +364,10 @@ export function createScreens(game, ui) {
       ['Through living flesh', 'Your creatures slip through your own organs, though they prefer open ground. Carapace walls stop them.'],
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
+      ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
+      ['Lineages', 'Every evolution belongs to a lineage. Carry three of one and it expresses a trait; carry six and it expresses a second.'],
+      ['Codons', 'Battles, sated Hungers and strange places leave Codons. Spend them in a Gene Market on evolutions, plasmids and vials. One market always waits before the First Hunger.'],
+      ['Straight veins', 'A vein follows your hand exactly. Hold Shift to pull it straight, and drag back along it to undo.'],
       ['Plated organs', 'Plate blunts small bites. Bring Ravagers or Bombards to tear organs down.'],
       ['Hearts regrow', `A Heart left unhurt for ${heart.regen.after} seconds mends ${heart.regen.rate} health a second. Press the attack until it stops.`],
       ['The Quickening', `At ${fmtTime(QUICKENING.at[0][1])} in the first regions, and as late as ${fmtTime(QUICKENING.at.at(-1)[1])} in the deepest, Hearts stop mending, organs soften more with every minute and broods hatch ${Math.round((QUICKENING.hatchRate - 1) * 100)}% faster.`],
@@ -263,6 +378,11 @@ export function createScreens(game, ui) {
       Creatures: () => Object.entries(UNITS).map(([k, u]) => entry(portraitNode(game, k, u.name), u.name, u.strain ? `Signature of ${STRAINS[u.strain].name}` : u.cost && Object.keys(u.cost).length ? (u.fly ? 'Flying brood' : 'Brood') : 'Wild fauna', u.desc || '',
         stat([['hp', u.hp], ['damage', u.dmg], ['range', u.range], ['speed', u.speed], ['armour', u.armor], ['psyche', u.psyche]]), costNode(u.cost || {}))),
       Organs: () => Object.entries(BUILDINGS).map(([k, b]) => entry(portraitNode(game, k, b.name), b.name, b.cat, b.desc, recipeNode(b) || '', stat([['hp', b.hp]]), costNode(b.cost))),
+      Evolutions: () => FAMILIES.flatMap((f) => [
+        el('h2', 'fam-head', `${FAMILY[f]} lineage`, el('small', null, TRAITS[f].map((t, i) => `At ${TRAIT_AT[i]}, ${t.name}: ${t.desc}`).join('   '))),
+        ...Object.values(BOONS).filter((b) => b.family === f).map((b) => entry(el('span', { class: `swatch fam-${f} rar-${b.rarity}` }), b.name, `${cap(b.rarity)}${b.strain ? ` · ${STRAINS[b.strain].name}` : ''}${b.locked ? ' · from Ancestral Memory' : ''}`, b.desc))]),
+      Plasmids: () => [...PLASMIDS.map((b) => entry(el('span', { class: `swatch ring rar-${b.rarity}` }), b.name, `${cap(b.rarity)} plasmid`, b.desc)),
+        ...Object.values(VIAL_BY_ID).map((b) => entry(el('span', { class: 'swatch vial' }), b.name, 'Vial', b.desc))],
       Matter: () => RES.map((id) => entry(el('span', { class: 'portrait big-ri', html: resIcon(id) }), resName(id), ['Raw', 'Raw', 'Refined', 'Apex'][RES_INFO[id].tier] || `Tier ${RES_INFO[id].tier}`, RES_INFO[id].desc || '')),
       Strains: () => Object.values(STRAINS).map((s) => entry(el('span', { class: 'portrait', html: sigil(s.name.replace(/^The /, ''), s.color) }), s.name, s.title, s.desc, s.signature ? el('p', 'dim', s.signature) : '')),
     };
@@ -279,19 +399,16 @@ export function createScreens(game, ui) {
 
   const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
 
-  return { memory, title, strains, planet, event, feast: event, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  return { memory, title, strains, planet, event, feast: event, market, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
-function strainArt(s, id) {
-  let body = '';
-  const n = { choir: 9, bloomkin: 13, silence: 5 }[id] || 8;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * 6.283 - 1.57;
-    const x = 60 + Math.cos(a) * 48, y = 60 + Math.sin(a) * 48;
-    const cx = 60 + Math.cos(a + 0.6) * 34, cy = 60 + Math.sin(a + 0.6) * 34;
-    body += `<path d="M60 60Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}" stroke="${s.color}" stroke-width="${id === 'silence' ? 2 : 4}" fill="none" stroke-linecap="round"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${id === 'bloomkin' ? 5 : 3.5}" fill="${s.accent}"/>`;
-  }
-  return `<svg viewBox="0 0 120 120" aria-hidden="true">${body}<circle cx="60" cy="60" r="20" fill="${s.flesh}" stroke="${s.accent}" stroke-width="1.5"/><path d="M49 60c4-7 18-7 22 0-4 7-18 7-22 0z" fill="#140a08" stroke="${s.accent}"/><ellipse cx="60" cy="60" rx="2" ry="5" fill="${s.accent}"/></svg>`;
+const GENE_NAME = { 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };
+/** a strain's own numbers: [what, how much, good for you] */
+function strainGenes(s) {
+  const out = Object.entries(s.mods).map(([k, v]) => [GENE_NAME[k] || k, `${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`, k === 'build.cost' ? v < 1 : v > 1]);
+  for (const [k, v] of Object.entries(s.adds)) out.unshift([k === 'psyche.cap' ? 'Psyche' : k, `+${v}`, true]);
+  if (!out.length) return [['Every gene', 'as it was', true], ['Weakness', 'none', true]];
+  return out.length > 5 ? [...out.slice(0, 4), out.find((x) => !x[2])].filter((x, i, a) => x && a.indexOf(x) === i) : out;
 }
 
 // Great engraved ribcage, knotted heart and reaching veins behind the title.

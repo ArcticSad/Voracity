@@ -1,11 +1,8 @@
-// Evolution choice: aged bone-paper specimen plates.
-import { el, btn, cap } from './dom.js';
+// Evolution choice: three readings of the genome, each a card.
+import { el, btn } from './dom.js';
 import { BOONS, UNITS, BUILDINGS } from './cfg.js';
-import { ornament } from './icons.js';
+import { geneCard, lineageRow } from './genecard.js';
 
-const FAMILY = { swarm: 'Swarm', carapace: 'Carapace', venom: 'Venom', mind: 'Mind', bloom: 'Bloom' };
-const RARITY = { common: 'Common', rare: 'Rare', apex: 'Apex' };
-const ROMAN = ['I', 'II', 'III', 'IV'];
 const plural = (n, name) => `${n} ${name}${n === 1 || name.endsWith('s') ? '' : 's'}`;
 const TURRETS = ['spine', 'mortar'];
 
@@ -21,11 +18,8 @@ export function synergy(b, team, world) {
       if (n) return `You have ${plural(n, 'turret')}`;
     }
   }
-  const kin = team.boons.filter((id) => BOONS[id]?.family === b.family).length;
-  return kin ? `You own ${kin} ${FAMILY[b.family]} evolution${kin === 1 ? '' : 's'}` : '';
+  return '';
 }
-
-const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map((p, i) => (i % 2 ? el('b', 'num', p) : p));
 
 export function createBoonScreen(game) {
   const node = el('div', { class: 'overlay boons', hidden: true, role: 'dialog', tabindex: '-1', 'aria-modal': 'true', 'aria-label': 'Choose an evolution' });
@@ -76,25 +70,13 @@ export function createBoonScreen(game) {
     game.setPaused(true);
     game.audio?.ui('offer');
     const cards = options.map((id, i) => {
-      const b = BOONS[id] || { name: id, family: 'bloom', rarity: 'common', desc: '' };
-      const owned = team.boons.filter((x) => x === id).length;
-      const c = btn(`specimen rar-${b.rarity} fam-${b.family}`, () => pick(i),
-        el('span', 'plate-no', `Pl. ${ROMAN[i]}`),
-        el('span', 'rarity', RARITY[b.rarity] || cap(b.rarity)),
-        el('span', { class: 'art', html: ornament(b.family, id) }),
-        el('span', 'family', `${FAMILY[b.family] || b.family} lineage`),
-        el('span', 'bname', b.name),
-        el('span', 'bdesc', numbers(b.desc)),
-        el('span', 'flavor', b.flavor || ''),
-        el('span', 'owned', owned ? `Already grown ×${owned}` : ''),
-        el('span', 'synergy', synergy(b, team, game.world)),
-        el('kbd', null, i + 1));
+      const c = geneCard('boon', id, { owned: team.boons, onclick: () => pick(i), no: i + 1, note: synergy(BOONS[id] || {}, team, game.world) });
       c.style.setProperty('--i', i);
       return c;
     });
     node.replaceChildren(
-      el('div', 'boon-head', el('h2', null, 'The flesh demands a shape'), el('p', null, `Choose one evolution. It stays with you for the rest of the run.${team.picks.length > 1 ? `  ${team.picks.length - 1} more waiting.` : ''}`)),
-      el('div', 'cards', cards),
+      el('div', 'boon-head', el('h2', null, 'The genome opens'), el('p', null, `Choose one evolution. It stays with you for the rest of the run.${team.picks.length > 1 ? `  ${team.picks.length - 1} more waiting.` : ''}`), team.boons.length ? lineageRow(team.boons) : ''),
+      el('div', 'cards genes', cards),
       el('div', 'boon-acts',
         team.rerolls !== undefined && (team.rerolls > 0 || team.banishes > 0) ? [
           Object.assign(btn('act reroll', reroll, el('span', null, `Reroll (${team.rerolls})`), el('kbd', null, 'R')), { disabled: !(team.rerolls > 0) }),

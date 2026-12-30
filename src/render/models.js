@@ -115,6 +115,7 @@ export function getPortrait(kind) {
   if (portraits.has(kind)) return portraits.get(kind);
   studio ||= makeStudio();
   const { renderer, scene, camera } = studio;
+  renderer.setSize(160, 160);
   const isUnit = !!UNIT_BUILDERS[kind];
   const model = isUnit ? getUnitModel(kind) : getBuildingModel(kind);
   const { material, depth } = createCreatureMaterial({ organ: !isUnit, gait: isUnit ? model.gait : undefined, neck: model.neck });
@@ -143,4 +144,47 @@ export function getPortrait(kind) {
   material.dispose(); depth.dispose();
   portraits.set(kind, url);
   return url;
+}
+
+// ---------- pieces for card art (see geneart.js) ----------
+export const studioRenderer = () => (studio ||= makeStudio());
+
+/** One model, centred and scaled to `size` units of radius, ready for a scene. A trailing * asks for a prop. */
+export function modelGroup(kind, { color = '#c23b2e', size = 1, yaw = 0, phase = 0 } = {}) {
+  const turn = new THREE.Group(), group = new THREE.Group();
+  const bounds = new THREE.Box3(), parts = [];
+  const prop = kind.endsWith('*');
+  if (prop) {
+    const g = getPropModel(kind.slice(0, -1));
+    parts.push([new THREE.Mesh(g.clone(), g.material.clone()), g, 0]);
+  } else {
+    const isUnit = !!UNIT_BUILDERS[kind], model = isUnit ? getUnitModel(kind) : getBuildingModel(kind);
+    const { material, depth } = createCreatureMaterial({ organ: !isUnit, gait: isUnit ? model.gait : undefined, neck: model.neck, time: { value: phase * 9 } });
+    const c = new THREE.Color(color);
+    for (const [geo, y] of [[model.geometry, 0], [model.head, model.headY]]) {
+      if (!geo) continue;
+      const mesh = instanced(geo, material, depth, 1);
+      mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, y || 0, 0));
+      const a = mesh.geometry.attributes;
+      a.iTeam.setXYZ(0, c.r, c.g, c.b);
+      a.iState.setXYZW(0, phase, 0, 0, 0);
+      a.iPose.setXYZW(0, 0, 0, 0, phase);
+      flush(mesh, 1);
+      parts.push([mesh, geo, y || 0]);
+    }
+  }
+  for (const [mesh, geo, y] of parts) {
+    geo.computeBoundingBox();
+    bounds.union(geo.boundingBox.clone().translate(new THREE.Vector3(0, y, 0)));
+    group.add(mesh);
+  }
+  const ball = bounds.getBoundingSphere(new THREE.Sphere()), k = size / ball.radius;
+  group.position.copy(ball.center).multiplyScalar(-k);
+  group.scale.setScalar(k);
+  // models face +x: turn them three quarters toward the eye, seen a little from above
+  turn.add(group);
+  turn.rotation.set(0.38, -0.85 + yaw, 0, 'XYZ');
+  const out = new THREE.Group();
+  out.add(turn);
+  return out;
 }

@@ -19,7 +19,7 @@ import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve } from './meta/run.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -127,15 +127,38 @@ export class Game {
   startRun(strain) {
     this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain, loadMeta().memory);
     saveRun(this.run);
-    this.ui.show('planet', { run: this.run });
+    this.ui.show(...this.nextPage());
+  }
+
+  /** what the run is waiting on: something to choose, something to alter, or the next step */
+  nextPage() {
+    const run = this.run;
+    if (run.reward) return ['event', run.reward];
+    if (run.splice && run.boons.length) return ['splice', {}];
+    delete run.splice;
+    return ['planet', { run }];
+  }
+
+  /** dealings at a market or a splicing pool */
+  shop(act, node, arg) {
+    const run = this.run;
+    const out = act === 'buy' ? buy(run, node, arg) : act === 'restock' ? restock(run, node)
+      : act === 'leave' ? leaveStop(run, node) : act === 'unsplice' ? delete run.splice
+        : arg.once ? splice(run, arg.op, arg.id) : spliceAt(run, arg.market ? this.knife(node) : node, arg.op, arg.id);
+    if (act === 'splice' && out && arg.once) delete run.splice;
+    if (!run.quick) saveRun(run);
+    return out;
+  }
+  /** at a market even the first cut is paid for */
+  knife(node) {
+    return { get cuts() { return 1 + (node.cuts ?? 0); }, set cuts(v) { node.cuts = v - 1; } };
   }
 
   continueRun() {
     const run = loadRun();
     if (!run) return this.ui.show('strains');
     this.run = run;
-    if (run.reward) return this.ui.show('event', run.reward);
-    this.ui.show('planet', { run });
+    this.ui.show(...this.nextPage());
   }
 
   enterRegion(id) {
@@ -146,7 +169,7 @@ export class Game {
     if (FIGHT.has(node.type)) this.startBattle(node);
     else {
       enterRegion(this.run, id);
-      this.ui.show('event', node);
+      this.ui.show({ market: 'market', splice: 'splice' }[node.type] ?? 'event', node.type === 'splice' ? { node } : node);
     }
   }
 
@@ -154,15 +177,16 @@ export class Game {
     if (this.run?.reward) {
       const out = claimReward(this.run, i);
       if (!this.run.quick) saveRun(this.run);
-      this.ui.show('planet', { run: this.run });
+      this.ui.show(...this.nextPage());
       return out;
     }
     const node = this.run?.nodes.find((n) => n.id === this.run.pending);
     if (!node) return null;
     const out = resolveEvent(this.run, node, i);
+    if (!out) return null;
     if (!this.run.quick) bankEssence(this.run);
     if (!this.run.quick) saveRun(this.run);
-    this.ui.show('planet', { run: this.run });
+    this.ui.show(...this.nextPage());
     return out;
   }
 
@@ -215,7 +239,7 @@ export class Game {
     this.disposeSession();
     $('loading').hidden = quiet;
     $('loading-title').textContent = title;
-    this.progress(0.05, 'Shaping bodies');
+    this.progress(0.05, 'Unwinding the strand');
     await tick();
     await prewarm((p) => this.progress(0.05 + p * 0.35));
     this.progress(0.45, 'Raising the land');
@@ -241,7 +265,7 @@ export class Game {
     this.buildingsView = session.buildings;
     this.rig = new CameraRig(this.engine.camera, { W: world.W, H: world.H, heightAt: terrain.heightAt, domElement: this.canvas });
     this.session = session;
-    this.progress(0.9, 'Waking the flesh');
+    this.progress(0.9, 'Reading the genome');
     await tick();
     this.engine.resize();
     try {
@@ -291,8 +315,10 @@ export class Game {
     const earned = [[`for ${reached} milestone${reached === 1 ? '' : 's'}`, milestoneEssence(reached)]];
     run.essence += earned[0][1];
     if (won) {
-      const before = run.essence;
-      completeRegion(run, { boons: team.boons, stats: record });
+      const before = run.essence, purse = run.codons ?? 0;
+      completeRegion(run, { boons: team.boons, stats: record, hungers: reached });
+      s.result.codons = run.won ? 0 : run.codons - purse;
+      s.result.codonsTotal = run.codons;
       earned.unshift([{ elite: 'Entrenched rival', boss: 'The First Hunger' }[s.node.type] ?? 'Region taken', run.essence - before]);
       if (!run.quick) { recordRegion(run); if (run.won) { recordRun(run, true); clearRun(); } else { bankEssence(run); saveRun(run); } }
     } else {
@@ -322,9 +348,7 @@ export class Game {
     const run = this.run;
     const spared = !!s?.result?.reprieve;
     this.disposeSession();
-    if (spared) this.ui.show('planet', { run });
-    else if (won && run.reward) this.ui.show('event', run.reward);
-    else if (won && !run.won) this.ui.show('planet', { run });
+    if (spared || (won && !run.won)) this.ui.show(...this.nextPage());
     else this.ui.show('runEnd', { run, won: !!won });
   }
 

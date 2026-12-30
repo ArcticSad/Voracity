@@ -237,7 +237,7 @@ body.has-boss .toasts { top: calc(98px * var(--ui)); }
 .boon-head h2 { font-size: 32px; }
 .boon-head p { color: var(--bone-2); }
 .cards { display: flex; gap: 18px; justify-content: center; align-items: stretch; padding: 0 16px; }
-.paper, #vui .specimen, #vui .strain, .plate {
+.paper, .plate {
   color: var(--ink);
   background:
     radial-gradient(ellipse at 18% 8%, rgba(255,250,232,.65), transparent 55%),
@@ -246,25 +246,16 @@ body.has-boss .toasts { top: calc(98px * var(--ui)); }
     repeating-linear-gradient(93deg, rgba(90,60,30,.035) 0 2px, transparent 2px 5px),
     #dccba6;
 }
-#vui .specimen { position: relative; width: min(250px, 22vw); min-height: 410px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 16px 16px 14px; border: 0;
-  box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 5px #dccba6, inset 0 0 0 6px rgba(44,26,16,.55), 0 18px 40px rgba(0,0,0,.6);
-  animation: plate .42s cubic-bezier(.2,.8,.25,1) both; animation-delay: calc(var(--i) * 90ms); transition: transform .14s, filter .14s; }
-#vui .specimen:hover, #vui .specimen:focus-visible { transform: translateY(-8px); filter: brightness(1.06); }
 @keyframes plate { from { opacity: 0; transform: translateY(34px) rotate(-1.4deg); } }
-#vui .specimen.rar-rare { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 5px #dccba6, inset 0 0 0 8px #7a241c, 0 18px 40px rgba(0,0,0,.6); }
-#vui .specimen.rar-apex { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px #dccba6, inset 0 0 0 10px #7a241c, inset 0 0 0 12px #dccba6, inset 0 0 0 13px #7a241c, 0 0 0 3px #b8862f, 0 18px 44px rgba(0,0,0,.7); }
 .plate-no { align-self: flex-start; font: italic 12px var(--serif); margin: 1px 0 -14px 3px; }
 .rarity { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #5a3a24; }
 .rar-rare .rarity, .rar-apex .rarity { color: #7a1d15; font-weight: 600; }
-.specimen .art { width: 100%; margin: 8px 0 6px; }
-.specimen .orn { width: 100%; height: 138px; }
 .family { font: italic 13px var(--serif); color: #5a3a24; }
 .bname { font: 23px/1.15 var(--serif); margin: 2px 0 8px; }
 .bdesc { font: 14.5px/1.4 var(--serif); border-top: 1px solid rgba(44,26,16,.45); padding-top: 9px; }
 .bdesc b { font-size: 15px; font-weight: 700; color: #7a1d15; }
 .flavor { font: italic 12.5px/1.35 var(--serif); color: #5e4330; margin-top: auto; padding-top: 10px; }
 .owned { font-size: 11px; color: #5a3a24; min-height: 14px; }
-#vui .specimen kbd, #vui .choice kbd { color: var(--ink); border-color: rgba(44,26,16,.55); background: none; }
 
 /* ---- pages ---- */
 .screens { position: absolute; inset: 0; }
@@ -299,11 +290,6 @@ body.has-boss .toasts { top: calc(98px * var(--ui)); }
 .unlocks li b { font-size: 12.5px; flex: none; min-width: 108px; color: var(--bone-2); }
 .unlocks li.open b { color: var(--ochre); }
 
-#vui .strain { width: min(280px, 27vw); min-height: 380px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 20px 16px; box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 5px #dccba6, inset 0 0 0 8px var(--strain), 0 16px 36px rgba(0,0,0,.55); transition: transform .14s; }
-#vui .strain:hover:not(.locked) { transform: translateY(-6px); }
-.strain .art svg { width: 160px; height: 160px; }
-.strain .go { margin-top: auto; font: 17px var(--serif); border-top: 1px solid rgba(44,26,16,.5); width: 100%; padding-top: 10px; }
-#vui .strain.locked { cursor: default; filter: grayscale(.9) brightness(.78); }
 
 /* planet atlas */
 .screens > .screen.planet { justify-content: flex-start; padding: 16px; gap: 12px; }
@@ -339,7 +325,7 @@ body.has-boss .toasts { top: calc(98px * var(--ui)); }
 .choices { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 8px; }
 #vui .choice { display: flex; gap: 12px; align-items: center; text-align: left; font: 15px/1.35 var(--serif); padding: 11px 14px; border: 1px solid rgba(44,26,16,.6); }
 #vui .choice:hover { background: rgba(122,36,28,.13); border-color: #7a241c; }
-#vui .plate :focus-visible, #vui .specimen:focus-visible, #vui .strain:focus-visible { outline: 3px solid #b8862f; outline-offset: 3px; }
+#vui .plate :focus-visible { outline: 3px solid #b8862f; outline-offset: 3px; }
 #vui .plate .big { background: var(--umber-2); color: var(--bone); min-width: 230px; justify-content: center; }
 #vui .plate .big.primary { background: var(--oxblood-hi); }
 #vui .plate .big:hover { background: var(--oxblood); }
@@ -390,7 +376,7 @@ body.has-boss .toasts { top: calc(98px * var(--ui)); }
   .leftcol { width: 196px; }
   .sel { left: 220px; max-width: calc(100% - 570px); }
 }
-@media (max-height: 760px) { .ms small { display: none; } #vui .specimen { min-height: 380px; } .specimen .orn { height: 112px; } .boons { gap: 12px; } }
+@media (max-height: 760px) { .ms small { display: none; } .boons { gap: 12px; } }
 
 @media (prefers-reduced-motion: reduce) {
   #vui *, #vui *::before { animation: none !important; transition: none !important; }
@@ -406,32 +392,12 @@ img.portrait { transform: scale(1.22); }
 /* Ancestral Memory: an ink plate on bone paper */
 .screen.memory { background: var(--umber); padding: 18px 24px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
 .screen.memory > * { width: 100%; max-width: 1400px; align-self: center; }
-.mem-wrap { flex: 1; min-height: 0; display: flex; gap: 14px; }
-.mem-plate { flex: 1; position: relative; background: radial-gradient(ellipse at 50% 60%, #f3ead4, #d8c8a4 85%); border: 1px solid var(--ink); box-shadow: inset 0 0 0 6px #efe6d2, inset 0 0 0 7px var(--ink); }
-.mem-art, .mem-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#vui .knot { position: absolute; transform: translate(-50%, -18px); display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); width: 130px; }
-.knot .cost { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ink); background: #e8dbbb; font-weight: 700; font-size: 15px; }
-.knot .kname { font-size: 13px; line-height: 1.15; background: rgba(243,234,212,.85); padding: 0 4px; }
-.knot.can .cost { background: #e2a94a; box-shadow: 0 0 0 4px rgba(226,169,74,.4); }
-.knot.have .cost { background: #8c2a20; color: #f3e9d2; }
-.knot.far { opacity: .55; }
-#vui .knot.on .cost { outline: 3px solid var(--ink); outline-offset: 2px; }
-.mem-info { width: 270px; background: var(--umber-2); border: 1px solid var(--rule); padding: 14px 16px; overflow: auto; }
-.mem-info h3 { margin: 4px 0 8px; font-size: 20px; }
-.mem-info p { margin: 0 0 10px; }
-#vui .mem-buy { margin-bottom: 8px; }
-#vui .mem-buy:disabled { opacity: .45; cursor: default; }
-.mem-have { color: var(--moss); }
 .essence-gain { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
 .boon-acts { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
 #vui .boon-acts button:disabled { opacity: .4; cursor: default; }
-.boons.banishing .specimen { outline: 2px dashed var(--blood); outline-offset: 3px; }
-.specimen .synergy { display: block; font: 600 12px var(--sans); color: #8c2a20; }
 .organ .free { position: absolute; top: 1px; right: 3px; font: 700 10px var(--sans); color: var(--moss); }
 
 /* signature creature on the strain cards */
-#vui .strain .sig { display: flex; gap: 8px; align-items: center; text-align: left; font-size: 13px; line-height: 1.3; margin: 12px 0 10px; }
-#vui .strain .sig .portrait { width: 52px; height: 52px; flex: none; background: rgba(44,26,16,.82); border-radius: 50%; }
 
 #vui .quickening { font-variant: small-caps; letter-spacing: .08em; color: #ff8a6a; border: 1px solid #b5443a; padding: 1px 8px; white-space: nowrap; }
 #vui .quickening[hidden] { display: none; }

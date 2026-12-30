@@ -1,86 +1,161 @@
-// Ancestral Memory: the permanent tree, drawn as an atlas plate of one great nerve.
+// Ancestral Memory: six chromosomes of six genes, turning in the dark. What is remembered burns; what is not, waits.
 import { el, btn } from './dom.js';
 import { MEMORY, MEMORY_BY_ID, BRANCHES, canRemember } from '../config/memory.js';
 import { loadMeta, remember } from '../meta/save.js';
+import { GENE } from '../render/geneart.js';
 
-const W = 1000, H = 600, ROOT = [500, 545];
-
-/** A nerve from a to b that leaves a upwards, thinning as it goes, with a few fine hairs. */
-function nerve([x1, y1], [x2, y2], lit, seed) {
-  const my = y1 - Math.abs(y2 - y1) * 0.55 - 14;
-  const d = `M${x1} ${y1}C${x1} ${my} ${x2} ${(y1 + y2) / 2 + 30} ${x2} ${y2}`;
-  const ink = lit ? '#8c2a20' : '#6d543c';
-  let hairs = '';
-  for (let i = 1; i < 6; i++) {
-    const t = i / 6, u = 1 - t;
-    const x = u * u * u * x1 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x2;
-    const y = u * u * u * y1 + 3 * u * u * t * my + 3 * u * t * t * ((y1 + y2) / 2 + 30) + t * t * t * y2;
-    const side = (seed + i) % 2 ? 1 : -1, len = 12 + ((seed * 7 + i * 13) % 17);
-    hairs += `M${x.toFixed(0)} ${y.toFixed(0)}q${side * len * 0.6} ${-len * 0.15} ${side * len} ${-len * 0.8}`;
-  }
-  return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${lit ? 5.5 : 3}" stroke-linecap="round" ${lit ? '' : 'stroke-dasharray="9 5"'} opacity="${lit ? 0.95 : 0.7}"/>`
-    + `<path d="${hairs}" fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round" opacity="${lit ? 0.7 : 0.35}"/>`;
-}
+export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'] };
+const KEYS = Object.keys(BRANCHES);
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const GENES = 6;
+/** where gene i sits down the chromosome, 0..1 */
+const geneAt = (i) => 0.09 + (i / (GENES - 1)) * 0.83;
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const BARK = [96, 74, 70];
 
 export function memoryPage(ui) {
   const node = el('div', 'screen memory');
-  let chosen = null;
+  const canvas = el('canvas', { class: 'mem-canvas', 'aria-hidden': 'true' });
+  const columns = el('div', 'chromosomes');
+  const info = el('aside', 'mem-info');
+  const purse = el('p', 'num');
+  let chosen = null, meta = loadMeta(), burst = null;
+  const heat = Object.fromEntries(MEMORY.map((m) => [m.id, meta.memory.includes(m.id) ? 1 : 0]));
 
-  function draw() {
-    const meta = loadMeta();
-    const owned = meta.memory;
-    let art = '';
-    MEMORY.forEach((m, i) => {
-      const from = m.needs.length ? MEMORY_BY_ID[m.needs[0]] : null;
-      art += nerve(from ? [from.x, from.y] : ROOT, [m.x, m.y], owned.includes(m.id), i);
-    });
-    // the root ganglion
-    art += `<g fill="none" stroke="#2c1a10" stroke-width="1.4"><path d="M${ROOT[0] - 34} ${ROOT[1]}c6-22 62-22 68 0c-8 18-60 18-68 0z" fill="#8c2a20" fill-opacity=".8"/>
-      <path d="M${ROOT[0] - 18} ${ROOT[1] + 11}q-20 22-60 30M${ROOT[0]} ${ROOT[1] + 13}v34M${ROOT[0] + 18} ${ROOT[1] + 11}q24 20 62 26"/></g>`;
+  const describe = () => {
+    const owned = meta.memory, m = MEMORY_BY_ID[chosen];
+    purse.textContent = `${meta.essence} essence unspent  ·  ${owned.length} of ${MEMORY.length} genes remembered`;
+    if (!m) {
+      info.replaceChildren(el('div', 'lbl', 'The permanent genome'), el('h3', null, 'What the dead remember'),
+        el('p', null, 'Essence outlives a run. Spend it here to switch a gene on. It stays on for every run that follows.'),
+        el('p', 'dim', 'Each chromosome is read from the top: a gene can only be woken once the one above it burns.'),
+        el('p', 'dim', 'Regions, entrenched rivals, the First Hunger and every other sated Hunger leave essence, even in a lost battle.'));
+      return;
+    }
+    const can = canRemember(owned, meta.essence, m.id), b = BRANCHES[m.branch];
+    const buy = btn('act mem-buy', () => {
+      if (!remember(m.id)) return;
+      ui.audio?.ui('boon');
+      meta = loadMeta();
+      burst = { id: m.id, t: 0 };
+      states(); describe();
+    }, `Wake this gene · ${m.cost} essence`);
+    buy.disabled = !can.ok;
+    info.style.setProperty('--gene', HUE[m.branch][0]);
+    info.replaceChildren(el('div', 'lbl', `Chromosome ${ROMAN[KEYS.indexOf(m.branch)]} · ${b.name}`), el('h3', null, m.name), el('p', 'mem-desc', m.desc),
+      owned.includes(m.id) ? el('p', 'mem-have', 'Awake') : el('div', null, buy, can.ok ? '' : el('p', 'dim', can.reason)),
+      el('p', 'dim', b.line));
+  };
 
-    const info = el('aside', 'mem-info');
-    const describe = (id) => {
-      const m = MEMORY_BY_ID[id];
-      if (!m) {
-        info.replaceChildren(el('div', 'lbl', 'Plate IX'), el('h3', null, 'What the dead remember'),
-          el('p', null, 'Essence outlives a run. Spend it here; what is remembered stays for every run that follows.'),
-          el('p', 'dim', 'Regions, entrenched rivals, the First Hunger and every other milestone leave essence, even in a lost battle.'));
-        return;
-      }
-      const can = canRemember(owned, meta.essence, id);
-      const buy = btn('act mem-buy', () => { if (remember(id)) { ui.audio?.ui('boon'); draw(); } }, `Remember · ${m.cost} essence`);
-      buy.disabled = !can.ok;
-      info.replaceChildren(el('div', 'lbl', BRANCHES[m.branch]), el('h3', null, m.name), el('p', null, m.desc),
-        owned.includes(id) ? el('p', 'mem-have', 'Remembered') : el('div', null, buy, can.ok ? '' : el('p', 'dim', can.reason)),
-        m.needs.length ? el('p', 'dim', `Grows from ${m.needs.map((q) => MEMORY_BY_ID[q].name).join(', ')}.`) : '');
-    };
-
-    const knots = MEMORY.map((m) => {
-      const have = owned.includes(m.id);
-      const can = canRemember(owned, meta.essence, m.id).ok;
-      const state = have ? 'have' : can ? 'can' : m.needs.every((q) => owned.includes(q)) ? 'near' : 'far';
-      const b = btn(`knot ${state}${chosen === m.id ? ' on' : ''}`, () => {
-        chosen = m.id;
-        node.querySelectorAll('.knot').forEach((k) => k.classList.toggle('on', k === b));
-        describe(m.id);
-      }, el('span', 'cost num', have ? '✓' : m.cost), el('span', 'kname', m.name));
+  const knots = new Map();
+  for (const [c, key] of KEYS.entries()) {
+    const col = el('section', 'chromosome', el('header', null, el('span', 'roman', ROMAN[c]), el('h2', null, BRANCHES[key].name), el('p', null, BRANCHES[key].line)));
+    col.style.setProperty('--gene', HUE[key][0]);
+    col.style.setProperty('--gene-hi', HUE[key][1]);
+    const strand = el('div', 'strand');
+    for (const m of MEMORY.filter((x) => x.branch === key)) {
+      const b = btn('locus', () => { chosen = m.id; states(); describe(); }, el('i', 'num'), el('span', null, m.name));
+      b.style.top = geneAt(m.gene) * 100 + '%';
       b.dataset.mem = m.id;
-      b.style.left = (m.x / W) * 100 + '%';
-      b.style.top = (m.y / H) * 100 + '%';
-      b.setAttribute('aria-label', `${m.name}, ${have ? 'remembered' : `${m.cost} essence`}`);
-      return b;
-    });
-    describe(chosen);
-
-    node.replaceChildren(
-      el('div', 'page-head row',
-        el('div', null, el('h1', null, 'Ancestral Memory'), el('p', 'num', `${meta.essence} essence unspent  ·  ${owned.length} of ${MEMORY.length} remembered`)),
-        el('button', { class: 'act back', type: 'button', onclick: () => ui.show('title') }, 'Back', el('kbd', null, 'Esc'))),
-      el('div', 'mem-wrap',
-        el('div', 'mem-plate', el('div', { class: 'mem-art', html: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${art}</svg>` }), knots),
-        info));
+      knots.set(m.id, b);
+      strand.append(b);
+    }
+    col.append(strand);
+    columns.append(col);
+  }
+  function states() {
+    for (const m of MEMORY) {
+      const b = knots.get(m.id), have = meta.memory.includes(m.id), can = canRemember(meta.memory, meta.essence, m.id).ok;
+      b.className = `locus ${have ? 'have' : can ? 'can' : m.needs.every((q) => meta.memory.includes(q)) ? 'near' : 'far'}${chosen === m.id ? ' on' : ''}`;
+      b.firstChild.textContent = have ? '' : m.cost;
+      b.setAttribute('aria-label', `${m.name}, ${have ? 'awake' : `${m.cost} essence`}. ${m.desc}`);
+    }
   }
 
-  draw();
+  // ---------- the strands ----------
+  const g = canvas.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.377) % 1, s: 0.4 + ((i * 7) % 10) / 9, k: i % 6 }));
+  let time = 3, last = 0, lit = false;
+  function paint(now) {
+    if (node.isConnected) lit = true; else if (lit) return; // the page is gone
+    requestAnimationFrame(paint);
+    if (now - last < 30 && lit) return;
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!still) time += dt;
+    const box = canvas.parentNode?.getBoundingClientRect();
+    if (!box?.width) return;
+    const dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(box.width * dpr), H = Math.round(box.height * dpr);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    g.clearRect(0, 0, W, H);
+    for (const m of MEMORY) heat[m.id] += ((meta.memory.includes(m.id) ? 1 : 0) - heat[m.id]) * Math.min(1, dt * 2.4);
+    g.globalCompositeOperation = 'lighter';
+    for (const p of motes) {
+      const y = ((p.y - time * 0.008 * p.s) % 1 + 1) % 1, x = p.x + Math.sin(time * 0.2 + p.k + p.y * 9) * 0.01;
+      g.fillStyle = css(rgb(HUE[KEYS[p.k]][0]), 0.1 + 0.16 * p.s);
+      g.beginPath(); g.arc(x * W, y * H, p.s * 1.9 * dpr, 0, 7); g.fill();
+    }
+    [...columns.children].forEach((col, c) => chromosome(col, c, box, dpr));
+    if (burst) {
+      const b = knots.get(burst.id).getBoundingClientRect(), k = (burst.t += dt) / 0.9;
+      const x = (b.left - box.left + spine(b)) * dpr, y = (b.top - box.top + b.height / 2) * dpr, hue = rgb(HUE[MEMORY_BY_ID[burst.id].branch][1]);
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.4, d = (20 + (i % 7) * 14) * dpr * Math.sqrt(k);
+        g.fillStyle = css(hue, Math.max(0, 1 - k));
+        g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 2.4 * dpr * (1 - k * 0.7), 0, 7); g.fill();
+      }
+      if (k >= 1) burst = null;
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  /** the helix runs behind the round knob at the left of each gene */
+  const spine = (r) => r.height * 0.5 + 0;
+  function chromosome(col, c, box, dpr) {
+    const s = col.lastChild.getBoundingClientRect(), ui0 = s.width / col.lastChild.offsetWidth || 1;
+    const cx = (s.left - box.left + 34 * ui0) * dpr, top = (s.top - box.top) * dpr, len = s.height * dpr, R = 20 * ui0 * dpr;
+    const genes = MEMORY.filter((m) => m.branch === KEYS[c]), hot = rgb(HUE[KEYS[c]][0]), pale = rgb(HUE[KEYS[c]][1]);
+    /** how awake the strand is at t */
+    const wake = (t) => {
+      let w = 0;
+      for (const m of genes) { const d = Math.abs(t - geneAt(m.gene)) / 0.083; w = Math.max(w, heat[m.id] * Math.max(0, Math.min(1, 1.5 - d))); }
+      return w;
+    };
+    const STEP = 3.2 * dpr, n = Math.floor(len / STEP), twist = 0.052 / ui0, turn = time * 0.55 + c * 1.3;
+    const pinch = (t) => 1 - 0.55 * Math.exp(-(((t - 0.42) / 0.035) ** 2)); // the centromere
+    const back = [], front = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, y = top + i * STEP, a = (i * STEP / dpr) * twist + turn, w = wake(t), r = R * pinch(t) * Math.min(1, Math.min(t, 1 - t) * 22 + 0.25);
+      for (const [off, tone] of [[0, hot], [2.25, pale]]) {
+        const z = Math.sin(a + off), p = { x: cx + Math.cos(a + off) * r, y, z, w, tone };
+        (z < 0 ? back : front).push(p);
+      }
+      if (i % 4 === 0) {
+        const x1 = cx + Math.cos(a) * r, x2 = cx + Math.cos(a + 2.25) * r, shine = 0.5 + 0.5 * Math.sin(time * 2 - t * 26);
+        g.lineWidth = (1.6 + w * 0.9) * ui0 * dpr;
+        const letter = mix(mix(hot, pale, (i / 4) % 3 / 2), [255, 255, 255], 0.12);
+        g.strokeStyle = w > 0.02 ? css(mix(BARK, letter, w), 0.35 + w * (0.35 + 0.25 * shine)) : css(BARK, 0.34);
+        g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+      }
+    }
+    const bead = (p, near) => {
+      const d = 0.55 + 0.45 * (p.z * 0.5 + 0.5), size = (near ? 3.6 : 2.6) * ui0 * dpr * d * (1 + p.w * 0.18);
+      g.fillStyle = css(mix(BARK, mix(p.tone, [255, 255, 255], near ? 0.18 : 0), p.w), (near ? 0.75 : 0.32) * (0.45 + p.w * 0.55));
+      g.beginPath(); g.arc(p.x, p.y, size, 0, 7); g.fill();
+      if (p.w > 0.3 && near) { g.fillStyle = css(p.tone, 0.05 * p.w); g.beginPath(); g.arc(p.x, p.y, size * 4.2, 0, 7); g.fill(); }
+    };
+    for (const p of back) bead(p, false);
+    for (const p of front) bead(p, true);
+  }
+
+  states();
+  describe();
+  node.append(
+    el('div', 'page-head row', el('div', null, el('h1', null, 'Ancestral Memory'), purse),
+      el('button', { class: 'act back', type: 'button', onclick: () => ui.show('title') }, 'Back', el('kbd', null, 'Esc'))),
+    el('div', 'mem-wrap', el('div', 'mem-plate', canvas, columns), info));
+  requestAnimationFrame(paint);
   return node;
 }

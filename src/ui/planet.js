@@ -8,14 +8,20 @@ import { el, btn, cap } from './dom.js';
 import { STRAINS, BIOMES, resName } from './cfg.js';
 import { glyph, resIcon } from './icons.js';
 import { available } from '../meta/run.js';
+import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { memoryEffects } from '../config/memory.js';
 import { createPlanetView } from '../render/planet.js';
 
-const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation' };
-const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event' };
+const TYPE = { battle: 'Rival territory', elite: 'Entrenched rival', boss: 'The First Hunger', feast: 'Feast', mutation: 'Mutation', event: 'Mutation', market: 'Gene Market', splice: 'Splicing pool', vault: 'Vault', rest: 'Dormancy' };
+const TYPE_ICON = { battle: 'battle', elite: 'elite', boss: 'boss', feast: 'feast', mutation: 'event', event: 'event', market: 'market', splice: 'splice', vault: 'vault', rest: 'rest' };
 const REWARD = {
-  battle: '2 essence', elite: '4 essence, and one rare or better evolution from its Heart', boss: '10 essence, and the planet',
+  battle: 'Codons and 2 essence', elite: 'More Codons, 4 essence, and a rare evolution or a plasmid from its Heart', boss: '10 essence, and the planet',
   feast: 'A lasting provision or an evolution · 1 essence', mutation: 'A bargain with something strange · 1 essence', event: 'A bargain · 1 essence',
+  market: 'Evolutions, plasmids and vials, for Codons', splice: 'Cut, copy or transmute an evolution', vault: 'One of two plasmids · 1 essence', rest: 'A dream, or a quiet advantage · 1 essence',
+};
+const STOP = {
+  market: 'Something trades here. It has no teeth, which is how you know it is dangerous.', splice: 'Still water that takes a strand apart without tearing it.',
+  vault: 'Old code, sealed by something that meant to come back.', rest: 'Nothing hunts here. The brood could sleep.', feast: 'No rival, only plenty.', mutation: 'No rival. Something else is here.',
 };
 const FIGHT = new Set(['battle', 'elite', 'boss']);
 
@@ -23,7 +29,7 @@ let live = null; // the one mounted map
 /** regions each run had taken when last looked at, so a fresh victory is seen to grow */
 const seen = new Map();
 
-export function createPlanetScreen(game, ui, { page, chips, title }) {
+export function createPlanetScreen(game, ui, { page, chips, title, extras: { codon, lineageRow, plateFor } }) {
   let own = null; // a renderer of our own, only where the engine's is not there (dev bench)
 
   function make3d(run, root, grow) {
@@ -63,32 +69,34 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
       const rival = STRAINS[n.rival];
       const fight = FIGHT.has(n.type);
       const hazard = fight && HAZARDS[BIOME_HAZARD[n.biome]];
-      const hidden = n.affixes?.length && n.layer > run.layer + memoryEffects(run.memory).sight && !taken.has(n.id);
+      const hidden = n.affixes?.length && (n.front ?? n.layer) > (run.front ?? run.layer) + memoryEffects(run.memory).sight && !taken.has(n.id);
       info.replaceChildren(
         el('div', 'lbl', TYPE[n.type] || cap(n.type)),
         el('h3', null, n.name),
-        el('p', 'dim', `${BIOMES[n.biome]?.name || n.biome}. ${BIOMES[n.biome]?.desc || ''}`),
+        fight ? el('p', 'dim', `${BIOMES[n.biome]?.name || n.biome}. ${BIOMES[n.biome]?.desc || ''}`) : '',
         fight ? el('div', null,
           el('p', null, el('b', { style: `color:${rival?.accent || '#fff'}` }, rival?.name || n.rival), el('br'), el('span', 'dim', rival?.desc || '')),
           el('p', 'num', `Ferocity ${'▮'.repeat(Math.max(1, Math.round(n.difficulty * 3)))}  ·  map ${n.size}`),
           hidden ? el('p', 'dim', 'Entrenched. Its adaptations are too far off to scent.')
             : (n.affixes || []).map((id) => el('p', null, el('b', null, AFFIX_BY_ID[id]?.name), el('br'), el('span', 'dim', AFFIX_BY_ID[id]?.desc))),
           n.rivalBoons?.length ? el('div', null, el('div', 'lbl', 'Its evolutions'), chips(n.rivalBoons)) : '')
-          : el('p', null, n.event?.title || ''),
+          : el('p', null, STOP[n.type] || ''),
         hazard ? el('div', 'row2', el('div', 'lbl', 'Hazard'), el('b', null, hazard.name), el('span', 'dim', hazard.line)) : '',
         el('div', 'row2', el('div', 'lbl', 'Reward'), el('span', null, REWARD[n.type] || '')),
-        el('p', 'go', open.has(n.id) ? 'Click to descend' : taken.has(n.id) ? 'Already devoured' : 'Not yet within reach'));
+        el('p', 'go', open.has(n.id) ? fight ? 'Click to descend' : 'Click to go there' : taken.has(n.id) ? fight ? 'Already devoured' : 'Already passed' : 'Not yet within reach'));
     };
 
+    const items = [...(run.plasmids ?? []).map((id) => ['plasmid', PLASMID_BY_ID[id], id]), ...(run.vials ?? []).map((id) => ['vial', VIAL_BY_ID[id], id])].filter((x) => x[1]);
+    const belt = items.length ? el('div', 'belt', items.map(([kind, it, id]) => el('span', { class: `ring-item k-${kind} rar-${it.rarity || 'common'}`, title: `${it.name}\n${it.desc}` }, el('img', { src: plateFor(kind, id), alt: it.name }), el('span', null, it.name)))) : '';
     const atlas = el('div', 'atlas');
     const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
     const root = page('planet',
       el('div', 'page-head row',
-        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} · front ${Math.min(6, run.layer + 1)} of 6 · essence ${run.essence}`)),
-        el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? chips(run.boons) : el('span', 'dim', 'None yet'),
+        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} · front ${Math.min(6, (run.front ?? run.layer) + 1)} of 6 · essence ${run.essence}`), el('div', 'purse', codon(run.codons ?? 0))),
+        el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? [lineageRow(run.boons), chips(run.boons)] : el('span', 'dim', 'None yet'),
           bonus.length ? el('div', 'bonus', el('span', 'lbl', 'Each battle '), bonus.map(([k, v]) => el('span', { class: 'c', title: resName(k), html: resIcon(k) }, el('span', 'num', (v > 0 ? '+' : '') + v)))) : ''),
         el('div', 'head-btns', btn('act', () => ui.show('codex', { back: 'planet' }), 'Codex'), btn('act', () => ui.show('title'), 'Title'))),
-      el('div', 'atlas-wrap', atlas, info));
+      belt, el('div', 'atlas-wrap', atlas, info));
 
     let three = null;
     try {
@@ -102,7 +110,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
     const buttons = new Map();
     for (const n of run.nodes) {
       const state = open.has(n.id) ? 'open' : taken.has(n.id) ? 'done' : 'far';
-      const b = btn(`node ${state} t-${n.type}`, () => { if (open.has(n.id)) descend(n); else { describe(n); three?.view.focus(n.id, true); } },
+      const b = btn(`node ${state} t-${n.type}${FIGHT.has(n.type) ? '' : ' stop'}${n.layer > run.layer + 1 ? ' distant' : ''}`, () => { if (open.has(n.id)) descend(n); else { describe(n); three?.view.focus(n.id, true); } },
         el('span', { html: glyph(TYPE_ICON[n.type]) }), el('span', 'nname', n.name.replace(/^The /, '')));
       b.setAttribute('aria-label', `${n.name}, ${TYPE[n.type]}, ${state === 'open' ? 'can be entered' : state === 'done' ? 'conquered' : 'out of reach'}`);
       b.addEventListener('mouseenter', () => { describe(n); three?.view.hover(n.id); });
@@ -203,7 +211,7 @@ export function createPlanetScreen(game, ui, { page, chips, title }) {
     descend = (n) => {
       if (going || (game.loading && !game.backdrop)) return;
       game.audio?.ui('click');
-      if (reduced) { game.enterRegion(n.id); return; }
+      if (reduced || !FIGHT.has(n.type)) { game.enterRegion(n.id); return; }
       going = n;
       root.classList.add('diving');
       view.dive(n.id, 1.2);

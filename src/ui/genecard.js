@@ -1,0 +1,123 @@
+// Cards for everything heritable: evolutions, plasmids and vials, each with its own rendered plate.
+import { el, btn, cap } from './dom.js';
+import { BOONS, UNITS, BUILDINGS } from './cfg.js';
+import { TRAITS, TRAIT_AT, lineages, FAMILIES } from '../config/boons.js';
+import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { genePlate, GENE, hashOf } from '../render/geneart.js';
+
+export const FAMILY = { swarm: 'Swarm', carapace: 'Carapace', venom: 'Venom', mind: 'Mind', bloom: 'Bloom', helix: 'Helix' };
+export const RARITY = { common: 'Common', rare: 'Rare', apex: 'Apex' };
+export const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map((p, i) => (i % 2 ? el('b', 'num', p) : p));
+
+const BY_FLAG = {
+  bloodtithe: ['ravager', 2], cannibal: ['ravager', 1], twinbirth: ['skitter', 2], volatile: ['skitter', 3], frenzy: ['skitter', 1], thorns: ['carapace', 3], regrowth: ['ravager', 1], splitter: ['ravager', 2],
+  phoenixheart: ['heart', 1], corrosive: ['quill', 1], lifesteal: ['stinger', 2], mirecreep: ['polyp', 3], thirdeye: ['mindreaver', 1], homecreep: ['synapse', 2], symbiosis: ['gizzard', 2], overgrowth: ['polyp', 1], scavenger: ['skitter', 5],
+  refrain: ['cantor', 1], perennial: ['sower', 3], taproot: ['sower_rooted', 1], unheard: ['hollow', 1], cleancut: ['hollow', 2], selection: ['alpha', 1], mitosis: ['skitter', 2], telomere: ['ravager', 3], contagion: ['bombard', 1], codebreaker: ['heart', 1],
+  quickstudy: ['cortex', 1], transfer: ['mindreaver', 2], livingsoil: ['polyp', 2], perfectcopy: ['quill', 2], junkdna: [null, 1], polyploid: [null, 1], recombine: [null, 1], genesis: ['crucible', 1], atavism: ['behemoth', 1], founder: [null, 1], menagerie: ['weaver', 1], secondstrand: [null, 1],
+};
+const BY_KEY = {
+  hatch: 'broodpit', refine: 'gizzard', extract: 'gnawer', vein: 'ventricle', build: 'gizzard', creep: 'polyp', turret: 'spine', heal: 'mender', psyche: 'synapse', heart: 'heart', siege: 'bombard', power: 'weaver',
+};
+const BY_POWER = { rage: ['skitter', 5], miasma: ['bombard', 1], quake: ['behemoth', 1], spawnrain: ['skitter', 5], replicate: ['quill', 3], graft: ['mender', 1], stasis: ['weaver', 1], unravel: [null, 1] };
+const BY_ID = {
+  thick_hide: ['ravager', 1], long_legs: ['skitter', 3], potent_venom: ['stinger', 1], long_throat: ['quill', 3], foresight: ['prowler', 1], living_mountain: ['behemoth', 1], glass_fangs: ['skitter', 1], heat_shock: ['bombard', 1], fast_twitch: ['spitjaw', 1],
+  base_pairs: [null, 1], polymerase: [null, 1], silent_mutation: ['skitter', 1], point_mutation: ['alpha', 1], splice_variant: ['warden', 1], dominant_allele: [null, 1], single_will: ['alpha', 1], dense_organs: ['carapace', 1], cheap_growth: ['polyp', 2], fast_growth: ['broodpit', 2], endless_tide: ['skitter', 5],
+  wide_brood: ['synapse', 1], deep_well: ['synapse', 3], mass_overmind: ['mindreaver', 3], world_womb: ['heart', 1], deep_maws: ['gnawer', 2], fat_roots: ['gnawer', 1], nitrogen_fixers: ['gnawer', 3], marrow_miners: ['proboscis', 1], arc_lineage: ['mindreaver', 2],
+};
+/** [model, how many] that best shows what a card does. */
+export function subjectOf(item) {
+  if (BY_ID[item.id]) return BY_ID[item.id];
+  if (item.power && BY_POWER[item.power]) return BY_POWER[item.power];
+  for (const f of item.flags ?? []) if (BY_FLAG[f]) return BY_FLAG[f];
+  const unit = Object.keys(item.units ?? {})[0] ?? Object.keys(item.organs ?? {})[0];
+  if (unit) return [unit, 3];
+  const keys = [...Object.keys(item.mods ?? {}), ...Object.keys(item.adds ?? {})];
+  for (const k of keys) {
+    const [a, b] = k.split('.');
+    if (UNITS[a]) return [a, 1 + (hashOf(item.id) % 3)];
+    if (BUILDINGS[b]) return [b, 1];
+    if (BUILDINGS[a] && a !== 'heart') return [a, 2];
+    if (b === 't3') return ['crucible', 1];
+    if (b === 't2') return ['warden', 1];
+    if (BY_KEY[a]) return [BY_KEY[a], 1];
+  }
+  return [null, 1];
+}
+
+const FORMS = ['cross', 'cross', 'column', 'cross'];
+const RING = { common: ['#c79a5e', '#ffe9c0'], rare: ['#4fc3d9', '#d2fbff'], apex: ['#ffb52e', '#fff1c0'] };
+const VIAL = ['#ff6d8d', '#ffe0e8'];
+
+export function plateFor(kind, id, big = false) {
+  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id];
+  const [subject, count] = item ? subjectOf(item) : [null, 1], seed = hashOf(id);
+  const [color, accent] = kind === 'boon' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
+  const form = kind === 'plasmid' ? 'ring' : kind === 'vial' ? 'column' : subject ? FORMS[seed % 4] : 'open';
+  try {
+    return genePlate({ subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w: big ? 560 : 460, h: big ? 460 : 380 });
+  } catch (e) { console.warn('[card art]', e.message); return ''; }
+}
+
+/** The card's own banding, as a chromosome would show it. */
+export function bands(id, color, n = 26) {
+  let h = hashOf(id), out = '', x = 0;
+  for (let i = 0; i < n; i++) {
+    h = (Math.imul(h, 48271) + 11) >>> 0;
+    const w = 2 + (h % 7), a = [0.12, 0.3, 0.55, 0.95][(h >> 5) % 4];
+    if (i === Math.floor(n * 0.4)) { out += `<path d="M${x} 0l5 4 5 -4v8l-5 -4 -5 4z" fill="${color}"/>`; x += 11; continue; }
+    out += `<rect x="${x}" y="0" width="${w}" height="8" fill="${color}" opacity="${a}"/>`;
+    x += w + 1;
+  }
+  return `<svg class="bands" viewBox="0 0 ${x} 8" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+}
+
+/** Where this lineage stands with the card taken: pips to the next trait. */
+export function lineageLine(family, owned) {
+  const n = (lineages(owned)[family] ?? 0) + 1, ease = owned.includes('dominant_allele') ? 1 : 0;
+  const tier = n <= TRAIT_AT[0] - ease ? 0 : n <= TRAIT_AT[1] - ease ? 1 : 2;
+  if (tier > 1) return el('span', 'trait full', `${FAMILY[family]} lineage complete`);
+  const need = TRAIT_AT[tier] - ease, t = TRAITS[family][tier], done = n >= need;
+  return el('span', { class: 'trait' + (done ? ' full' : ''), title: t.desc },
+    el('span', 'pips', Array.from({ length: need }, (_, i) => el('i', i < n - 1 ? 'on' : i === n - 1 ? 'new' : null))),
+    el('span', null, done ? 'Expresses ' : '', el('b', null, t.name), `: ${t.desc}`));
+}
+
+/**
+ * A card. kind: boon | plasmid | vial. opts: owned (evolutions carried), onclick, no (its place, for the key),
+ * note, price node, small, disabled.
+ */
+export function geneCard(kind, id, { owned = [], onclick, no, note = '', foot = '', small = false, disabled = false } = {}) {
+  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id] || { name: id, desc: '', rarity: 'common', family: 'helix' };
+  const [color, accent] = kind === 'boon' ? GENE[item.family] ?? GENE.helix : kind === 'plasmid' ? RING[item.rarity] : VIAL;
+  const have = kind === 'boon' ? owned.filter((x) => x === id).length : 0;
+  const what = kind === 'boon' ? `${FAMILY[item.family]} lineage` : kind === 'plasmid' ? 'Plasmid' : 'Vial';
+  const c = btn(`gene k-${kind} rar-${item.rarity || 'common'}${small ? ' small' : ''}`, onclick,
+    el('span', 'gart', el('img', { src: plateFor(kind, id), alt: '', draggable: 'false' })),
+    no ? el('kbd', null, no) : '',
+    el('span', 'gbody',
+      el('span', 'gline', el('span', null, what), el('span', 'grar', kind === 'vial' ? 'One battle' : RARITY[item.rarity] || cap(item.rarity))),
+      el('span', 'gname', item.name, have ? el('small', 'num', ` ×${have + 1}`) : ''),
+      el('span', { class: 'gbands', html: bands(id, color) }),
+      el('span', 'gdesc', numbers(item.desc)),
+      item.flavor && !small ? el('span', 'gflavor', item.flavor) : '',
+      el('span', 'gfoot', kind === 'boon' ? lineageLine(item.family, owned) : '', note ? el('span', 'gnote', note) : '', foot)));
+  c.style.setProperty('--gene', color);
+  c.style.setProperty('--gene-hi', accent);
+  if (disabled) c.setAttribute('aria-disabled', 'true');
+  return c;
+}
+
+export const codon = (n) => el('span', { class: 'codon num', title: 'Codons' }, el('span', { html: CODON }), String(n));
+export const CODON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4c0 6 16 10 16 16M20 4C20 10 4 14 4 20" fill="none" stroke="#f0c04a" stroke-width="2.6" stroke-linecap="round"/><path d="M6.500 6.500h11M9 9.500h6M9 14.500h6M6.500 17.500h11" stroke="#fff2c0" stroke-width="1.800" stroke-linecap="round"/></svg>';
+
+/** The lineages carried and the traits they express, as one row. */
+export function lineageRow(ids) {
+  const n = lineages(ids), ease = ids.includes('dominant_allele') ? 1 : 0;
+  return el('span', 'lineages', FAMILIES.filter((f) => n[f]).map((f) => {
+    const tier = TRAIT_AT.filter((t) => n[f] >= t - ease).length;
+    const tip = TRAITS[f].map((t, i) => `${TRAIT_AT[i] - ease}: ${t.name}. ${t.desc}${tier > i ? ' (expressed)' : ''}`).join('\n');
+    const s = el('span', { class: `lin t${tier}`, title: tip }, el('i'), `${FAMILY[f]} ${n[f]}`, tier ? el('b', null, TRAITS[f][tier - 1].name) : '');
+    s.style.setProperty('--gene', GENE[f][0]);
+    return s;
+  }));
+}

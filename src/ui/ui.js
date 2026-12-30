@@ -1,5 +1,6 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
 import './styles.css';
+import './genome.css';
 import { el, show, toggle } from './dom.js';
 import { BUILDINGS, BOONS, STRAINS, MILESTONES } from './cfg.js';
 import { createHud } from './hud.js';
@@ -248,8 +249,8 @@ export function createUI(game) {
       return;
     }
     if (screen === 'event' || screen === 'feast') {
-      const n = /^Digit([1-3])$/.exec(e.code);
-      if (n) { e.preventDefault(); screenRoot.querySelectorAll('.choice')[n[1] - 1]?.click(); }
+      const n = /^Digit([1-4])$/.exec(e.code);
+      if (n) { e.preventDefault(); screenRoot.querySelectorAll('.choice, .gene')[n[1] - 1]?.click(); }
     } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains' || screen === 'memory')) {
       e.preventDefault();
       screenRoot.querySelector('.back, .page-head .act, .plate .primary')?.click();

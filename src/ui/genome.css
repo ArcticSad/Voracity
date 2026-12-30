@@ -1,0 +1,208 @@
+/* the genome: cards, markets, memory. Dark gel, living light. */
+:root { --gel: #0d0609; --gel-2: #180b10; --gel-3: #241219; --letter: #f3e9dc; }
+
+.genes { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: stretch; }
+#vui .gene {
+  --edge: 1px;
+  position: relative; width: 292px; min-height: 500px; display: flex; flex-direction: column; text-align: left; color: var(--letter);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gene) 10%, var(--gel-2)), var(--gel) 78%);
+  border-radius: 10px; overflow: hidden; isolation: isolate;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gene) 42%, #0000), 0 18px 44px rgba(0,0,0,.65);
+  transition: transform .18s cubic-bezier(.2,.8,.25,1), box-shadow .18s;
+}
+.boons .gene, .event .cards .gene { animation: express .5s cubic-bezier(.2,.8,.25,1) both; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes express { from { opacity: 0; transform: translateY(40px) scale(.96); filter: brightness(2.2); } }
+#vui .gene:hover:not([aria-disabled]), #vui .gene:focus-visible { transform: translateY(-8px); outline: none;
+  box-shadow: inset 0 0 0 2px var(--gene), 0 0 34px color-mix(in srgb, var(--gene) 45%, #0000), 0 22px 50px rgba(0,0,0,.7); }
+#vui .gene.rar-rare { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gene) 80%, #000), inset 0 0 0 5px var(--gel), inset 0 0 0 6px color-mix(in srgb, var(--gene) 45%, #0000), 0 18px 44px rgba(0,0,0,.65); }
+#vui .gene.rar-apex { box-shadow: inset 0 0 0 2px #ffd36b, inset 0 0 0 5px var(--gel), inset 0 0 0 6px #ffd36b99, 0 0 30px #ffc04a55, 0 18px 44px rgba(0,0,0,.7); }
+#vui .gene.rar-rare:hover:not([aria-disabled]), #vui .gene.rar-rare:focus-visible { box-shadow: inset 0 0 0 2px var(--gene-hi), inset 0 0 0 5px var(--gel), inset 0 0 0 6px var(--gene), 0 0 38px color-mix(in srgb, var(--gene) 55%, #0000), 0 22px 50px rgba(0,0,0,.7); }
+#vui .gene.rar-apex:hover:not([aria-disabled]), #vui .gene.rar-apex:focus-visible { box-shadow: inset 0 0 0 2px #fff0bd, inset 0 0 0 5px var(--gel), inset 0 0 0 6px #ffd36b, 0 0 46px #ffc04a99, 0 22px 50px rgba(0,0,0,.7); }
+.gart { position: relative; display: block; height: 232px; overflow: hidden; z-index: -1; }
+.gart img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s; }
+.gene:hover .gart img { transform: scale(1.05); }
+.gart::after { content: ''; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--gene) 9%, var(--gel-2))); }
+#vui .gene > kbd { position: absolute; top: 13px; left: 13px; font-size: 13px; padding: 2px 8px; color: var(--letter); background: rgba(8,2,5,.72); border-color: color-mix(in srgb, var(--gene) 60%, #0000); }
+.gbody { flex: 1; display: flex; flex-direction: column; padding: 0 18px 16px; gap: 7px; margin-top: -8px; }
+.gline { display: flex; justify-content: space-between; font: 12px var(--sans); letter-spacing: .03em; color: color-mix(in srgb, var(--gene-hi) 78%, #7a6a66); }
+.rar-rare .grar { color: var(--gene-hi); font-weight: 600; }
+.rar-apex .grar { color: #ffd36b; font-weight: 700; }
+.gname { font: 25px/1.08 var(--serif); color: #fffaf0; }
+.gname small { font: 14px var(--sans); color: var(--gene-hi); }
+.gbands svg { width: 100%; height: 6px; }
+.gdesc { font: 15px/1.38 var(--sans); color: #e6d9cd; margin-top: 2px; }
+.gdesc b { color: var(--gene-hi); font-weight: 700; }
+.gflavor { font: italic 13px/1.35 var(--serif); color: #a8958c; }
+.gfoot { margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font: 12px/1.35 var(--sans); }
+.trait { display: flex; gap: 8px; align-items: baseline; color: #b7a49b; }
+.trait b { color: var(--gene-hi); font-weight: 600; }
+.trait.full { color: #efe2d6; }
+.pips { display: inline-flex; gap: 3px; flex: none; }
+.pips i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--gene); }
+.pips i.on { background: var(--gene); }
+.pips i.new { background: var(--gene-hi); box-shadow: 0 0 7px var(--gene); }
+.gnote { color: #ffd36b; }
+#vui .gene.small { width: 236px; min-height: 0; }
+.small .gart { height: 138px; }
+.small .gname { font-size: 20px; }
+.small .gbody { padding: 0 14px 13px; gap: 5px; }
+.small .gdesc { font-size: 13.5px; }
+#vui .gene[aria-disabled] { cursor: default; }
+#vui .gene[aria-disabled] .gart img { filter: saturate(.35) brightness(.6); }
+#vui .gene.sold { opacity: .38; }
+.price { display: flex; gap: 8px; align-items: center; font-size: 16px; }
+.price em { font: 600 12px var(--sans); color: #8be28a; }
+.price.short .codon { color: #f08a7c; }
+.codon { display: inline-flex; gap: 5px; align-items: center; font-weight: 700; color: #ffe7a3; white-space: nowrap; }
+.codon svg { width: 1.25em; height: 1.25em; }
+.purse { display: flex; gap: 14px; align-items: center; font-size: 16px; }
+
+/* evolution choice */
+.overlay.boons { background: radial-gradient(ellipse at 50% 42%, rgba(36,10,22,.8), rgba(6,2,4,.94) 78%); }
+.boon-head h2 { font-size: 38px !important; }
+.boon-head .lineages { justify-content: center; margin-top: 10px; }
+.boons .cards.genes { flex-wrap: nowrap; }
+.boons.banishing .gene { outline: 2px dashed var(--blood); outline-offset: 4px; }
+.lineages { display: flex; flex-wrap: wrap; gap: 6px; }
+.lin { display: inline-flex; gap: 6px; align-items: center; font: 13px var(--sans); padding: 2px 10px 2px 7px; border-radius: 20px; color: #cdbdb2; background: rgba(8,3,5,.6); border: 1px solid color-mix(in srgb, var(--gene) 38%, #0000); }
+.lin i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--gene) 55%, #000); }
+.lin b { color: #fff4e2; font-weight: 600; }
+.lin.t1, .lin.t2 { border-color: var(--gene); }
+.lin.t1 i, .lin.t2 i { background: var(--gene); box-shadow: 0 0 8px var(--gene); }
+.lin.t2 { background: color-mix(in srgb, var(--gene) 24%, #0a0306); }
+.chip.fam-helix { color: #dc8cff; }
+
+/* strains */
+.screens > .screen.strains { background: radial-gradient(ellipse at 50% 30%, #2a0f18, #0a0406 74%); }
+.strains .cards { gap: 22px; }
+#vui .strain { position: relative; width: 372px; display: flex; flex-direction: column; text-align: left; border-radius: 12px; overflow: hidden; color: var(--letter); isolation: isolate;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--strain) 16%, var(--gel-2)), var(--gel) 85%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--strain) 65%, #000), 0 20px 50px rgba(0,0,0,.6); transition: transform .2s cubic-bezier(.2,.8,.25,1), box-shadow .2s; }
+#vui .strain:hover:not(.locked), #vui .strain:focus-visible:not(.locked) { transform: translateY(-8px); outline: none; box-shadow: inset 0 0 0 2px var(--strain-hi), 0 0 44px color-mix(in srgb, var(--strain) 60%, #0000), 0 24px 60px rgba(0,0,0,.7); }
+.strain .gart { height: 330px; --gene: var(--strain); }
+.strain:hover .gart img { transform: scale(1.04); }
+.sbody { flex: 1; display: flex; flex-direction: column; gap: 9px; padding: 0 24px 20px; margin-top: -26px; }
+.strain .bname { font: 34px/1.05 var(--serif); color: #fffaf0; margin: 0; text-shadow: 0 2px 12px #000; }
+.strain .family { font: italic 16px var(--serif); color: var(--strain-hi); }
+.strain .bdesc { font: 15px/1.4 var(--sans); color: #e6d9cd; border: 0; padding: 0; }
+.genome { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font: 13px var(--sans); color: #bfaea4; }
+.genome > span { display: flex; gap: 7px; align-items: center; }
+.genome b { margin-left: auto; color: #fff; }
+.genome i { width: 4px; height: 13px; border-radius: 2px; background: var(--strain-hi); }
+.genome .down i { background: #6d4b48; } .genome .down b { color: #f08a7c; }
+#vui .strain .sig { display: block; font: 13.5px/1.4 var(--sans); color: #cbbab0; border-top: 1px solid color-mix(in srgb, var(--strain) 45%, #0000); padding-top: 9px; margin: 0; }
+.strain .sig b { color: var(--strain-hi); }
+.strain .go { margin-top: auto; border: 0; padding: 10px 0 0; font: 20px var(--serif); color: var(--strain-hi); text-align: left; }
+.strain.locked .go { font: 13.5px/1.4 var(--sans); color: #c6b5aa; }
+#vui .strain.locked { cursor: default; }
+#vui .strain.locked .gart img { filter: grayscale(.85) brightness(.42); }
+
+/* event scenes */
+.screens > .screen.event, .screens > .screen.market, .screens > .screen.splice { background: radial-gradient(ellipse at 50% 20%, #26101a, #090406 75%); }
+.scene { position: relative; width: min(980px, 94vw); flex: none; border-radius: 12px; overflow: hidden; background: var(--gel); box-shadow: inset 0 0 0 1px #5b3a3a, 0 24px 60px rgba(0,0,0,.6); }
+.vista { display: block; width: 100%; }
+.scene .vista { height: 330px; object-fit: cover; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.scene-body { position: relative; margin-top: -78px; padding: 0 48px 28px; display: flex; flex-direction: column; gap: 10px; }
+.scene h1 { font-size: 40px !important; line-height: 1.08; text-shadow: 0 2px 16px #000; }
+.scene .lbl { text-transform: none; letter-spacing: .02em; font-size: 13px; color: #d6c3b6; text-shadow: 0 1px 6px #000; }
+.story { font: italic 18px/1.5 var(--serif); color: #dccdbf; max-width: 62ch; }
+.scene .choices { gap: 9px; }
+#vui .scene .choice { font: 16px/1.4 var(--sans); padding: 13px 16px; border: 1px solid #5b3a3a; border-radius: 8px; background: var(--gel-2); color: var(--letter); }
+#vui .scene .choice > span:not(.codon) { flex: 1; }
+#vui .scene .choice:hover:not(.cannot), #vui .scene .choice:focus-visible:not(.cannot) { background: #341621; border-color: #e0a07a; outline: none; }
+#vui .scene .choice.cannot { opacity: .5; cursor: default; }
+#vui .scene .choice kbd { color: var(--bone-2); border-color: var(--rule); }
+.scene .choice small { color: #f0a08f; }
+.thumb { width: 74px; height: 58px; object-fit: cover; border-radius: 5px; margin: -4px 0; }
+
+/* market and splicing pool */
+.screens > .screen.market, .screens > .screen.splice { justify-content: flex-start; padding: 0 0 40px; gap: 18px; }
+.stall { position: relative; width: 100%; flex: none; min-height: 220px; display: flex; align-items: flex-end; }
+.stall .vista { position: absolute; inset: 0; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(#000 50%, transparent); mask-image: linear-gradient(#000 50%, transparent); opacity: .85; }
+.stall > div { position: relative; width: min(1240px, 94vw); margin: 0 auto; padding: 56px 0 4px; display: flex; flex-direction: column; gap: 6px; text-shadow: 0 1px 10px #000; }
+.stall h1 { font-size: 42px !important; }
+.stall .lbl { text-transform: none; letter-spacing: .02em; font-size: 13px; color: #d6c3b6; }
+.stall-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+.big-purse { font-size: 28px; margin-right: 10px; }
+#vui .stall .act { display: inline-flex; gap: 8px; align-items: center; padding: 8px 16px; font-size: 15px; background: rgba(20,8,12,.85); text-shadow: none; }
+#vui .stall .act.primary { background: var(--oxblood-hi); border-color: #c06a50; }
+.shelves { width: min(1240px, 94vw); display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px 28px; }
+.shelf.s-boon { grid-column: 1 / -1; }
+.shelf.s-plasmid { grid-column: 1 / 4; } .shelf.s-vial { grid-column: 4 / 6; }
+.shelf .genes { justify-content: flex-start; gap: 14px; }
+.shelf-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 10px; border-bottom: 1px solid var(--rule-2); padding-bottom: 5px; }
+.shelf-head h2 { font-size: 22px; }
+.pool { width: min(1240px, 94vw); gap: 14px; }
+
+/* carried plasmids and vials */
+.belt { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 1500px; position: relative; z-index: 2; }
+.ring-item { display: flex; gap: 8px; align-items: center; font: 13px var(--serif); padding: 0 12px 0 0; border-radius: 22px; background: rgba(12,5,8,.82); border: 1px solid #6b4a36; overflow: hidden; pointer-events: auto; }
+.ring-item img { width: 40px; height: 34px; object-fit: cover; }
+.ring-item.rar-rare { border-color: #4fc3d9; } .ring-item.rar-apex { border-color: #ffb52e; } .ring-item.k-vial { border-color: #ff6d8d; }
+#vui .node.stop > span:first-child { width: 34px; height: 34px; border-style: dotted; }
+#vui .node.stop.open > span:first-child { border-style: solid; }
+#vui .node.stop .gl { width: 19px; height: 19px; }
+#vui .node.stop .nname { font-size: 11.5px; }
+
+/* ancestral memory */
+.screens > .screen.memory { padding: 16px; gap: 12px; justify-content: flex-start; background: radial-gradient(ellipse at 40% 40%, #210c17, #070305 78%); }
+.memory .page-head.row { max-width: 1640px; }
+.mem-wrap { flex: 1; min-height: 0; display: flex; gap: 16px; width: 100%; max-width: 1640px; }
+.mem-plate { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+.mem-canvas { position: absolute; inset: 0; width: 100%; height: 100%; zoom: 1; }
+.chromosomes { position: relative; height: 100%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.chromosome { display: flex; flex-direction: column; min-width: 0; }
+.chromosome header { min-height: 92px; padding: 4px 8px 0 12px; position: relative; }
+.chromosome .roman { font: 13px var(--serif); color: var(--gene); }
+.chromosome h2 { font-size: 23px !important; color: var(--gene-hi); }
+.chromosome header p { font: 12.5px/1.3 var(--sans); color: #a8958c; }
+.strand { position: relative; flex: 1; min-height: 440px; }
+#vui .locus { position: absolute; left: 17px; right: 2px; transform: translateY(-50%); display: flex; align-items: center; gap: 13px; text-align: left; color: #a8958c; }
+.locus i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 600 15px var(--sans); background: #120709; border: 2px solid #4a3634; color: #a08a80; }
+.locus span { font: 15px/1.15 var(--serif); padding: 5px 0; }
+.locus.near i { border-color: color-mix(in srgb, var(--gene) 55%, #302020); color: #d8c8bb; }
+.locus.can i { border-color: #ffd36b; color: #ffe7a3; background: #33200c; animation: ripe 1.8s ease-in-out infinite; }
+@keyframes ripe { 50% { box-shadow: 0 0 0 6px #ffd36b22, 0 0 18px #ffd36b88; } }
+.locus.can span { color: #ffe7a3; }
+.locus.have i { background: radial-gradient(circle at 36% 30%, #fff, var(--gene-hi) 26%, var(--gene) 68%, color-mix(in srgb, var(--gene) 50%, #000)); border-color: var(--gene-hi); box-shadow: 0 0 20px var(--gene); }
+.locus.have span { color: #fff4e6; }
+#vui .locus:hover span, #vui .locus:focus-visible span { color: #fff; }
+#vui .locus.on i { outline: 2px solid #fff; outline-offset: 4px; }
+#vui .locus:focus-visible { outline: none; } #vui .locus:focus-visible i { outline: 2px solid var(--ochre); outline-offset: 4px; }
+.mem-info { width: 290px; flex: none; align-self: flex-start; padding: 20px; border-radius: 10px; background: rgba(18,8,12,.88); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gene, #7a4a4a) 60%, #0000); }
+.mem-info .lbl { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.mem-info h3 { font-size: 27px !important; margin: 4px 0 10px !important; line-height: 1.1; }
+.mem-info p { margin: 0 0 12px !important; font-size: 15px; line-height: 1.45; }
+#vui .mem-buy { margin-bottom: 10px; padding: 10px 16px; font-size: 15px; background: var(--oxblood-hi); border-color: #c06a50; }
+#vui .mem-buy:disabled { opacity: .45; cursor: default; }
+.mem-have { color: var(--gene); font: 19px var(--serif); }
+
+/* codex entries */
+.fam-head { grid-column: 1 / -1; font-size: 22px !important; margin-top: 12px !important; }
+.fam-head small { display: block; font: 13px var(--sans); color: var(--bone-3); }
+.swatch { width: 14px; align-self: stretch; border-radius: 3px; background: #888; flex: none; }
+.swatch.fam-swarm { background: #ff4a30; } .swatch.fam-carapace { background: #e6a23c; } .swatch.fam-venom { background: #9bd62c; } .swatch.fam-mind { background: #4aa4ff; } .swatch.fam-bloom { background: #35d6a2; } .swatch.fam-helix { background: #d560ff; }
+.swatch.ring { background: #c79a5e; } .swatch.ring.rar-rare { background: #4fc3d9; } .swatch.ring.rar-apex { background: #ffb52e; } .swatch.vial { background: #ff6d8d; }
+
+@media (max-height: 800px) { .gart { height: 180px; } #vui .gene { min-height: 440px; } .strain .gart { height: 250px; } .scene .vista { height: 250px; } }
+@media (prefers-reduced-motion: reduce) { .gene, .locus i { animation: none !important; } }
+
+/* frames are drawn over the plate, so they run all the way round */
+#vui .gene::after, #vui .strain::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gene) 48%, #0000); }
+#vui .strain::after { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--strain) 65%, #000); }
+#vui .strain:hover:not(.locked)::after, #vui .strain:focus-visible:not(.locked)::after { box-shadow: inset 0 0 0 2px var(--strain-hi); }
+#vui .gene:hover:not([aria-disabled])::after, #vui .gene:focus-visible::after { box-shadow: inset 0 0 0 2px var(--gene); }
+#vui .gene.rar-rare::after { box-shadow: inset 0 0 0 2px var(--gene), inset 0 0 0 5px #0d0609cc, inset 0 0 0 6px color-mix(in srgb, var(--gene) 55%, #0000); }
+#vui .gene.rar-apex::after { box-shadow: inset 0 0 0 2px #ffd36b, inset 0 0 0 5px #0d0609cc, inset 0 0 0 6px #ffd36baa; }
+#vui .gene.rar-rare:hover:not([aria-disabled])::after, #vui .gene.rar-rare:focus-visible::after { box-shadow: inset 0 0 0 2px var(--gene-hi), inset 0 0 0 5px #0d0609cc, inset 0 0 0 6px var(--gene); }
+#vui .gene.rar-apex:hover:not([aria-disabled])::after, #vui .gene.rar-apex:focus-visible::after { box-shadow: inset 0 0 0 2px #fff0bd, inset 0 0 0 5px #0d0609cc, inset 0 0 0 6px #ffd36b; }
+/* a scene that ends in cards keeps its picture low */
+.scene.brief .vista { height: 230px; }
+.scene.brief .scene-body { padding-bottom: 16px; gap: 6px; }
+.scene.brief + .cards .gene { min-height: 440px; }
+.scene.brief + .cards .gart { height: 190px; }
+.stall .tabs { gap: 0; }
+#vui .stall .tab { padding: 8px 16px; font: 15px var(--sans); color: var(--bone-2); background: rgba(20,8,12,.85); border: 1px solid var(--rule); margin-right: -1px; text-shadow: none; }
+#vui .stall .tab.on { color: #fff; background: #1d5a49; border-color: #58d6ae; z-index: 1; }
+/* far stops keep their names to themselves until you ask */
+#vui .node.stop.distant:not(:hover):not(:focus-visible):not(.on) .nname { opacity: 0; }
