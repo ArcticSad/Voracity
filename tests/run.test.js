@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/meta/run.js';
-import { newRun, battleConfig, costOf } from '../src/meta/run.js';
-import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../src/config/events.js';
+import { newRun, battleConfig, costOf, claimReward, ripen, available, enterRegion, completeRegion } from '../src/meta/run.js';
+import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALES, TALE_BY_ID } from '../src/config/events.js';
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
@@ -154,6 +154,40 @@ describe('chimeras', () => {
   });
 });
 
+describe('tales', () => {
+  const play = (seed, plant) => {
+    const run = newRun(seed, 'choir'), seen = [];
+    for (let guard = 0; guard < 60 && !run.won; guard++) {
+      if (run.reward) { if (run.reward.id === 'tale') seen.push([run.reward.event.id, run.front, run.layer]); expect(claimReward(run, 0) ?? claimReward(run, 1) ?? claimReward(run, 2)).toBeTruthy(); continue; }
+      delete run.splice;
+      if (run.layer === plant && !run.planted) { run.planted = true; (run.tales ??= []).push({ id: 'foundling', due: run.front + 1 }); }
+      const n = available(run)[0];
+      enterRegion(run, n.id);
+      completeRegion(run);
+    }
+    expect(run.won).toBe(true);
+    expect(run.tales ?? []).toEqual([]);
+    return seen;
+  };
+  it('every one that is started comes back before the end, chapter by chapter', () => {
+    for (let l = 1; l < 13; l++) expect(play(l, l).filter(([id]) => id.startsWith('foundling')).map(([id]) => id), `planted at ${l}`).toEqual(['foundling', 'foundling_grown']);
+  });
+  it('are all begun by something, and never leave a page with no way on', () => {
+    const begun = new Set([...EVENTS, ...TALES].flatMap((e) => e.choices.map((c) => c.effect.tale)).filter(Boolean));
+    expect([...begun].sort()).toEqual(Object.keys(TALE_BY_ID).sort());
+    for (const t of TALES) expect(t.choices.some((c) => !c.cost && !c.needs), t.id).toBe(true);
+  });
+  it('take their price', () => {
+    const run = newRun(4, 'choir');
+    run.tales = [{ id: 'lender', due: 0 }]; run.codons = 10;
+    expect(ripen(run)).toBe(true);
+    expect(claimReward(run, 0)).toBeNull();
+    run.codons = 130;
+    expect(claimReward(run, 0)).toBeTruthy();
+    expect(run.codons).toBe(10);
+  });
+});
+
 describe('Depths', () => {
   it('each depth adds to the last, and a win opens the next', () => {
     const at = (d) => newRun(77, 'choir', [], d), first = (r) => battleConfig(r, r.nodes.find((n) => n.layer === 0));
@@ -173,7 +207,7 @@ describe('Depths', () => {
 
 describe('what a choice says', () => {
   it('is what it does, to the number', () => {
-    const all = [...EVENTS.flatMap((e) => e.choices.map((c) => [e.id, c])), ...FEAST_BONUSES.map((c) => ['feast', c]), ...REST_CHOICES.map((c) => ['rest', c])];
+    const all = [...[...EVENTS, ...TALES].flatMap((e) => e.choices.map((c) => [e.id, c])), ...FEAST_BONUSES.map((c) => ['feast', c]), ...REST_CHOICES.map((c) => ['rest', c])];
     for (const [id, c] of all) {
       const e = c.effect, say = c.text.replace(/−/g, '-'), at = `${id}: ${c.text}`;
       const nums = (x) => [x.codons, x.essence, ...Object.values(x.bonus ?? {}).map(Math.abs)].filter(Boolean);

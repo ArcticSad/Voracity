@@ -1,5 +1,5 @@
 // Ancestral Memory: the permanent genome bought with essence. Pure data and rules.
-// Six chromosomes of six genes; each gene is read only once the one before it is.
+// Six chromosomes of eight genes; each gene is read only once the one before it is.
 
 export const BRANCHES = {
   minds: { name: 'Lineage', line: 'What you are born as.' },
@@ -12,13 +12,17 @@ export const BRANCHES = {
 
 const n = (id, branch, name, cost, desc, fx) => ({ id, branch, name, cost, desc, fx, needs: [] });
 
+/** genes to a chromosome */
+export const GENES = 8;
 export const MEMORY = [
   n('bloomkin', 'minds', 'The Bloomkin', 3, 'Wake the Bloomkin strain.', { strain: 'bloomkin' }),
   n('silence', 'minds', 'The Silence', 6, 'Wake the Silence strain.', { strain: 'silence' }),
   n('birthright', 'minds', 'Birthright', 5, 'Begin each run by choosing one of three common evolutions.', { inherit: 'boon' }),
   n('heirloom', 'minds', 'Heirloom', 7, 'A plasmid joins the gifts you choose from at birth.', { inherit: 'plasmid' }),
   n('nobleblood', 'minds', 'Noble Blood', 9, 'A rare evolution joins the gifts you choose from at birth.', { inherit: 'rare' }),
-  n('chance', 'minds', 'What Survives', 12, 'Once a run, a lost battle costs one random evolution instead of the run.', { secondChance: true }),
+  n('chance', 'minds', 'What Survives', 12, 'Once a run, a lost battle costs one random evolution instead of the run.', { secondChance: 1 }),
+  n('twoborn', 'minds', 'Born of Two', 13, 'A Chimera joins the gifts you choose from at birth.', { inherit: 'chimera' }),
+  n('chance2', 'minds', 'What Survives Again', 16, 'A second lost battle each run costs one random evolution instead of the run.', { secondChance: 1 }),
 
   n('reroll1', 'will', 'Second Thought', 2, 'Once a battle, reroll the evolution cards.', { rerolls: 1 }),
   n('banish', 'will', 'Refusal', 4, 'Once a battle, banish a card: it is never offered again this run.', { banishes: 1 }),
@@ -26,6 +30,8 @@ export const MEMORY = [
   n('banish2', 'will', 'Flat Refusal', 7, 'A second banish each battle.', { banishes: 1 }),
   n('reroll3', 'will', 'Every Thought', 9, 'A third reroll each battle.', { rerolls: 1 }),
   n('palette', 'will', 'The Fourth Reading', 12, 'Hungers always offer four evolutions, not three.', { flag: 'thirdeye' }),
+  n('temper', 'will', 'Short Temper', 13, 'Your powers return 15% sooner.', { mods: { 'power.cd': 0.85 } }),
+  n('skull', 'will', 'A Wider Skull', 15, '+14 psyche in every battle.', { adds: { 'psyche.cap': 14 } }),
 
   n('calcite', 'gut', 'Old Bone', 2, '+60 calcite at the start of every battle.', { start: { calcite: 60 } }),
   n('veins', 'gut', 'Remembered Veins', 3, 'The first 20 vein tiles of each battle are free.', { free: { vein: 20 } }),
@@ -33,6 +39,8 @@ export const MEMORY = [
   n('deepgut', 'gut', 'Deep Gut', 5, '+120 biomass at the start of every battle.', { start: { biomass: 120 } }),
   n('firstpit', 'gut', 'The First Pit', 7, 'The first Brood Pit of each battle is free.', { free: { broodpit: 1 } }),
   n('plateborn', 'gut', 'Born in Plate', 9, '+45 chitin at the start of every battle.', { start: { chitin: 45 } }),
+  n('thoughtborn', 'gut', 'Born Thinking', 11, '+40 neurogel at the start of every battle.', { start: { neurogel: 40 } }),
+  n('firstden', 'gut', 'The First Den', 14, 'The first War Den of each battle is free.', { free: { warden: 1 } }),
 
   n('ancestors1', 'ancestors', 'Teeth and Plate', 3, 'Adds Mother of Teeth and the Iron Court to the evolutions you can be offered.', { unlock: 'ancestors1' }),
   n('ancestors2', 'ancestors', 'Heat and Blood', 5, 'Adds the Furnace Gut and Red Communion.', { unlock: 'ancestors2' }),
@@ -40,6 +48,8 @@ export const MEMORY = [
   n('ancestors4', 'ancestors', 'The Dividing Line', 9, 'Adds two apex shapes: Mitosis and Atavism.', { unlock: 'ancestors4' }),
   n('ancestors5', 'ancestors', 'The Common Pool', 11, 'Adds two apex shapes: Horizontal Transfer and the Founder Effect.', { unlock: 'ancestors5' }),
   n('record', 'ancestors', 'The Long Record', 8, '+1 essence for every region you take.', { essence: 1 }),
+  n('mingled', 'ancestors', 'Loose Boundaries', 12, 'Chimeras can be offered with only one evolution in each of their lineages.', { unlock: 'mingled' }),
+  n('ancestors6', 'ancestors', 'The Oldest Bargain', 14, 'Adds two apex shapes: the Swallowed Guest and Speciation.', { unlock: 'ancestors6' }),
 
   n('sight', 'sight', 'Long Scent', 2, 'On the planet, read entrenched adaptations one front farther.', { sight: 1 }),
   n('firstvial', 'sight', 'A Drink for the Road', 3, 'Begin each run with a vial.', { vials: 1 }),
@@ -47,6 +57,8 @@ export const MEMORY = [
   n('sight2', 'sight', 'The Whole Horizon', 4, 'Read every entrenched adaptation on the planet.', { sight: 9 }),
   n('oldheart', 'sight', 'An Older Heart', 8, 'Your Heart has +20% health.', { mods: { 'heart.organhp': 1.2 } }),
   n('dread', 'sight', 'They Dream of You', 11, 'Every rival is weaker again.', { difficulty: -0.07 }),
+  n('walleyes', 'sight', 'Eyes in the Wall', 12, 'Your turrets reach 10% farther.', { mods: { 'turret.range': 1.1 } }),
+  n('heartmends', 'sight', 'The Heart Mends', 14, 'Your Heart regrows twice as fast.', { mods: { 'heart.regen': 2 } }),
 
   n('purse', 'trade', 'Loose Letters', 2, 'Begin each run with 30 more Codons.', { codons: 30 }),
   n('freestock', 'trade', 'Show Me Another', 4, 'The first restock at every market is free.', { restock: 1 }),
@@ -54,13 +66,15 @@ export const MEMORY = [
   n('stall', 'trade', 'A Longer Table', 6, 'Markets lay out one more evolution.', { stock: 1 }),
   n('purse2', 'trade', 'A Fat Purse', 7, 'Begin each run with 50 more Codons.', { codons: 50 }),
   n('haggle2', 'trade', 'An Old Friend', 10, 'Everything costs another 10% fewer Codons.', { discount: 0.1 }),
+  n('goodhands', 'trade', 'Steady Hands', 12, 'The first two cuts at every splicing pool are free.', { cuts: 1 }),
+  n('borrowed', 'trade', 'Something Borrowed', 15, 'Begin each run with a random common plasmid.', { plasmids: 1 }),
 ];
-MEMORY.forEach((m, i) => { m.gene = i % 6; if (m.gene) m.needs = [MEMORY[i - 1].id]; });
+MEMORY.forEach((m, i) => { m.gene = i % GENES; if (m.gene) m.needs = [MEMORY[i - 1].id]; });
 export const MEMORY_BY_ID = Object.fromEntries(MEMORY.map((m) => [m.id, m]));
 
 /** Everything the bought nodes do, summed. */
 export function memoryEffects(ids = []) {
-  const out = { strains: [], unlocked: [], inherit: [], flags: [], mods: {}, rerolls: 0, banishes: 0, start: {}, free: {}, sight: 0, secondChance: false, codons: 0, discount: 0, stock: 0, restock: 0, vials: 0, essence: 0, difficulty: 0 };
+  const out = { strains: [], unlocked: [], inherit: [], flags: [], mods: {}, rerolls: 0, banishes: 0, start: {}, free: {}, sight: 0, secondChance: 0, adds: {}, cuts: 0, plasmids: 0, codons: 0, discount: 0, stock: 0, restock: 0, vials: 0, essence: 0, difficulty: 0 };
   for (const id of ids) {
     const fx = MEMORY_BY_ID[id]?.fx;
     if (!fx) continue;
@@ -69,8 +83,8 @@ export function memoryEffects(ids = []) {
     if (fx.inherit) out.inherit.push(fx.inherit);
     if (fx.flag) out.flags.push(fx.flag);
     for (const [k, v] of Object.entries(fx.mods ?? {})) out.mods[k] = (out.mods[k] ?? 1) * v;
-    for (const k of ['rerolls', 'banishes', 'sight', 'codons', 'discount', 'stock', 'restock', 'vials', 'essence', 'difficulty']) out[k] += fx[k] ?? 0;
-    out.secondChance ||= !!fx.secondChance;
+    for (const k of ['rerolls', 'banishes', 'sight', 'codons', 'discount', 'stock', 'restock', 'vials', 'essence', 'difficulty', 'secondChance', 'cuts', 'plasmids']) out[k] += fx[k] ?? 0;
+    for (const [k, v] of Object.entries(fx.adds ?? {})) out.adds[k] = (out.adds[k] ?? 0) + v;
     for (const key of ['start', 'free']) for (const [k, v] of Object.entries(fx[key] ?? {})) out[key][k] = (out[key][k] ?? 0) + v;
   }
   return out;

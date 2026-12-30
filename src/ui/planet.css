@@ -5,7 +5,7 @@
 .planet3d .atlas { cursor: grab; touch-action: none; }
 .planet3d .atlas.dragging { cursor: grabbing; }
 .planet3d .atlas.over { cursor: pointer; }
-.planet3d .region { background: rgba(31,20,14,.88); align-self: stretch; }
+.planet3d .region { background: rgba(26,9,16,.9); align-self: stretch; }
 .planet3d .planet-canvas { position: fixed; inset: 0; width: 100%; height: 100%; zoom: 1; z-index: 0; }
 #vui .planet3d .node { left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
 #vui .planet3d .node.far { opacity: 1; }

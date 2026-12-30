@@ -8,12 +8,12 @@ import { mulberry32 } from '../src/sim/util.js';
 const all = MEMORY.map((m) => m.id);
 
 describe('ancestral memory', () => {
-  it('is six chromosomes of six genes', () => {
-    expect(MEMORY.length).toBe(36);
+  it('is six chromosomes of eight genes', () => {
+    expect(MEMORY.length).toBe(48);
     expect(new Set(MEMORY.map((m) => m.branch)).size).toBe(6);
     for (const m of MEMORY) {
       expect(m.cost).toBeGreaterThanOrEqual(2);
-      expect(m.cost).toBeLessThanOrEqual(12);
+      expect(m.cost).toBeLessThanOrEqual(16);
       for (const q of m.needs) expect(MEMORY_BY_ID[q]).toBeTruthy();
     }
     expect(canRemember([], 99, 'silence').ok).toBe(false);
@@ -35,7 +35,7 @@ describe('ancestral memory', () => {
   it('shapes a battle: starting matter, free organs, rerolls and banishes', () => {
     const run = newRun(5, 'choir', all);
     const cfg = battleConfig(run, run.nodes[0]);
-    expect(cfg.start).toEqual({ biomass: 340, calcite: 140, chitin: 45, ...(run.vials.includes('vial_glut') && { biomass: 640, calcite: 260 }), ...(run.vials.includes('vial_strand') && { strand: 12 }) });
+    expect(cfg.start).toEqual({ biomass: 340, calcite: 140, chitin: 45, neurogel: 40, ...(run.vials.includes('vial_glut') && { biomass: 640, calcite: 260 }), ...(run.vials.includes('vial_strand') && { strand: 12 }) });
     const world = new World({ ...cfg, hazards: false });
     const team = world.teams[0];
     expect(team.rerolls).toBe(3);
@@ -69,6 +69,12 @@ describe('ancestral memory', () => {
     expect(run.boons.length).toBe(1);
     expect(run.boons).not.toContain(out.lost);
     expect(run.pending).toBe(null);
+    // the eighth gene of the first chromosome buys a second
+    expect(reprieve(run)?.lost).toBeTruthy();
     expect(reprieve(run)).toBe(null);
+    const once = newRun(5, 'choir', ['chance']);
+    once.boons = ['thick_hide', 'fat_roots'];
+    expect(reprieve(once)).toBeTruthy();
+    expect(reprieve(once)).toBe(null);
   });
 });

@@ -4,6 +4,7 @@
 //   pick: {what, rarity, family}  choose one of three  splice: op              choose an evolution to alter
 //   lose: n  shed: rarity  loses evolutions            codons, essence, bonus: {res: n} at every battle start
 //   rivalBoon: n  difficulty: x  what the rivals gain  gamble: {p, win, lose}  chance, with an effect each way
+//   tale: id  something that comes back later in the run (see TALES)
 // `cost` is paid in Codons; `needs` is the least number of evolutions the choice asks for.
 const e = (id, art, title, text, ...choices) => ({ id, art, title, text, choices });
 const c = (text, effect = {}, more = {}) => ({ text, effect, ...more });
@@ -130,7 +131,85 @@ export const EVENTS = [
     c('Take the best guess. Choose one of three evolutions.', { pick: { what: 'boon' } }),
     c('Take them all. Gain 3 common evolutions; future rivals gain 2 evolutions.', { common: 3, rivalBoon: 2 }),
     c('Sell the clutch. Gain 65 Codons; rivals grow fiercer.', { codons: 65, difficulty: 0.05 })),
+  // ---- these are not over when you leave them: see TALES ----
+  e('foundling', 'egg', 'The Foundling', 'It hatched alone, out of season, and has decided that you are its mother. It is wrong, but only just.',
+    c('Let it ride along. Lose 60 biomass at each battle start while it feeds.', { bonus: { biomass: -60 }, tale: 'foundling' }),
+    c('Leave it meat and go. Gain 2 essence.', { essence: 2 }),
+    c('Eat it. Gain a common evolution.', { common: 1 })),
+  e('lender', 'eye', 'The Lender', 'It has a very kind face, and has hung it where you can see it.',
+    c('Borrow 130 Codons.', { codons: 130, tale: 'lender' }),
+    c('Borrow a rare evolution.', { rare: 1, tale: 'lender' }),
+    c('Owe nobody. Gain 20 Codons, found under its doorstep.', { codons: 20 })),
+  e('slow_seed', 'amber', 'The Slow Seed', 'Black, heavy, the size of a skull. It has waited out three extinctions and is in no hurry now.',
+    c('Plant it in yourself.', { tale: 'slow_seed' }, { cost: 35 }),
+    c('Crack it. +20 bile and +30 neurogel at each battle start.', { bonus: { acid: 20, neurogel: 30 } }),
+    c('Sell it on. Gain 45 Codons.', { codons: 45 })),
+  e('fever', 'vent', 'The Fever', 'One in ten of the brood is hot to the touch, and talking. What it says is mostly code.',
+    c('Let it run. Lose 90 biomass at each battle start until it breaks.', { bonus: { biomass: -90 }, tale: 'fever' }),
+    c('Cut it out. Lose a random evolution, gain a rare one.', { lose: 1, rare: 1 }, { needs: 1 }),
+    c('Keep them apart. Gain a common evolution.', { common: 1 })),
+  e('buried', 'bones', 'A Message in Your Own Hand', 'Cut into the bedrock, in letters only you use: BURY SOMETHING HERE. The ground beneath is soft.',
+    c('Bury an evolution, chosen at random.', { lose: 1, tale: 'buried' }, { needs: 1 }),
+    c('Dig instead. Gain 45 Codons.', { codons: 45 }),
+    c('Carve a reply. Gain 2 essence.', { essence: 2 })),
+  e('envoy', 'husk', 'The Envoy', 'A rival mind has sent one small body with no teeth in it. It carries a truce in its mouth.',
+    c('Take the truce. Rivals are weakened, for now.', { difficulty: -0.15, tale: 'envoy' }),
+    c('Send it home full of you. Gain a rare evolution; rivals grow fiercer.', { rare: 1, difficulty: 0.1 }),
+    c('Eat the envoy. Choose a Venom evolution.', { pick: { what: 'boon', family: 'venom' } })),
+  e('long_walk', 'bones', 'The Long Walk', 'A line of beetles carries a mountain, one grain each, to somewhere better.',
+    c('Lend them bodies. Lose 60 calcite at each battle start.', { bonus: { calcite: -60 }, tale: 'long_walk' }),
+    c('Carry one grain, for luck. Gain a common evolution.', { common: 1 }),
+    c('Take the mountain. +140 calcite at each battle start; rivals grow fiercer.', { bonus: { calcite: 140 }, difficulty: 0.05 })),
+  e('your_twin', 'worm', 'Your Twin', 'Same code, same scars, other side of the valley. It raises a limb when you do.',
+    c('Agree to meet again. Gain a common evolution.', { common: 1, tale: 'your_twin' }),
+    c('Compare notes. Copy one of your evolutions.', { splice: 'copy' }, { needs: 1 }),
+    c('Settle which of you is the copy. Even odds: an apex evolution, or lose 2 random ones.', { gamble: { p: 0.5, win: { apex: 1 }, lose: { lose: 2 } } }, { needs: 2 })),
+
+  e('grafting_tree', 'spores', 'The Grafting Tree', 'Every branch is a different animal. They seem to be getting along.',
+    c('Take a graft. Choose one of three Chimeras.', { pick: { what: 'boon', rarity: 'chimera' } }, { cost: 70 }),
+    c('Sit in its shade. Gain a common evolution.', { common: 1 }),
+    c('Shake it. Gain 45 Codons.', { codons: 45 })),
+  e('auction', 'market', 'The Quiet Auction', 'Three bidders, one jar. Nobody will say what is in the jar. Nobody will stop bidding, either.',
+    c('Win it. Even odds: a rare plasmid, or 2 vials.', { gamble: { p: 0.5, win: { plasmids: 'rare' }, lose: { vials: 2 } } }, { cost: 40 }),
+    c('Bid them up and leave. Gain 40 Codons; rivals grow fiercer.', { codons: 40, difficulty: 0.04 }),
+    c('Watch the bidders. Gain a common evolution.', { common: 1 })),
 ];
+
+/** What some choices leave behind. Each comes back once the next battle is won, or at the latest before the First Hunger. */
+const t = (id, note, art, title, text, ...choices) => ({ id, note, art, title, text, choices });
+export const TALES = [
+  t('foundling', 'A foundling, growing', 'egg', 'The Foundling, Half Grown', 'It has your gait now. This morning it killed something twice its size, laid it at your feet, and waited to be told.',
+    c('Praise it. +60 biomass at each battle start, and it keeps growing.', { bonus: { biomass: 60 }, tale: 'foundling_grown' }),
+    c('Take its code now. Gain 2 rare evolutions.', { rare: 2 })),
+  t('foundling_grown', 'A foundling, nearly grown', 'titan', 'What You Raised', 'It stands taller than the ridge. It no longer calls you mother. It calls you us.',
+    c('Let it in. Gain an apex evolution and a rare one.', { apex: 1, rare: 1 }),
+    c('Let it go its own way. The rivals it finds are weakened. Gain 5 essence.', { difficulty: -0.2, essence: 5 })),
+  t('lender', 'A debt to the Lender', 'eye', 'The Lender, Again', 'The face is still kind. There are more of them now, and they have brought a scale.',
+    c('Pay what is owed, and part as friends. Gain 2 essence.', { essence: 2 }, { cost: 120 }),
+    c('Pay in kind. Lose 2 random evolutions.', { lose: 2 }, { needs: 2 }),
+    c('Refuse. It sells your name: future rivals gain 2 evolutions.', { rivalBoon: 2 })),
+  t('slow_seed', 'A seed, planted', 'helix', 'The Seed Opens', 'You had forgotten it. It had not forgotten you.',
+    c('Let it flower. Choose one of three apex evolutions.', { pick: { what: 'boon', rarity: 'apex' } }),
+    c('Let it spread. Gain 3 common evolutions.', { common: 3 })),
+  t('fever', 'A fever, still burning', 'vent', 'The Fever Breaks', 'They wake in a heap, thin and shining, all facing the same way.',
+    c('Listen to them. Your 90 biomass returns, and you gain 2 rare evolutions.', { bonus: { biomass: 90 }, rare: 2 }),
+    c('Bottle the last of it. Your 90 biomass returns. Gain a rare plasmid and a vial.', { bonus: { biomass: 90 }, plasmids: 'rare', vials: 1 })),
+  t('buried', 'Something you buried', 'bones', 'Dug Up', 'It came after you, over two ranges and a river, dragging the hole it was buried in. It has been busy down there.',
+    c('Take it back. Gain an apex evolution.', { apex: 1 }),
+    c('Take the hole instead. Gain 2 random plasmids.', { plasmids: 2 })),
+  t('envoy', 'A truce, for now', 'husk', 'The End of the Truce', 'The same small body, with teeth now. It has come to say that things have changed, and that it is sorry.',
+    c('Strike first. Gain a rare evolution; rivals grow fiercer.', { rare: 1, difficulty: 0.15 }),
+    c('Buy another season. Gain 2 essence.', { essence: 2 }, { cost: 65 }),
+    c('Let them come. Gain 80 Codons; rivals grow fiercer, and future rivals gain 1 evolution.', { codons: 80, difficulty: 0.15, rivalBoon: 1 })),
+  t('long_walk', 'Beetles, still walking', 'bones', 'The Mountain, Arrived', 'They have built it again, grain for grain, across your path. There is a door in it, cut to your shape.',
+    c('Take the keystone. +260 calcite and +40 chitin at each battle start.', { bonus: { calcite: 260, chitin: 40 } }),
+    c('Go inside. +60 calcite at each battle start. Choose one of three plasmids.', { bonus: { calcite: 60 }, pick: { what: 'plasmid' } })),
+  t('your_twin', 'A meeting with your twin', 'worm', 'The Twin Keeps Its Promise', 'It is late, and much larger. It has lived the other half of every choice you made.',
+    c('Merge. Gain a rare evolution and a random plasmid.', { rare: 1, plasmids: 1 }),
+    c('Trade lives. Three evolutions change; gain 80 Codons.', { swap: 3, codons: 80 }, { needs: 3 }),
+    c('Wish it well. Gain 4 essence.', { essence: 4 })),
+];
+export const TALE_BY_ID = Object.fromEntries(TALES.map((x) => [x.id, x]));
 export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((x) => [x.id, x]));
 
 export const FEAST_BONUSES = [

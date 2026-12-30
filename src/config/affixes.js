@@ -12,6 +12,13 @@ export const AFFIXES = [
   a('gorged', 'Gorged Stores', 'The rival starts rich and extracts 20% faster.', { mods: { 'extract.rate': 1.2 }, start: { biomass: 300, calcite: 150, chitin: 60 } }),
   a('unclosing', 'Unclosing Wounds', 'Rival bodies regrow after 5 seconds out of combat.', { flags: ['regrowth'] }),
   a('long_barbs', 'Long Barbs', 'Rival quills and turrets reach farther.', { mods: { 'quill.range': 1.18, 'turret.range': 1.2 } }),
+  a('split_shells', 'Split Shells', 'Rival Ravagers break into 2 Skitters when they die.', { flags: ['splitter'] }),
+  a('bursting', 'Bursting Brood', 'Rival Skitters burst on death for 14 damage.', { flags: ['volatile'] }),
+  a('acid_blood', 'Acid Blood', 'Your bodies take 7 damage each time they bite a rival body.', { flags: ['acidblood'] }),
+  a('knitting_walls', 'Knitting Walls', 'Rival organs, all but the Heart, regrow 1.2% health a second.', { flags: ['reef'] }),
+  a('carriers', 'Carriers', 'Bodies the rival kills burst for 16 damage around them.', { flags: ['contagion'] }),
+  a('numbing', 'Numbing Venom', 'Rival hits slow your bodies by 40% for 1.5 seconds.', { flags: ['numbing'] }),
+  a('old_guard', 'The Old Guard', 'Four grown Ravagers already stand beside the rival Heart.', { units: { ravager: 4 } }),
 ];
 export const AFFIX_BY_ID = Object.fromEntries(AFFIXES.map((x) => [x.id, x]));
 export const VENOM_GROUND_DPS = 3;

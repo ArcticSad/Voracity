@@ -22,7 +22,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -140,6 +140,7 @@ export class Game {
     if (run.reward) return ['event', run.reward];
     if (run.splice && run.boons.length) return ['splice', {}];
     delete run.splice;
+    if (ripen(run)) return ['event', run.reward];
     return ['planet', { run }];
   }
 
@@ -180,6 +181,8 @@ export class Game {
   resolveEvent(i) {
     if (this.run?.reward) {
       const out = claimReward(this.run, i);
+      if (!out) return null;
+      if (!this.run.quick) bankEssence(this.run);
       if (!this.run.quick) saveRun(this.run);
       this.ui.show(...this.nextPage());
       return out;

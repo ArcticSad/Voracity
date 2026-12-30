@@ -168,6 +168,8 @@ export const BOONS = [
   b('genesis', 'Genesis Event', 'helix', 'apex', 'When a tier III body hatches, every body you have heals fully and frenzies for 12s.', 'They felt it arrive.', { flags: ['genesis'] }),
   b('atavism', 'Atavism', 'helix', 'apex', 'Tier III bodies fall apart into 3 Ravagers when they die.', 'Scratch the god and find the beast.', { flags: ['atavism'], locked: 'ancestors4' }),
   b('founder_effect', 'Founder Effect', 'helix', 'apex', 'Units have +5% health and damage for every different lineage you carry.', 'A whole world, from a boatload.', { flags: ['founder'], locked: 'ancestors5' }),
+  b('swallowed_guest', 'The Swallowed Guest', 'bloom', 'apex', 'Refining +30%, and all units deal +2% damage for every plasmid you carry.', 'It was food once. Now it pays rent.', { flags: ['menagerie'], mods: { 'refine.rate': 1.3 }, locked: 'ancestors6' }),
+  b('speciation', 'Speciation', 'helix', 'apex', 'War Den creatures have +25% health and damage and hatch 15% faster. Skitters and Quillbacks deal 15% less.', 'A valley apart, and already strangers.', { mods: { ...Object.fromEntries(['ravager.hp', 'ravager.dmg', 'bombard.hp', 'bombard.dmg', 'stinger.hp', 'stinger.dmg', 'weaver.hp'].map((k) => [k, 1.25])), 'hatch.t2': 0.85, 'skitter.dmg': 0.85, 'quill.dmg': 0.85 }, locked: 'ancestors6' }),
   // chimeras: one for every pair of lineages
   x('chitin_tide', 'Chitin Tide', 'swarm', 'carapace', 'Skitters have +70% health and +2 armour.', 'The flood grew a shell and kept coming.', { mods: { 'skitter.hp': 1.7 }, adds: { 'skitter.armor': 2 } }),
   x('toxic_litter', 'Toxic Litter', 'swarm', 'venom', 'Skitters burst on death for 14 damage, and whatever your bodies kill bursts for 16.', 'Nobody wins that room.', { flags: ['volatile', 'contagion'] }),
@@ -198,7 +200,7 @@ export function rollBoons(rng, team, n = 3, filter = null) {
   }
   const deep = lineages(team?.boons);
   const pool = BOONS.filter((x) =>
-    (!x.cross || x.cross.every((f) => (deep[f] ?? 0) >= CHIMERA_AT)) &&
+    (!x.cross || team?.mixed || x.cross.every((f) => (deep[f] ?? 0) >= (team?.unlocked?.includes('mingled') ? 1 : CHIMERA_AT))) &&
     (!x.locked || team?.unlocked?.includes(x.locked)) && !team?.banished?.includes(x.id) && (!x.strain || x.strain === team?.strain) &&
     (owned[x.id] ?? 0) < x.max && (!x.needs || x.needs.every((q) => owned[q])) && (!filter || filter(x)));
   const count = {};

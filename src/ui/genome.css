@@ -256,3 +256,9 @@
 #vui .gene.rar-chimera:hover:not([aria-disabled])::after, #vui .gene.rar-chimera:focus-visible::after { border-width: 3px; }
 .rar-chimera .grar { font-weight: 700; background: linear-gradient(90deg, var(--gene), var(--gene-two)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .swatch.cross { background: linear-gradient(115deg, var(--gene) 48%, var(--gene-two) 52%); }
+.choice .returns { display: block; margin-top: 3px; font: italic 13.5px var(--serif); color: #e7a7ff; }
+.tale { align-self: center; font: italic 14px var(--serif); color: #e7a7ff; padding: 6px 13px; border: 1px dashed #8d5aa5; border-radius: 22px; background: rgba(12,5,8,.82); }
+@media (max-height: 800px) {
+  .strain .gart { height: 178px !important; } .strain .gart img { object-position: 50% 30%; }
+  .strains .depths { margin-top: 4px; padding: 9px 16px; } .screens > .screen.strains { gap: 8px; padding-top: 14px; padding-bottom: 8px; }
+}

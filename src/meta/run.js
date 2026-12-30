@@ -4,7 +4,7 @@ import { BIOME_IDS } from '../config/biomes.js';
 import { RIVAL_STRAINS } from '../config/strains.js';
 import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
-import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../config/events.js';
+import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
 import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
 import { depthEffects } from '../config/depths.js';
 import { mulberry32 } from '../sim/util.js';
@@ -179,12 +179,14 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
 function inherit(run, fx) {
   const rng = mulberry32((run.seed ^ 0x494e4852) >>> 0);
   if (fx.vials) for (let i = 0; i < fx.vials; i++) gainVial(run, rng);
+  for (let i = 0; i < fx.plasmids; i++) run.plasmids.push(rollPlasmids(rng, run.plasmids, 1, (x) => x.rarity === 'common')[0]);
   const what = fx.inherit ?? [];
   if (!what.length) return;
   const choices = [];
-  if (what.includes('boon')) choices.push(...rollBoons(rng, rollTeam(run), 2 + (what.includes('rare') ? 0 : 1), (x) => x.rarity === 'common').map(evolveChoice));
+  if (what.includes('boon')) choices.push(...rollBoons(rng, rollTeam(run), 2 + (what.includes('rare') ? 0 : 1) - (what.includes('chimera') ? 1 : 0), (x) => x.rarity === 'common').map(evolveChoice));
   if (what.includes('rare')) choices.push(...rollBoons(rng, rollTeam(run), 1, (x) => x.rarity === 'rare').map(evolveChoice));
-  if (what.includes('plasmid')) choices.push(...rollPlasmids(rng, [], 1, (x) => x.rarity === 'common').map(plasmidChoice));
+  if (what.includes('plasmid')) choices.push(...rollPlasmids(rng, run.plasmids, 1, (x) => x.rarity === 'common').map(plasmidChoice));
+  if (what.includes('chimera')) choices.push(...rollBoons(rng, { ...rollTeam(run), mixed: true }, 1, (x) => x.cross).map(evolveChoice));
   run.reward = {
     id: 'birth', type: 'reward', name: 'Before the first step', label: 'Inheritance',
     event: { id: 'birth', art: 'helix', title: 'What You Were Born With', text: 'The dead leave more than hunger. One thing comes with you.' }, choices,
@@ -244,7 +246,18 @@ export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = 
   run.history.push({ id: node.id, type: node.type, name: node.name, stats: stats ?? null });
   if (node.type === 'elite') offerSpoils(run, node);
   if (node.type === 'boss') run.won = true;
+  if (FIGHT.has(node.type) || run.layer === LAYERS - 1) ripen(run);
   return run;
+}
+
+/** Something left behind catches up: after the next battle won, and always before the First Hunger. */
+export function ripen(run) {
+  if (run.won || run.reward || run.splice || !run.tales?.length) return false;
+  const i = run.tales.findIndex((t) => run.front >= t.due || run.layer === LAYERS - 1);
+  const tale = i >= 0 && TALE_BY_ID[run.tales.splice(i, 1)[0].id];
+  if (!tale) return false;
+  run.reward = { id: 'tale', type: 'reward', name: 'Some way on', label: 'It comes back', event: { id: tale.id, art: tale.art, title: tale.title, text: tale.text }, choices: tale.choices };
+  return true;
 }
 
 /** Elite victory: two rare-or-better evolutions and a plasmid, one of which must be taken before moving on. */
@@ -262,11 +275,15 @@ function offerSpoils(run, node, times = 1 + plasmidEffects(run.plasmids).spoils)
 
 export function claimReward(run, choiceIndex) {
   const reward = run.reward, choice = reward?.choices[choiceIndex];
-  if (!choice) return null;
+  const can = choice && canChoose(run, choice);
+  if (!can?.ok) return null;
+  run.codons = (run.codons ?? 0) - can.price;
   const out = { text: choice.text, gained: [], lost: [], notes: [] };
   delete run.reward;
-  applyEffect(run, choice.effect, mulberry32((run.seed + run.history.length * 104729 + choiceIndex * 7919) >>> 0), out);
+  run.claims = (run.claims ?? 0) + 1;
+  applyEffect(run, choice.effect, mulberry32((run.seed + run.history.length * 104729 + run.claims * 15485863 + choiceIndex * 7919) >>> 0), out);
   if (reward.again > 0) offerSpoils(run, nodeById(run, reward.id), reward.again);
+  ripen(run);
   return out;
 }
 
@@ -278,8 +295,8 @@ export function reprieve(run) {
     run.pending = null;
     return { lost: null, spore: true };
   }
-  if (run.reprieved || !memoryEffects(run.memory).secondChance) return null;
-  run.reprieved = true;
+  if (Number(run.reprieved ?? 0) >= memoryEffects(run.memory).secondChance) return null;
+  run.reprieved = Number(run.reprieved ?? 0) + 1;
   const rng = mulberry32((run.seed + run.history.length * 7919) >>> 0);
   const [lost = null] = run.boons.length ? run.boons.splice(Math.floor(rng() * run.boons.length), 1) : [];
   run.pending = null;
@@ -308,7 +325,7 @@ export function battleConfig(run, node) {
     boss: node.type === 'boss',
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
-    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, flags: fx.flags } },
+    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, adds: fx.adds, flags: fx.flags } },
     plasmids, vials,
   };
 }
@@ -376,6 +393,7 @@ function applyEffect(run, e, rng, out) {
     out.notes.push(won ? 'The odds fall your way' : 'The odds fall the other way');
     applyEffect(run, (won ? e.gamble.win : e.gamble.lose) ?? {}, rng, out);
   }
+  if (e.tale) (run.tales ??= []).push({ id: e.tale, due: run.front + 1 });
   if (e.pick) offerPick(run, e.pick, rng);
   if (e.splice) run.splice = { op: e.splice, uses: 1 };
 }
@@ -385,7 +403,7 @@ function offerPick(run, { what, rarity, family }, rng) {
   let choices;
   if (what === 'plasmid') choices = rollPlasmids(rng, run.plasmids, 3).map(plasmidChoice);
   else {
-    let ids = rollBoons(rng, rollTeam(run), 3, (x) => (!rarity || x.rarity === rarity) && (!family || x.family === family));
+    let ids = rollBoons(rng, { ...rollTeam(run), mixed: rarity === 'chimera' }, 3, (x) => (!rarity || x.rarity === rarity) && (!family || x.family === family));
     if (!ids.length) ids = rollBoons(rng, rollTeam(run), 3);
     choices = ids.map(evolveChoice);
   }
@@ -469,7 +487,7 @@ export const SPLICES = {
   transmute: { name: 'Transmute', desc: 'Turn one evolution into another of the same rarity, from another lineage.' },
   refine: { name: 'Refine', desc: 'Trade one evolution for a random one a rarity higher.' },
 };
-const HIGHER = { common: 'rare', rare: 'apex', apex: 'apex' };
+const HIGHER = { common: 'rare', rare: 'apex', apex: 'apex', chimera: 'apex' };
 /** May `op` be done to evolution `id`? */
 export function canSplice(run, op, id) {
   const b = BOON_BY_ID[id];
@@ -493,7 +511,7 @@ export function splice(run, op, id) {
   return out;
 }
 /** What the next cut costs at a splicing pool: the first is free. */
-export const splicePrice = (run, node) => costOf(run, PRICES.excise * Math.min(3, node.cuts ?? 0));
+export const splicePrice = (run, node) => costOf(run, PRICES.excise * Math.min(3, Math.max(0, (node.cuts ?? 0) - (node.type === 'splice' ? memoryEffects(run.memory).cuts : 0))));
 export function spliceAt(run, node, op, id) {
   const price = splicePrice(run, node);
   if (run.codons < price) return null;

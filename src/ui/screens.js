@@ -160,7 +160,7 @@ export function createScreens(game, ui) {
       const can = canChoose(run, c);
       const b = btn('choice' + (can.ok ? '' : ' cannot'), () => { if (can.ok) choose(i); }, el('kbd', null, i + 1),
         c.effect.plasmid || c.effect.boon ? el('img', { class: 'thumb', src: plateFor(c.effect.plasmid ? 'plasmid' : 'boon', c.effect.plasmid || c.effect.boon), alt: '' }) : '',
-        el('span', null, c.text), c.cost ? codon(can.price) : '', can.ok ? '' : el('small', null, can.reason));
+        el('span', null, c.text, c.effect.tale ? el('em', 'returns', 'This will come back to you') : ''), c.cost ? codon(can.price) : '', can.ok ? '' : el('small', null, can.reason));
       if (!can.ok) b.setAttribute('aria-disabled', 'true');
       return b;
     };
@@ -393,6 +393,7 @@ export function createScreens(game, ui) {
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
+      ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],
       ['Chimeras', `Once two lineages both run ${CHIMERA_AT} deep in you, evolutions that belong to both can be offered. There is one for every pair, and each counts toward the traits of both.`],
       ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],
       ['Depths', 'Digest the First Hunger and the planet offers a deeper version of itself. Every Depth keeps the rules of those above it, and pays more essence.'],

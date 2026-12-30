@@ -1,15 +1,14 @@
-// Ancestral Memory: six chromosomes of six genes, turning in the dark. What is remembered burns; what is not, waits.
+// Ancestral Memory: six chromosomes of eight genes, turning in the dark. What is remembered burns; what is not, waits.
 import { el, btn } from './dom.js';
-import { MEMORY, MEMORY_BY_ID, BRANCHES, canRemember } from '../config/memory.js';
+import { MEMORY, MEMORY_BY_ID, BRANCHES, canRemember, GENES } from '../config/memory.js';
 import { loadMeta, remember } from '../meta/save.js';
 import { GENE } from '../render/geneart.js';
 
 export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'] };
 const KEYS = Object.keys(BRANCHES);
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-const GENES = 6;
 /** where gene i sits down the chromosome, 0..1 */
-const geneAt = (i) => 0.09 + (i / (GENES - 1)) * 0.83;
+const geneAt = (i) => 0.05 + (i / (GENES - 1)) * 0.9;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -120,7 +119,7 @@ export function memoryPage(ui) {
     /** how awake the strand is at t */
     const wake = (t) => {
       let w = 0;
-      for (const m of genes) { const d = Math.abs(t - geneAt(m.gene)) / 0.083; w = Math.max(w, heat[m.id] * Math.max(0, Math.min(1, 1.5 - d))); }
+      for (const m of genes) { const d = Math.abs(t - geneAt(m.gene)) / (0.45 / (GENES - 1)); w = Math.max(w, heat[m.id] * Math.max(0, Math.min(1, 1.5 - d))); }
       return w;
     };
     const STEP = 3.2 * dpr, n = Math.floor(len / STEP), twist = 0.052 / ui0, turn = time * 0.55 + c * 1.3;

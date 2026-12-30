@@ -2,6 +2,7 @@
 // Where WebGL cannot be had, the old engraved SVG map stands in.
 import './planet.css';
 import * as THREE from 'three';
+import { TALE_BY_ID } from '../config/events.js';
 import { AFFIX_BY_ID } from '../config/affixes.js';
 import { BIOME_HAZARD, HAZARDS } from '../config/hazards.js';
 import { el, btn, cap } from './dom.js';
@@ -87,7 +88,10 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
     };
 
     const items = [...(run.plasmids ?? []).map((id) => ['plasmid', PLASMID_BY_ID[id], id]), ...(run.vials ?? []).map((id) => ['vial', VIAL_BY_ID[id], id])].filter((x) => x[1]);
-    const belt = items.length ? el('div', 'belt', items.map(([kind, it, id]) => el('span', { class: `ring-item k-${kind} rar-${it.rarity || 'common'}`, title: `${it.name}\n${it.desc}` }, el('img', { src: plateFor(kind, id), alt: it.name }), el('span', null, it.name)))) : '';
+    const follow = (run.tales ?? []).filter((t) => TALE_BY_ID[t.id]);
+    const belt = items.length || follow.length ? el('div', 'belt',
+      items.map(([kind, it, id]) => el('span', { class: `ring-item k-${kind} rar-${it.rarity || 'common'}`, title: `${it.name}\n${it.desc}` }, el('img', { src: plateFor(kind, id), alt: it.name }), el('span', null, it.name))),
+      follow.map((t) => el('span', { class: 'tale', title: 'This comes back to you after the next battle won, or before the First Hunger.' }, `${TALE_BY_ID[t.id].note}…`))) : '';
     const atlas = el('div', 'atlas');
     const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
     const root = page('planet',

@@ -1,3 +1,4 @@
+import { recompute } from '../src/sim/mods.js';
 // Every evolution and elite affix must change the simulation, in the direction its numbers say.
 import { describe, it, expect } from 'vitest';
 import { flatWorld, grow, run, ore, paint, RI } from './helpers.js';
@@ -354,7 +355,7 @@ const FLAGS = {
   numbing: (make, T) => { const w = make(), foe = solo(w, 1 - T, 'behemoth', 31, 30); damageUnit(w, foe, 10, solo(w, T, 'ravager', 30, 30)); return foe.slow; },
   venomground: (make, T) => { const w = make(); paint(w, 26, 26, 38, 38, T); const foe = solo(w, 1 - T, 'behemoth', 31, 30); order(w, 1 - T, 'hold', [foe]); run(w, 4); return foe.maxHp - foe.hp; },
   insight: (make, T) => { const w = make(); w.teams[T].picks = [['quick_clutch']]; const before = w.teams[T].pool[RI.neurogel]; w.issue(T, { t: 'pick', boon: 'quick_clutch' }); w.step(); return w.teams[T].pool[RI.neurogel] - before; },
-  menagerie: (make, T) => firstHit(make, T, 'ravager'),
+  menagerie: (make, T) => firstHit(() => { const w = make(); w.teams[T].plasmids.push('one', 'two'); recompute(w, T); return w; }, T, 'ravager'),
   polyploid: (make, T) => { const w = make(); applyBoon(w, T, 'thick_hide'); return solo(w, T, 'skitter', 30, 30).maxHp; },
   recombine: (make, T) => {
     const t = make().teams[T];
