@@ -15,6 +15,7 @@ import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { DEEDS, DEED_BY_ID } from '../config/deeds.js';
 import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
@@ -72,9 +73,20 @@ export function createScreens(game, ui) {
           btn('big primary', () => ui.show('strains'), 'New Run'),
           cont ? btn('big', () => game.continueRun(), 'Continue', el('small', null, `${STRAINS[saved.strain]?.name || ''} · front ${Math.min(6, (saved.front ?? saved.layer) + 1)}`)) : '',
           btn('big mem', () => ui.show('memory'), 'Ancestral Memory', el('small', 'num', `${meta.essence} essence`)),
+          btn('big', () => ui.show('deeds'), 'Deeds', el('small', 'num', `${meta.deeds.length} of ${DEEDS.length}`)),
           btn('big', () => ui.show('codex', { back: 'title' }), 'Codex'),
           btn('big', () => ui.show('settings', { back: 'title' }), 'Settings')),
         record(meta)));
+  }
+
+  function deeds() {
+    const done = new Set(loadMeta().deeds), list = [...DEEDS].sort((a, b) => done.has(b.id) - done.has(a.id));
+    return page('codex deeds', el('div', 'page-head row', el('div', null, el('h1', null, 'Deeds'), el('p', null, `${done.size} of ${DEEDS.length} done · ${DEEDS.reduce((s, d) => s + (done.has(d.id) ? d.essence : 0), 0)} essence earned. Each pays once.`)), btn('act', () => ui.show('title'), 'Back', el('kbd', null, 'Esc'))),
+      el('div', 'codex-body', list.map((d) => {
+        const has = done.has(d.id), n = el('article', `entry of-gene deed${has ? ' done' : ''}`, lazyPlate('deed', d.id), el('div', null, el('h3', null, d.name), el('div', 'lbl', has ? 'Remembered' : `${d.essence} essence`), el('p', null, d.desc)));
+        n.style.setProperty('--gene', GENE[d.family][0]);
+        return n;
+      })));
   }
 
   function record(meta) {
@@ -337,6 +349,7 @@ export function createScreens(game, ui) {
         el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its code becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : data.heard ? ' The ground had chosen you.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : data.heard ? 'The ground had chosen the rival. ' : ''}Voracity feeds on what you were.`),
         lineOf(data.rival, won ? 'dead' : 'won', data.seed ?? 0) ? el('p', { class: 'last-word', style: `color:${rival?.accent}` }, `“${lineOf(data.rival, won ? 'dead' : 'won', data.seed ?? 0)}”`) : '',
         spared ? el('p', 'story', `${spared.spore ? 'The Undying Spore opens' : 'The memory holds'}: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands.`) : '',
+        (data.deeds ?? []).map((id) => { const d = DEED_BY_ID[id], n = el('div', 'deed-done', lazyPlate('deed', id), el('div', null, el('div', 'lbl', 'A deed, for the first time'), el('b', null, d.name), el('span', 'dim', d.desc)), el('span', 'num', `+${d.essence} essence`)); n.style.setProperty('--gene', GENE[d.family][0]); return n; }),
         samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#e8d2b8') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), peak.n ? el('span', null, `peak ${peak.n} at ${clock(peak.t)}`) : '')) : '',
         el('table', 'num',
@@ -346,7 +359,7 @@ export function createScreens(game, ui) {
         data.codons ? el('div', 'essence-gain num', el('span', 'lbl', 'Codons'), codon(`+${data.codons}`), el('b', null, `${data.codonsTotal} in hand`)) : '',
         data.essence ? el('div', 'essence-gain num', el('span', 'lbl', 'Essence'), data.essence.map(([k, n]) => el('span', null, `+${n} ${k}`)),
           el('b', null, gain ? `${data.essenceTotal} in memory` : `none gained · ${data.essenceTotal} in memory`)) : '',
-        btn('big primary', () => game.leaveResult(), 'Continue')));
+        el('div', 'pin', btn('big primary', () => game.leaveResult(), 'Continue'))));
   }
 
   function summaryTable(run) {
@@ -507,7 +520,7 @@ export function createScreens(game, ui) {
 
   const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
 
-  return { memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  return { deeds, memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
 const GENE_NAME = { 'refine.rate': 'Refining', 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };

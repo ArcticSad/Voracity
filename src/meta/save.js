@@ -1,12 +1,13 @@
 // localStorage persistence; silently does nothing where storage is unavailable.
 import { MAX_DEPTH } from '../config/depths.js';
+import { newDeeds } from '../config/deeds.js';
 import { MEMORY_BY_ID, canRemember, memoryEffects } from '../config/memory.js';
 const RUN = 'voracity.run';
 const SETTINGS = 'voracity.settings';
 const META = 'voracity.meta';
 
 export const DEFAULT_SETTINGS = { master: 0.8, sfx: 0.9, music: 0.6, quality: 'high', edgePan: true, shake: true, uiScale: 'auto' };
-const DEFAULT_META = { runs: 0, wins: 0, regions: 0, bestLayer: 0, essence: 0, depth: 0, memory: [] };
+const DEFAULT_META = { runs: 0, wins: 0, regions: 0, bestLayer: 0, essence: 0, depth: 0, memory: [], deeds: [] };
 
 function store() {
   try {
@@ -71,9 +72,20 @@ export function loadMeta() {
   const meta = { ...DEFAULT_META, ...read(META) };
   for (const k of ['runs', 'wins', 'regions', 'bestLayer', 'essence', 'depth']) meta[k] = count(meta[k]);
   meta.memory = Array.isArray(meta.memory) ? [...new Set(meta.memory.filter((id) => typeof id === 'string'))] : [];
+  meta.deeds = Array.isArray(meta.deeds) ? [...new Set(meta.deeds.filter((id) => typeof id === 'string'))] : [];
   return meta;
 }
 export const saveMeta = (meta) => write(META, meta);
+
+/** Write down what this battle showed for the first time, and pay for it. Returns the deeds. */
+export function recordDeeds(facts) {
+  const meta = loadMeta(), fresh = newDeeds(meta.deeds, facts);
+  if (!fresh.length) return fresh;
+  meta.deeds.push(...fresh.map((d) => d.id));
+  meta.essence += fresh.reduce((s, d) => s + d.essence, 0);
+  saveMeta(meta);
+  return fresh;
+}
 
 /** Call once per won region. */
 export function recordRegion(run) {

@@ -24,7 +24,7 @@ import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
 import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
-import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
+import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordDeeds, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
 
@@ -346,6 +346,7 @@ export class Game {
         if (!run.quick) { recordRun(run, false); clearRun(); }
       }
     }
+    if (!run.quick) s.result.deeds = recordDeeds({ won, type: s.node.type, law: s.node.law, endedBy: world.endedBy, time: world.time, stats: s.result.stats, hungers: reached, throes: world.buildings.get(team.heartId)?.throes ?? 0, run }).map((d) => d.id);
     s.result.essence = earned.filter((e) => e[1]);
     s.result.essenceTotal = loadMeta().essence;
     this.controls.cancel();

@@ -292,3 +292,8 @@
 .voice b { display: block; font: 13px var(--sans); color: var(--voice); } .voice q { font: italic 19px/1.25 var(--serif); color: #f6e9da; }
 @keyframes speak { 0% { opacity: 0; translate: 0 8px; } 6%, 90% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 .last-word { font: italic 21px var(--serif); margin: 2px 0 6px; text-align: center; }
+.deed:not(.done) { opacity: .72; } .deed:not(.done) .lazyart { filter: grayscale(1) brightness(.6); } .deed.done { border-color: var(--gene) !important; }
+.deed-done { display: flex; align-items: center; gap: 14px; text-align: left; border: 1px solid var(--gene); border-radius: 6px; overflow: hidden; background: rgba(46,21,30,.6); padding-right: 16px; } .deed-done .lazyart { width: 110px; min-height: 0; height: 74px; } .deed-done > div { flex: 1; } .deed-done b { display: block; font: 19px var(--serif); } .deed-done .num { color: #ffe7a3; white-space: nowrap; }
+.plate .pin { position: sticky; bottom: -24px; z-index: 2; align-self: stretch; margin: 0 -34px -20px; padding: 14px 0 20px; display: flex; justify-content: center; border-radius: 0 0 12px 12px; background: linear-gradient(transparent, #10070b 22%); }
+.deed-done { width: 100%; }
+@media (max-height: 800px) { .result .plate.wide { gap: 5px; padding-top: 12px; } .result .chart svg { max-height: 88px; } .result .plate .story { font-size: 14.5px; } .result .last-word { font-size: 18px; margin: 0; } }

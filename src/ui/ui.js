@@ -261,7 +261,7 @@ export function createUI(game) {
     if (screen === 'event' || screen === 'feast') {
       const n = /^Digit([1-4])$/.exec(e.code);
       if (n) { e.preventDefault(); screenRoot.querySelectorAll('.choice, .gene')[n[1] - 1]?.click(); }
-    } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains' || screen === 'memory')) {
+    } else if (esc && (screen === 'codex' || screen === 'settings' || screen === 'strains' || screen === 'memory' || screen === 'deeds')) {
       e.preventDefault();
       screenRoot.querySelector('.back, .page-head .act, .plate .primary')?.click();
     }

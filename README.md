@@ -12,6 +12,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **Hearts fight back.** As one fails it clenches shut, stuns what is on it and births a last brood. Yours does it too.
 - **Laws of the ground.** Some regions bind both broods to a rule of their own, shown on the map before you choose.
 - **Omens** open on neutral ground during a battle, for whichever brood claims them.
+- **Deeds** are feats that pay essence the first time you manage them.
 - **Ancestral Memory** outlives the run: 48 genes on six chromosomes. After a victory, eight **Depths** make the planet harder.
 
 ## Play

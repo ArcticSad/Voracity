@@ -1,4 +1,5 @@
 // Cards for everything heritable: evolutions, plasmids and vials, each with its own rendered plate.
+import { DEED_BY_ID } from '../config/deeds.js';
 import { el, btn, cap } from './dom.js';
 import { BOONS, UNITS, BUILDINGS } from './cfg.js';
 import { TRAITS, TRAIT_AT, lineages, FAMILIES } from '../config/boons.js';
@@ -56,9 +57,9 @@ const RING = { common: ['#c79a5e', '#ffe9c0'], rare: ['#4fc3d9', '#d2fbff'], ape
 const VIAL = ['#ff6d8d', '#ffe0e8'];
 
 export function plateFor(kind, id, w = 460, h = 380) {
-  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID }[kind][id];
-  const [subject, count] = item ? subjectOf(item) : [null, 1], seed = hashOf(id);
-  const [color, accent] = kind === 'boon' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
+  const item = { boon: BOONS, plasmid: PLASMID_BY_ID, vial: VIAL_BY_ID, deed: DEED_BY_ID }[kind][id];
+  const [subject, count] = item?.art ?? (item ? subjectOf(item) : [null, 1]), seed = hashOf(id);
+  const [color, accent] = kind === 'boon' || kind === 'deed' ? GENE[item?.family] ?? GENE.helix : kind === 'plasmid' ? RING[item?.rarity] : VIAL;
   const form = kind === 'plasmid' ? 'ring' : kind === 'vial' ? 'column' : subject ? FORMS[seed % 4] : 'open';
   try {
     return genePlate({ twin: item?.cross ? GENE[item.cross[1]][0] : null, subject, count: kind === 'plasmid' ? 1 : count, color, accent, seed, form, w, h });
