@@ -20,3 +20,8 @@
 .planet3d .page-head, .planet3d .region, .planet3d .atlas { transition: opacity .25s; }
 .planet3d.diving .page-head, .planet3d.diving .region, .planet3d.diving .atlas { opacity: 0; pointer-events: none; }
 .planet .region .row2 { display: flex; flex-direction: column; gap: 2px; }
+/* the last line stays in sight, however much there is to say above it */
+.planet .region { width: 304px; gap: 8px; padding-bottom: 0; }
+.planet .region > * { flex: none; }
+.planet .region .go { position: sticky; bottom: 0; margin: auto 0 0; padding: 10px 0 12px; background: #1a0911; }
+.planet .region .law { margin: 2px 0; padding: 6px 12px; }

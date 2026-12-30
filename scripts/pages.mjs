@@ -19,6 +19,7 @@ const STEPS = {
   planet: `${G}.startRun('choir'); ${G}.run.boons=${boons}; ${G}.run.codons=230; ${G}.run.plasmids=['seer_stone','crown_of_eyes']; ${G}.run.vials=['vial_teeth']; ${G}.run.nodes.length`,
   planet2: `${G}.ui.show('planet',{run:${G}.run})`,
   market: at('market'),
+  elite: `(() => { const g=${G}, r=g.run, n=r.nodes.find(x=>x.type==='elite')??r.nodes.find(x=>x.champion); r.reward=null; r.current=r.edges.find(e=>e[1]===n.id)[0]; r.layer=n.layer-1; r.front=n.front; r.pending=null; g.ui.show('planet',{run:r}); setTimeout(() => [...document.querySelectorAll('.node')].find(x => x.textContent.includes(n.name))?.click(), 900); })()`,
   parcel: `${at('market')}; setTimeout(() => document.querySelector('.gene.k-wrapped')?.click(), 300)`,
   reward: `${G}.ui.show('event',{id:'x',type:'reward',name:'The Salted Pans',label:'Spoils',event:{id:'spoils',art:'husk',title:'Spoils of the Entrenched',text:'Its Heart was old and well fed. Take one thing from its code.'},choices:[{text:'',effect:{boon:'genesis'}},{text:'',effect:{boon:'corrosive_x'}},{text:'',effect:{plasmid:'golden_base'}}].filter(c=>c.effect.boon!=='corrosive_x')})`,
   chimera: `${G}.ui.show('event',{id:'x',type:'reward',name:'x',label:'A choice',event:{id:'pick',art:'helix',title:'Three Readings',text:'The same strand, read three ways. Only one can be kept.'},choices:['toxic_litter','open_genome','coral_reef'].map(b=>({text:'',effect:{boon:b}}))})`,
