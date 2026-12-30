@@ -21,7 +21,7 @@ import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
-import { canChoose, costOf, openMarket, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
+import { canChoose, costOf, openMarket, brood, BED_CUT, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run', unwritten: 'Digest the First Hunger once' };
 /** how far each locked strain is, from the meta record */
@@ -294,6 +294,51 @@ export function createScreens(game, ui) {
     return root;
   }
 
+  // ---------- the Crossing Bed: a Punnett square for two evolutions ----------
+  function bed(data) {
+    const node = data?.node || data, root = page('bed');
+    let pair = [], born = null, last = null;
+    const PART = { both: 'Something of both', plain: 'Two plain ones' };
+    const tint = (n, id) => { n.style.setProperty('--gene', GENE[BOONS[id].family][0]); return n; };
+    const draw = () => {
+      const run = game.run, four = born ? last : pair.length === 2 ? brood(run, node, ...pair) : null, struck = node.bed?.struck, done = node.bed?.child != null, price = costOf(run, BED_CUT);
+      const parent = (k) => { const id = (born?.lost ?? pair)[k]; return id ? tint(el('div', 'parent', lazyPlate('boon', id), el('b', null, BOONS[id].name)), id) : el('div', 'parent empty', el('b', null, k ? 'A second parent' : 'A first parent')); };
+      const cell = (i) => {
+        const c = four?.[i];
+        if (!c) return el('div', 'child empty', el('span', 'dim', '?'));
+        const out = struck === i, can = !born && struck == null && run.codons >= price;
+        return tint(el('div', 'child' + (out ? ' struck' : '') + (born ? born.child === i ? ' born' : ' unborn' : ''),
+          el('small', null, c.after ? `Takes after ${BOONS[c.after].name}` : PART[c.kind], out ? '' : el('em', 'num', born ? '' : struck == null ? ' 1 in 4' : ' 1 in 3')),
+          ...c.ids.map((id) => el('div', 'heir', lazyPlate('boon', id), el('div', null, el('b', null, BOONS[id].name), el('p', null, BOONS[id].desc)))),
+          born || out || struck != null ? '' : (() => { const b = btn('act strike', () => { if (game.bed('strike', node, i)) { game.audio?.ui('click'); draw(); } else ui.toast('Not enough Codons'); }, 'Rule it out ', codon(price)); b.disabled = !can; return b; })()), c.ids[0] ?? pair[0]);
+      };
+      const ids = [...new Set(run.boons)].sort((a, b) => FAMILIES.indexOf(BOONS[a].family) - FAMILIES.indexOf(BOONS[b].family));
+      const go = btn('act primary', () => {
+        if (done) { game.bed('leave', node); onward(); return; }
+        last = brood(game.run, node, ...pair);
+        born = game.bed('cross', node, ...pair);
+        if (!born) return;
+        game.audio?.ui('boon');
+        draw();
+      }, done ? 'Move on' : 'Lay them down together');
+      go.disabled = !done && pair.length < 2;
+      const keep = root.scrollTop;
+      root.replaceChildren(el('article', 'scene bedding', el('div', 'scene-body', el('div', 'lbl', `${node.name} · Crossing bed`), el('h1', null, 'The Crossing Bed'),
+        el('p', 'story', born ? 'One of them gets up. It has your eyes, all of them.' : 'Two of your evolutions go into the ground, and neither comes back. One of these four does.'),
+        el('div', 'square', el('div', 'corner', codon(run.codons)), parent(0), parent(1), cell(0), cell(1), cell(2), cell(3)),
+        done ? '' : el('div', 'mates', ids.length > 1 ? ids.map((id) => {
+          const b = tint(btn('mate' + (pair.includes(id) ? ' on' : ''), () => { pair = pair.includes(id) ? pair.filter((x) => x !== id) : [...pair, id].slice(-2); game.audio?.ui('click'); draw(); }, BOONS[id].name), id);
+          b.title = BOONS[id].desc; b.setAttribute('aria-pressed', pair.includes(id));
+          return b;
+        }) : el('p', 'dim', 'It takes two, and you do not carry two.')),
+        el('div', 'echo-foot', el('p', 'turns', born ? `${born.gained.map((id) => BOONS[id].name).join(' and ')} ${born.gained.length > 1 ? 'are' : 'is'} yours.` : pair.length < 2 ? 'Choose two parents.' : 'Both parents will be spent.'),
+          el('div', 'stall-row', done ? '' : btn('act', () => { game.bed('leave', node); onward(); }, 'Leave them be'), go)))));
+      root.scrollTop = keep;
+    };
+    draw();
+    return root;
+  }
+
   function tangle(data) {
     const node = data?.node || data, root = page('tangle'), n = node.tangle.order.length;
     const HUES = ['#ff4a30', '#ff8a2a', '#f2c230', '#9bd62c', '#2fd6a0', '#38b6e8', '#6d7dff', '#d560ff'];
@@ -540,6 +585,7 @@ export function createScreens(game, ui) {
       ['Laws of the ground', 'Some regions have a law of their own, written on the planet map. It binds both broods alike, so choose the ground that suits what you have become.'],
       ['Throes', `Twice as it fails, and three times in the deeper regions, a Heart clenches shut for ${THROES.clench} seconds, stuns what is near it and births a last brood to match your army. Yours does the same for you. Keep something back.`],
       ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
+      ['Crossing beds', 'Lay two of your evolutions down together. Both are spent, and one of the four children in the square is born: a rare one after either parent, something of both, or two plain ones. For Codons you can rule one out first.'],
       ['Echoing halls', 'Twelve cells, six things, each said twice. Open two at a time: if they are the same, it is yours. You have seven tries and your own memory.'],
       ['The three faces', 'The First Hunger wears one of three faces, and the planet map says which from your first step. ' + Object.values(FACES).map((f) => `${f.name}: ${f.desc}`).join(' ')],
       ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],
@@ -583,7 +629,7 @@ export function createScreens(game, ui) {
 
   const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
 
-  return { deeds, echoes, memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  return { deeds, echoes, bed, memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
 const GENE_NAME = { 'refine.rate': 'Refining', 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };

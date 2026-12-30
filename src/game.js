@@ -25,7 +25,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, strike, crossbreed, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordDeeds, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -169,6 +169,12 @@ export class Game {
     if (out && !run.quick) { if (i == null) bankEssence(run); saveRun(run); }
     return out;
   }
+  /** a crossing bed: strike one child out, breed two evolutions, or leave */
+  bed(act, node, a, b) {
+    const run = this.run, out = act === 'leave' ? leaveStop(run, node) : act === 'strike' ? strike(run, node, a) : crossbreed(run, node, a, b);
+    if (out && !run.quick) { if (act === 'leave') bankEssence(run); saveRun(run); }
+    return out;
+  }
   /** at a market even the first cut is paid for */
   knife(node) {
     return { get cuts() { return 1 + (node.cuts ?? 0); }, set cuts(v) { node.cuts = v - 1; } };
@@ -190,7 +196,7 @@ export class Game {
     else {
       enterRegion(this.run, id);
       if (node.type === 'echoes') openEchoes(this.run, node);
-      this.ui.show({ market: 'market', echoes: 'echoes', splice: 'splice', tangle: 'tangle' }[node.type] ?? 'event', node.type === 'splice' ? { node } : node);
+      this.ui.show({ market: 'market', echoes: 'echoes', bed: 'bed', splice: 'splice', tangle: 'tangle' }[node.type] ?? 'event', node.type === 'splice' ? { node } : node);
     }
   }
 

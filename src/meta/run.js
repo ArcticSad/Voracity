@@ -40,6 +40,7 @@ export { EVENTS, FEAST_BONUSES };
 
 const PLACES = {
   market: ['The Gene Market', 'The Barter Pool', 'The Codon Stalls'],
+  bed: ['The Crossing Bed', 'The Marriage Pool', 'The Square Garden'],
   echoes: ['The Hall of Echoes', 'The Listening Gallery', 'The Place That Answers'],
   tangle: ['The Knotted Gene', 'The Wrong Order', 'The Backward Spring'],
   splice: ['The Splicing Pool', 'The Open Table', 'The Seam'],
@@ -128,7 +129,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
   steps.forEach((step, l) => {
     if (!step.stop) return;
     if (step.last) { layers[l][0].type = 'market'; return; }
-    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['echoes', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
+    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['echoes', 2], ['bed', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
     since++;
     // the middle stop is reachable from most places, so what the run needs goes there
     for (const node of [layers[l][1], layers[l][0], layers[l][2]]) {
@@ -549,6 +550,42 @@ export function askEcho(run, node, i) {
   const out = { match: [from, i], text: '', gained: [], lost: [], notes: [] };
   applyEffect(run, c.kind === 'boon' ? { boon: c.id } : c.kind === 'plasmid' ? { plasmid: c.id } : c.kind === 'vial' ? { vialIds: [c.id] } : { codons: c.n }, mulberry32((node.seed + i) >>> 0), out);
   return out;
+}
+export const BED_CUT = 30;
+/** The four children two evolutions could have, as a square: [{ids, kind}]. The same parents always show the same four. */
+export function brood(run, node, a, b) {
+  if (a === b || !run.boons.includes(a) || !run.boons.includes(b)) return null;
+  [a, b] = [a, b].sort();
+  let h = (node.seed ^ 0x42454421) >>> 0;
+  for (const ch of a + b) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rng = mulberry32(h), left = [...run.boons];
+  for (const id of [a, b]) left.splice(left.indexOf(id), 1);
+  const fa = BOON_BY_ID[a].family, fb = BOON_BY_ID[b].family, taken = new Set([a, b]);
+  const one = (test, mixed) => { const [id] = rollBoons(rng, { ...rollTeam(run), boons: left, mixed }, 1, (x) => !taken.has(x.id) && test(x)); if (id) taken.add(id); return id; };
+  const rare = (f) => one((x) => x.family === f && !x.cross && x.rarity === 'rare') ?? one((x) => !x.cross && x.rarity === 'rare');
+  const both = one((x) => x.cross?.includes(fa) && x.cross.includes(fb) && fa !== fb, true) ?? one((x) => !x.cross && x.rarity === 'apex' && (x.family === fa || x.family === fb)) ?? one((x) => !x.cross && x.rarity !== 'common');
+  const plain = [fa, fb].map((f) => one((x) => x.family === f && !x.cross && x.rarity === 'common') ?? one((x) => !x.cross && x.rarity === 'common'));
+  const born = [{ kind: 'one', after: a, ids: [rare(fa)] }, { kind: 'both', ids: [both] }, { kind: 'plain', ids: plain }, { kind: 'one', after: b, ids: [rare(fb)] }];
+  for (const c of born) c.ids = c.ids.filter(Boolean);
+  return born;
+}
+/** Pay to be sure one of the four is not the one born. Once a bed. */
+export function strike(run, node, i) {
+  const price = costOf(run, BED_CUT), bed = (node.bed ??= {});
+  if (bed.child != null || bed.struck != null || !(i >= 0 && i < 4) || run.codons < price) return false;
+  run.codons -= price;
+  bed.struck = i;
+  return true;
+}
+/** Both parents are spent, and one child is born. */
+export function crossbreed(run, node, a, b) {
+  const bed = (node.bed ??= {}), four = bed.child == null ? brood(run, node, a, b) : null;
+  if (!four) return null;
+  const rng = mulberry32((node.seed ^ 0x4249) + run.boons.length * 31 >>> 0), odds = [0, 1, 2, 3].filter((i) => i !== bed.struck);
+  bed.child = odds[Math.floor(rng() * odds.length)];
+  for (const id of [a, b]) run.boons.splice(run.boons.indexOf(id), 1);
+  run.boons.push(...four[bed.child].ids);
+  return { child: bed.child, gained: four[bed.child].ids, lost: [a, b] };
 }
 /** Turn a stretch of a tangled strand around. */
 export function turnTangle(run, node, i, j) {

@@ -66,6 +66,10 @@ describe('the run', () => {
         } else if (node.type === 'tangle') {
           for (let i = 0; i < 9; i++) R.turnTangle(run, node, rnd(6), rnd(6));
           expect(R.takeTangle(run, node)).toBeTruthy();
+        } else if (node.type === 'bed') {
+          const had = run.boons.length, two = [...new Set(run.boons)].slice(0, 2);
+          if (two.length === 2) { const out = R.crossbreed(run, node, ...two); expect(run.boons.length).toBe(had - 2 + out.gained.length); expect(R.crossbreed(run, node, ...two)).toBe(null); }
+          expect(R.leaveStop(run, node)).toBe(true);
         } else if (node.type === 'echoes') {
           const e = R.openEchoes(run, node);
           expect(e.cells.length).toBe(12);
@@ -103,6 +107,27 @@ describe('the run', () => {
     expect(BOONS.length).toBeGreaterThanOrEqual(100);
     expect(new Set(BOONS.map((b) => b.id)).size).toBe(BOONS.length);
     for (const b of BOONS) if (b.power) expect(POWERS[b.power]).toBeTruthy();
+  });
+
+  it('a crossing bed shows four real children, keeps its word, and never bears the one ruled out', () => {
+    const seen = new Set();
+    for (let s = 1; s <= 200; s++) {
+      const run = R.newRun(s), node = { seed: s * 7919, id: 'b' };
+      run.boons = ['thick_hide', 'caustic', 'fat_roots', 'base_pairs', 'deep_well', 'thick_hide'].slice(s % 3);
+      run.codons = 100;
+      const [a, b] = [run.boons[0], run.boons[1 + (s % 2)]], four = R.brood(run, node, a, b);
+      expect(four.length).toBe(4);
+      expect(R.brood(run, node, b, a)).toEqual(four);
+      for (const c of four) { expect(c.ids.length).toBe(c.kind === 'plain' ? 2 : 1); for (const id of c.ids) expect(BOON_BY_ID[id]).toBeTruthy(); }
+      expect(R.strike(run, node, s % 4)).toBe(true);
+      expect(R.strike(run, node, 0)).toBe(false);
+      const out = R.crossbreed(run, node, a, b);
+      expect(out.child).not.toBe(s % 4);
+      expect(out.gained).toEqual(four[out.child].ids);
+      seen.add(out.child);
+    }
+    expect(seen.size).toBe(4);
+    expect(R.brood(R.newRun(1), { seed: 1 }, 'caustic', 'caustic')).toBe(null);
   });
 
   it('a wrapped parcel always holds something real, and never costs you for a thing you cannot carry', () => {

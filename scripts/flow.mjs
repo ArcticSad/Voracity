@@ -30,6 +30,9 @@ while (Date.now() - t0 < 100000) {
     } else if (k === 'tangle') {
       const seg = await page.$$('.tangle .seg:not([disabled])');
       if (seg.length && !seen.turned) { seen.turned = 1; await seg[1].click(); await seg[4].click(); await page.waitForTimeout(600); } else { delete seen.turned; await page.click('.tangle .act.primary'); }
+    } else if (k === 'bed') {
+      const mates = await page.$$('.bed .mate:not(.on)'), go = await page.$('.bed .act.primary:not([disabled])');
+      if (!go && mates.length > 1) { await mates[0].click(); await page.click('.bed .mate:not(.on)'); } else if (go) await go.click(); else await page.click('.bed .stall-row .act:not(.primary)');
     } else if (k === 'echoes') {
       const cell = await page.$$('.echoes .cell:not([disabled]):not(.up)');
       if (cell.length > 1) { await cell[0].click(); await cell[1].click(); await page.waitForTimeout(1300); } else await page.click('.echoes .act.primary');

@@ -16,6 +16,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **The First Hunger has three faces**, and the map names yours from the first step: the Maw, the Mirror (it copies your evolutions and raises your dead) and the Many-Hearted (sealed until three Lesser Hearts are torn out).
 - **Echoing halls**: twelve cells, six things each said twice. What you pair from memory is yours.
 - **Seven regions**, among them the Coiled Reef (fossil double helixes; rings that trade places) and the Cold Archive (ice that slows whoever leaves their own creep).
+- **Crossing beds**: lay two evolutions down together, read the square of four children they could have, rule one out for Codons, and one is born.
 - **Champions**: entrenched rivals raise one named, oversized body and send it for your Heart. Killing it pays Codons and an evolution.
 - **Deeds** are feats that pay essence the first time you manage them.
 - **Ancestral Memory** outlives the run: 56 genes on seven chromosomes. After a victory, eight **Depths** make the planet harder.
