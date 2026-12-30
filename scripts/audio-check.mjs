@@ -48,6 +48,11 @@ const out = await page.evaluate(async (calibrate) => {
   h('alert', ev('alert'), -19, 2); h('heartHit', ev('heartHit'), -17, 2); h('reject', ev('reject'), -27, 1);
   h('win', ev('gameover', { winner: 0 }), -17, 7); h('lose', ev('gameover', { winner: 1 }), -17, 7);
   h('boss_roar', ev('boss', { phase: 'roar' }), -13, 6);
+  h('throes', ev('throes', { stage: 1, team: 1 }), -14, 5);
+  h('omen_warn', ev('omen', { phase: 'warn', id: 'bloom' }), -19, 6);
+  h('omen_open', ev('omen', { phase: 'open', id: 'bloom' }), -20, 5);
+  h('omen_ours', ev('omen', { phase: 'claimed', id: 'bloom', team: 0 }), -18, 5);
+  h('omen_theirs', ev('omen', { phase: 'claimed', id: 'bloom', team: 1 }), -18, 5);
   h('heart_death', ev('destroyed', { kind: 'heart', size: 4 }), -12, 8);
   for (const k of ['worm', 'eruption', 'leech', 'spores', 'bonewind']) {
     h(`hazard_${k}_warn`, hz(k, 'warn'), -19, 8);

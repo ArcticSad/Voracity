@@ -8,7 +8,7 @@ export const TRIM = {
   volatile: 3.37, arc: 5.82, heal: 1.08, hatch: 6.78, hatch_big: 1.54, hatch_huge: 1.06,
   place: 2.48, grown: 4.23, demolished: 7.08, craft: 11.34, power_rage: 1.36, power_miasma: 2.56,
   power_quake: 1.01, power_spawnrain: 1.44, power_replicate: 1.5, power_graft: 1.5, power_stasis: 1.4, power_unravel: 1.3, milestone: 1.88, offer: 1.43, evolved: 1.01, alert: 3.2,
-  heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, throes: 1.9, heart_death: 1.38,
+  heartHit: 1.91, reject: 2.58, win: 2.54, lose: 0.87, boss_roar: 1.84, throes: 3.2, omen_warn: 1.1, omen_open: 1.71, omen_ours: 1.81, omen_theirs: 1.9, heart_death: 1.38,
   hazard_worm_warn: 0.94, hazard_worm: 1.3, hazard_eruption_warn: 1.24, hazard_eruption: 1.23, hazard_leech_warn: 5.88, hazard_leech: 4.25,
   hazard_spores_warn: 3.47, hazard_spores: 1.81, hazard_bonewind_warn: 3.39, hazard_bonewind: 3.13, worm_breach: 1.83,
 };
