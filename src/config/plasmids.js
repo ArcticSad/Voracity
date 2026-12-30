@@ -18,6 +18,8 @@ export const PLASMIDS = [
   p('slick_lining', 'Slick Lining', 'common', 'Veins run 25% faster.', 'Nothing sticks. Nothing stays.', { mods: { 'vein.speed': 1.25 } }),
   p('second_rind', 'Second Rind', 'common', 'All units have +1 armour.', 'The first one was only for show.', { adds: { 'unit.armor': 1 } }),
   p('barb_script', 'Barb Script', 'common', 'Skitters and Quillbacks deal +13% damage.', 'One line, repeated until it is sharp.', { mods: { 'skitter.dmg': 1.13, 'quill.dmg': 1.13 } }),
+  p('storm_glass', 'Storm Glass', 'common', 'Hazards hurt your bodies and organs half as much.', 'The weather inside it is always worse.', { mods: { 'hazard.dmg': 0.5 } }),
+  p('star_chart', 'Star Chart', 'common', 'Omens answer you 35% faster.', 'Every star on it has already fallen.', { mods: { 'omen.claim': 1.35 } }),
   p('cold_yolk', 'Cold Yolk', 'common', 'War Den creatures hatch 13% faster.', 'It keeps. It keeps and keeps.', { mods: { 'hatch.t2': 0.87 } }),
 
   p('first_litter', 'First Litter', 'rare', 'Each battle starts with 6 Skitters and 2 Quillbacks.', 'They were born waiting.', { units: { skitter: 6, quill: 2 } }),
@@ -37,6 +39,10 @@ export const PLASMIDS = [
   p('pale_milk', 'Pale Milk', 'rare', 'Weavers heal 40% more and have +25% health.', 'For the ones who come back open.', { mods: { 'heal.rate': 1.4, 'weaver.hp': 1.25 } }),
   p('codon_mould', 'Codon Mould', 'rare', 'After every battle, your Codons grow by a fifth, up to 45.', 'Leave letters in the damp, and see what they say.', { run: { interest: 0.2 } }),
   p('midwife', 'The Midwife', 'rare', 'Last broods of rival Hearts are 35% smaller, and each one you force pays 15 Codons.', 'She has never lost one she did not mean to.', { flags: ['midwife'] }),
+  p('hungry_ring', 'The Hungry Ring', 'rare', 'All units deal +16% damage. It eats 15 of the Codons you earn from every battle.', 'You wear it. It has begun to say the same of you.', { mods: { 'unit.dmg': 1.16 }, run: { codons: -15 } }),
+  p('heavy_crown', 'The Heavy Crown', 'rare', 'All units have +16% health and move 6% slower.', 'It fits. That is the worst of it.', { mods: { 'unit.hp': 1.16, 'unit.speed': 0.94 } }),
+  p('siege_tongue', 'The Far Tongue', 'rare', 'Turrets reach 15% farther.', 'It can taste the next valley.', { mods: { 'turret.range': 1.15 } }),
+  p('thin_wall', 'The Thin Wall', 'rare', 'Hatching takes 18% less time. Organs have 15% less health.', 'You can see them moving in there.', { mods: { 'hatch.time': 0.82, 'build.hp': 0.85 } }),
   p('long_fuse', 'The Long Fuse', 'rare', 'Tier III predators hatch 25% faster.', 'Lit before you were born.', { mods: { 'hatch.t3': 0.75 } }),
 
   p('primordial_soup', 'Primordial Soup', 'apex', 'Each battle starts with +50 chitin, +30 bile and +30 neurogel.', 'Still warm, four billion years on.', { start: { chitin: 50, acid: 30, neurogel: 30 } }),
@@ -46,6 +52,8 @@ export const PLASMIDS = [
   p('second_strand', 'The Second Strand', 'apex', 'The first evolution you take in each battle is copied, if it can be.', 'Every word, and its answer.', { flags: ['secondstrand'] }),
   p('seed_of_worlds', 'Seed of the Last World', 'apex', 'Each battle starts with a grown Helix Womb.', 'It was a planet, once. Somebody finished it.', { organs: { helix: 1 } }),
   p('hush_crown', 'The Hush Crown', 'apex', 'Every hit from your bodies and turrets slows its victim by 40% for 1.5s.', 'They kneel, because their legs have stopped.', { flags: ['numbing'] }),
+  p('ground_treaty', 'A Treaty with the Ground', 'apex', 'The land no longer harms, moves or slows you, and creep reaches 20% farther.', 'Signed by both parties. One of them is a mountain.', { flags: ['native'], mods: { 'creep.radius': 1.2 } }),
+  p('empty_throne', 'The Empty Throne', 'apex', 'All units have +15% health and damage. -10 psyche.', 'Nobody has sat here for some time. Listen to how well it runs.', { mods: { 'unit.hp': 1.15, 'unit.dmg': 1.15 }, adds: { 'psyche.cap': -10 } }),
   p('mother_cell', 'Mother Cell', 'apex', 'Your Heart makes 4 more biomass a second.', 'She has never stopped dividing.', { adds: { 'heart.income': 4 } }),
 ];
 export const PLASMID_BY_ID = Object.fromEntries(PLASMIDS.map((x) => [x.id, x]));
@@ -63,6 +71,10 @@ export const VIALS = [
   v('vial_ichor', 'Vial of Ichor', 'Next battle: +110 ichor and +35 neurogel at the start.', 'Thick, blue, and thinking.', { start: { ichor: 110, neurogel: 35 } }),
   v('vial_numb', 'Vial of Hush', 'Next battle: your hits slow their victims by 40% for 1.5s.', 'Drink. Wait. Do not try to stand.', { flags: ['numbing'] }),
   v('vial_mending', 'Vial of Mending', 'Next battle: units regrow 2% health a second after 5s without fighting.', 'It closes over your finger.', { flags: ['regrowth'] }),
+  v('vial_weather', 'Vial of Fair Weather', 'Next battle: the land does not harm, move or slow you.', 'There is a small sun at the bottom.', { flags: ['native'] }),
+  v('vial_star', 'Vial of Starlight', 'Next battle: Omens answer you twice as fast.', 'It leans toward the window.', { mods: { 'omen.claim': 2 } }),
+  v('vial_stone', 'Vial of Stillness', 'Next battle: bodies that have stood still for 2s take 25% less damage.', 'You put it down an hour ago. It is still settling.', { flags: ['stonestill'] }),
+  v('vial_crowd', 'Vial of Voices', 'Next battle: +16 psyche.', 'Hold it to your ear. Now hold it further away.', { adds: { 'psyche.cap': 16 } }),
   v('vial_roots', 'Vial of Roots', 'Next battle: extraction and refining are 18% faster.', 'The ground leans in.', { mods: { 'extract.rate': 1.18, 'refine.rate': 1.18 } }),
 ];
 export const VIAL_BY_ID = Object.fromEntries(VIALS.map((x) => [x.id, x]));

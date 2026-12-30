@@ -10,6 +10,7 @@ import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { applyBoon } from '../src/sim/mods.js';
 import { goalOf } from '../src/sim/milestones.js';
 import { mulberry32 } from '../src/sim/util.js';
+import { stepOmens } from '../src/sim/omens.js';
 import { stepThroes } from '../src/sim/throes.js';
 import { AFFIXES } from '../src/config/affixes.js';
 import { BUILDINGS } from '../src/config/buildings.js';
@@ -111,6 +112,14 @@ const MODS = {
     run(w, 1);
     const b = w.lists.vein.find((v) => v.items.length);
     return b.x + b.items[0].p;
+  },
+  'hazard.dmg': (make, T) => { const w = make(); return damageUnit(w, solo(w, T, 'behemoth', 30, 30), 100, { team: -1, kind: 'hazard' }); },
+  'omen.claim': (make, T) => {
+    const w = make();
+    w.omens = { active: { id: 'x', x: 32, y: 32, r: 3, phase: 'open', left: 99, claim: 0, by: T } };
+    solo(w, T, 'ravager', 32, 32);
+    stepOmens(w, 0.05);
+    return w.omens.active.claim;
   },
   'creep.radius': (make, T) => { const w = make(); run(w, 60); return w.teams[T].stats.creepTiles; },
   'turret.dmg': firstShot,
