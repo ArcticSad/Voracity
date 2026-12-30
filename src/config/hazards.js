@@ -18,7 +18,7 @@ export const HAZARDS = {
   },
   spores: {
     name: 'Spore Bloom', warn: 5, strike: 25, r: 5, speed: 0.7, dot: 2.5, heal: 6, sight: 0.5,
-    line: 'A soft cloud drifts in. It mends flesh and steals eyes.',
+    line: 'A soft cloud drifts in. It mends bodies and steals eyes.',
   },
   bonewind: {
     name: 'Bone Wind', warn: 5, strike: 20, sight: 0.5, range: 0.5, meleeSpeed: 1.1,

@@ -43,7 +43,7 @@ const HAZARD_HELP = {
   worm: 'The furrow shows its path and the circles where it breaches. Move your army off them.',
   eruption: 'Leave the glowing circles before they burst.',
   leech: 'Ground beside the pools floods, slows and drains. Keep your army on higher ground.',
-  spores: 'Inside a cloud flesh mends but sight is halved.',
+  spores: 'Inside a cloud bodies mend but sight is halved.',
   bonewind: 'Sight and ranged reach are halved. Close in with teeth.',
 };
 const name = (r) => RES_INFO[r].name.toLowerCase();

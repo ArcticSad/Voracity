@@ -33,9 +33,9 @@ export function chart(samples, mine, theirs) {
   const line = (team) => samples.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.army[team]).toFixed(1)}`).join('');
   const lost = (team) => samples.filter((p, i) => i && p.organs[team] < samples[i - 1].organs[team])
     .map((p) => `<path d="M${x(p.t) - 3} ${H - B - 3 - team * 8}l6 -6m-6 0l6 6" stroke="${team ? theirs : mine}" stroke-width="1.8"/>`).join('');
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<path d="M${x(end * f)} ${H - B}v3" stroke="#2c1a10"/><text x="${x(end * f)}" y="${H - 4}" text-anchor="${f === 1 ? 'end' : 'middle'}">${clock(end * f)}</text>`).join('');
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<path d="M${x(end * f)} ${H - B}v3" stroke="#a58a80"/><text x="${x(end * f)}" y="${H - 4}" text-anchor="${f === 1 ? 'end' : 'middle'}">${clock(end * f)}</text>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Army sizes over the battle" style="width:100%;font:10px Georgia,serif;fill:#5a3a24">
-    <path d="M${L} ${T}V${H - B}H${W - 4}" fill="none" stroke="#2c1a10" stroke-width="1.2"/>${ticks}
+    <path d="M${L} ${T}V${H - B}H${W - 4}" fill="none" stroke="#a58a80" stroke-width="1.2"/>${ticks}
     <text x="${L - 4}" y="${y(top) + 8}" text-anchor="end">${top}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">0</text>
     <path d="${line(1)}" fill="none" stroke="${theirs}" stroke-width="1.8" stroke-dasharray="5 3" stroke-linejoin="round"/>
     <path d="${line(0)}" fill="none" stroke="${mine}" stroke-width="2.4" stroke-linejoin="round"/>${lost(0)}${lost(1)}</svg>`;
@@ -236,7 +236,7 @@ export function createScreens(game, ui) {
     const sum = (x) => (x ? Array.from(x).reduce((s, v) => s + v, 0) : 0);
     const rows = [['Matter delivered', sum(a.delivered), sum(b.delivered)], ['Matter refined', sum(a.produced), sum(b.produced)],
       ['Creatures hatched', a.hatched, b.hatched], ['Kills', a.kills, b.kills], ['Creatures lost', a.unitsLost, b.unitsLost], ['Organs and veins lost', a.organsLost, b.organsLost], ['Organs and veins destroyed', a.organsKilled, b.organsKilled]];
-    const mine = STRAINS[data.strain || game.run?.strain]?.color || '#a02a20';
+    const mine = STRAINS[data.strain || game.run?.strain]?.accent || '#ff9a80';
     const rival = STRAINS[data.rival];
     const samples = data.samples || [];
     const peak = samples.reduce((m, p) => (p.army[0] > m.n ? { n: p.army[0], t: p.t } : m), { n: 0, t: 0 });
@@ -244,10 +244,11 @@ export function createScreens(game, ui) {
     const gain = (data.essence || []).reduce((s, [, n]) => s + n, 0);
     return page('result ' + (won ? 'won' : 'lost'),
       el('article', 'plate wide',
+        el('img', { class: 'plate-strand', src: art(won ? 'egg' : 'bones', won ? 11 : 4), alt: '' }),
         el('h1', null, won ? 'Their Heart is yours' : spared ? 'Something survives' : 'Your Heart is still'),
         el('p', 'story', won ? `${rival?.name || 'The rival mind'} goes quiet after ${clock(data.time ?? world?.time)}, and its code becomes yours.${data.withered ? ' Its Heart was the weaker, and withered.' : ''}` : `Your brood falls still after ${clock(data.time ?? world?.time)}. ${data.withered ? 'Your Heart was the weaker, and withered. ' : ''}Voracity feeds on what you were.`),
         spared ? el('p', 'story', `${spared.spore ? 'The Undying Spore opens' : 'The memory holds'}: the run goes on${spared.lost ? `, but ${BOONS[spared.lost]?.name || spared.lost} is gone` : ''}. The region still stands.`) : '',
-        samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#3b2a1c') }),
+        samples.length > 1 ? el('figure', 'chart', el('div', { html: chart(samples, mine, '#e8d2b8') }),
           el('figcaption', null, el('span', { style: `color:${mine}` }, '— your army'), el('span', null, `- - ${rival?.name || 'rival'}`), el('span', null, '× an organ torn down'), peak.n ? el('span', null, `peak ${peak.n} at ${clock(peak.t)}`) : '')) : '',
         el('table', 'num',
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
@@ -273,9 +274,10 @@ export function createScreens(game, ui) {
     const won = data.won ?? run?.won;
     return page('runend ' + (won ? 'won' : 'lost'),
       el('article', 'plate',
+        el('img', { class: 'plate-strand tall', src: art(won ? 'titan' : 'husk', 7), alt: '' }),
         el('h1', null, won ? 'Voracity is one mind' : 'The hunt goes on without you'),
-        el('p', 'story', won ? 'The First Hunger is digested. Every root, rib and predator on the planet now breathes when you do.' : 'Another mind will climb over your bones. Grow again, differently.'),
-        el('p', 'num', `${run?.history.length || 0} region${run?.history.length === 1 ? '' : 's'} taken · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
+        el('p', 'story', won ? 'The First Hunger is digested. Every root, rib and predator on the planet now breathes when you do.' : 'Another mind will read what is left of you. Grow again, differently.'),
+        el('p', 'num', `${runSummary(run).rows.filter((r) => !r.lost).length} rival hives digested · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
         summaryTable(run),
         run?.boons.length ? el('div', null, el('div', 'lbl', 'Evolutions at the end'), chips(run.boons)) : '',
         run?.plasmids?.length ? el('div', null, el('div', 'lbl', 'Plasmids'), el('div', 'chips', run.plasmids.map((id) => el('span', { class: 'chip', title: PLASMID_BY_ID[id]?.desc }, PLASMID_BY_ID[id]?.name)))) : '',
@@ -361,7 +363,7 @@ export function createScreens(game, ui) {
     const stat = (list) => el('div', 'stats num', list.filter((x) => x[1]).map(([k, v]) => el('span', null, `${k} ${v}`)));
     const heart = BUILDINGS.heart, port = BUILDINGS.ventricle;
     const notes = [
-      ['Through living flesh', 'Your creatures slip through your own organs, though they prefer open ground. Carapace walls stop them.'],
+      ['Through living organs', 'Your creatures slip through your own organs, though they prefer open ground. Carapace walls stop them.'],
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],

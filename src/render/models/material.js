@@ -111,7 +111,7 @@ const GENES = /* glsl */`
     float between = step(min(k1, k2), 0.275) * step(abs(fract(turn * 3.0) - 0.5), abs(sin(w1 * 5.0)) * 0.275);
     float rg = between * (1.0 - smoothstep(0.12, 0.2 + oa * 9.0, abs(fract(vObj.y * 9.0) - 0.5))) * 0.55;
     float rd = pow(0.5 + 0.5 * sin(vObj.y * 4.0 - uTime * 2.2 + vFx.w * 5.0), 5.0);
-    totalEmissiveRadiance += gene * wall * max(os, rg) * (0.16 + 0.6 * rd) * (1.0 - vFx.z * 0.9) * (1.0 - vFx.x);
+    totalEmissiveRadiance += gene * wall * max(os, rg * 0.25) * (0.12 + 0.5 * rd) * (1.0 - vFx.z * 0.9) * (1.0 - vFx.x);
   #else
     // karyotype bands down the back of every body: the same code, in the same order, on every one of a kind
     float bx = vObj.x * 11.0, cell = floor(bx), code = fract(sin(cell * 78.23 + 3.1) * 437.58);

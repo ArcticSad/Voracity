@@ -217,7 +217,7 @@ export function splash(world, team, x, y, r, dmg, src, opts = {}) {
 export function heartCoat(world, src) {
   const range = HEART_COAT[UNITS[src?.kind]?.tier];
   if (!range) return 1;
-  const age = Math.max(0, Math.min(1, (world.time - 360) / (world.quickenAt - 360)));
+  const age = Math.max(0, Math.min(1, (world.time - 540) / (world.quickenAt - 540)));
   const share = (range[0] + (range[1] - range[0]) * age) * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
   const thin = world.quickening ? Math.min(1, (world.time - world.quickenAt) / 240) : 0;
   return share + Math.max(0, 1 - share) * thin * 0.7;

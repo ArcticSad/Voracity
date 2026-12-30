@@ -206,3 +206,28 @@
 #vui .stall .tab.on { color: #fff; background: #1d5a49; border-color: #58d6ae; z-index: 1; }
 /* far stops keep their names to themselves until you ask */
 #vui .node.stop.distant:not(:hover):not(:focus-visible):not(.on) .nname { opacity: 0; }
+
+/* the record of a battle, read off a dark gel */
+.plate { --ink: #f3e9dc; color: var(--letter) !important; background: linear-gradient(180deg, #24111a, #0f070b 70%) !important; border: 0 !important; border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #6b4048, 0 26px 70px rgba(0,0,0,.75) !important; }
+.plate h1, .plate h2, .plate h3 { color: #fffaf0 !important; }
+.plate::before, .plate::after { display: none !important; }
+.plate .lbl, .plate .dim { color: #b59e92 !important; }
+.plate th, .plate td { border-bottom-color: rgba(214,160,140,.17) !important; }
+.plate thead th { border-bottom-color: #8a5a54 !important; }
+.plate tr.total th, .plate tr.total td { border-top-color: #8a5a54 !important; }
+.result.lost .plate h1, .runend.lost .plate h1 { color: #ff8d78 !important; }
+.plate .chip { color: var(--letter) !important; border-color: #7a5550 !important; }
+.plate .chip.fam-swarm { border-color: #ff4a30 !important; } .plate .chip.fam-carapace { border-color: #e6a23c !important; } .plate .chip.fam-venom { border-color: #9bd62c !important; }
+.plate .chip.fam-mind { border-color: #4aa4ff !important; } .plate .chip.fam-bloom { border-color: #35d6a2 !important; } .plate .chip.fam-helix { border-color: #d560ff !important; }
+.plate .chart text { fill: #cdbab0 !important; }
+.plate figcaption { color: #cdbab0 !important; }
+.essence-gain { align-items: center; }
+.plate .plate-strand { width: calc(100% + 68px); height: 84px; margin: -20px -34px -26px; object-fit: cover; border-radius: 12px 12px 0 0; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); flex: none; }
+.plate .plate-strand.tall { height: 170px; margin-bottom: -44px; }
+.plate select { background: #1b0c12 !important; color: var(--letter) !important; border: 1px solid #7a5550 !important; }
+.plate select option { background: #1b0c12; color: var(--letter); }
+.screens > .screen.settings, .screens > .screen.runend, .screens > .screen.codex { background: radial-gradient(ellipse at 50% 30%, #26101a, #090406 76%); }
+.chromosome header { height: 92px; box-sizing: border-box; }
+@media (max-width: 1500px) { .chromosome h2 { font-size: 19px !important; white-space: nowrap; } }
+@media (max-height: 800px) { .scene.brief .vista { height: 130px; } .scene.brief .scene-body { margin-top: -90px; padding-bottom: 10px; } .scene.brief h1 { font-size: 30px !important; } .scene.brief + .cards .gene { min-height: 400px; } .scene.brief + .cards .gart { height: 160px; } }

@@ -37,7 +37,7 @@ export function rivalMight(d) {
 }
 
 /** Share of a blow that gets through a Heart's coat, by the tier of the striker: [young Heart, by the Quickening]. */
-export const HEART_COAT = { 1: [0.04, 0.18], 2: [0.1, 0.42], 3: [1.2, 1.2] };
+export const HEART_COAT = { 1: [0.02, 0.12], 2: [0.05, 0.34], 3: [1.2, 1.2] };
 
 export const NEUTRAL_AGGRO = 7;
 export const NEUTRAL_LEASH = 14;
