@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest';
+import { flatWorld } from './helpers.js';
+import { spawnUnit } from '../src/sim/units.js';
+import { damageUnit, killUnit } from '../src/sim/combat.js';
+import { recompute, add, mul } from '../src/sim/mods.js';
+import { RI } from '../src/config/resources.js';
+import { traitsOf } from '../src/config/boons.js';
+const world = (...boons) => flatWorld({ hazards: false, omens: false, boons: [boons, []] });
+const foe = { team: 1, kind: 'x' };
+
+describe('third generation evolutions', () => {
+  it('Standing Stone rewards standing still', () => {
+    const w = world('standing_stone'), u = spawnUnit(w, 0, 'behemoth', 40, 40);
+    w.time = 100; u.movedAt = 99.5;
+    const moving = damageUnit(w, u, 60, foe); u.movedAt = 90;
+    expect(damageUnit(w, u, 60, foe)).toBeLessThan(moving * 0.8);
+  });
+  it('Mercy Gene bites the wounded harder', () => {
+    const w = world('coup_de_grace'), a = spawnUnit(w, 0, 'ravager', 40, 40), u = spawnUnit(w, 1, 'behemoth', 41, 40);
+    const whole = damageUnit(w, u, 40, a); u.hp = u.maxHp * 0.3;
+    expect(damageUnit(w, u, 40, a)).toBeGreaterThan(whole * 1.3);
+  });
+  it('Ossuary and Grief Reflex answer a death', () => {
+    const w = world('ossuary', 'grief_reflex'), u = spawnUnit(w, 0, 'skitter', 40, 40), near = spawnUnit(w, 0, 'skitter', 42, 40), far = spawnUnit(w, 0, 'skitter', 60, 40), had = w.teams[0].pool[RI.calcite];
+    killUnit(w, u, foe);
+    expect(w.teams[0].pool[RI.calcite]).toBe(had + 4);
+    expect(near.grief).toBeGreaterThan(w.time);
+    expect(far.grief ?? 0).toBe(0);
+  });
+  it('Native Flora is left alone by the land', () => {
+    const w = world('native_flora'), a = spawnUnit(w, 0, 'ravager', 40, 40), b = spawnUnit(w, 1, 'ravager', 44, 40), land = { team: -1, kind: 'hazard' };
+    expect(damageUnit(w, a, 50, land)).toBe(0);
+    expect(damageUnit(w, b, 50, land)).toBeGreaterThan(0);
+  });
+  it('Lodestone pays psyche for Omens; Full Expression counts traits', () => {
+    const w = world('lodestone'), t = w.teams[0], before = add(t, 'psyche.cap');
+    t.stats.omens = 2; recompute(w, 0);
+    expect(add(t, 'psyche.cap')).toBe(before + 10);
+    const v = world('full_expression', 'base_pairs', 'polymerase', 'silent_mutation'), n = traitsOf(v.teams[0].boons).length;
+    expect(n).toBeGreaterThan(0);
+    expect(mul(v.teams[0], 'unit.hp')).toBeGreaterThanOrEqual(1 + 0.04 * n - 1e-9);
+  });
+});

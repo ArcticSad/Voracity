@@ -262,6 +262,7 @@ function attack(world, u, def, st, t) {
   const team = world.teams[u.team];
   let cd = st.cd;
   if (u.rageT > 0) cd /= 1.5;
+  if (world.time < u.grief) cd /= 1.25;
   if (u.songT > 0) cd /= SIG.song.atkSpeed;
   if (u.hp < u.maxHp * 0.4 && has(team, 'frenzy')) cd /= 1.4;
   u.cd = cd;
@@ -624,6 +625,7 @@ export function stepUnits(world, dt) {
     collide(world, nav, u, def, dt);
     const moved = Math.hypot(u.x - u.px, u.y - u.py) / dt;
     u.moving = moved > 0.4;
+    if (u.moving) u.movedAt = world.time;
     // shoved idle units stay where they were put
     if (u.order.t === 'idle' && !u.chasing && !u.returning) { u.home.x = u.x; u.home.y = u.y; }
     let want = u.face;

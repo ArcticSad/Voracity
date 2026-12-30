@@ -191,6 +191,17 @@ export const BOONS = [
   x('root_mind', 'The Wood Wide Web', 'mind', 'bloom', 'Refining +25%, extraction +18%, and veins run 25% faster.', 'Every root is also a nerve.', { mods: { 'refine.rate': 1.25, 'extract.rate': 1.18, 'vein.speed': 1.25 } }),
   x('open_genome', 'The Open Genome', 'mind', 'helix', 'Every evolution you take in battle also gives 25 neurogel and 5 Apex Strand, and heals your bodies by a quarter.', 'Read aloud, it does something.', { flags: ['insight'] }),
   x('tree_of_life', 'Tree of Life', 'bloom', 'helix', 'Helix Wombs work 50% faster, tier III hatches 25% faster, and your Heart makes 3 more biomass a second.', 'Every branch is still attached.', { mods: { 'refine.helix': 1.5, 'hatch.t3': 0.75 }, adds: { 'heart.income': 3 } }),
+  // ---- third generation: how a brood stands, grieves and belongs ----
+  b('grief_reflex', 'Grief Reflex', 'swarm', 'rare', 'When a body dies, your bodies within 4 tiles attack 25% faster for 3s.', 'It has no word for mourning. It has this.', { flags: ['avenge'] }),
+  b('long_stride', 'Long Stride', 'swarm', 'common', 'All units move 7% faster.', 'The ground was closer than they thought.', { mods: { 'unit.speed': 1.07 }, max: 2 }),
+  b('standing_stone', 'Standing Stone', 'carapace', 'rare', 'Bodies that have stood still for 2s take 25% less damage.', 'Moss first. Then the certainty.', { flags: ['stonestill'] }),
+  b('slow_gestation', 'Slow Gestation', 'carapace', 'rare', 'All units have +20% health and +8% damage, and take 18% longer to hatch.', 'It is not late. It is being finished.', { mods: { 'unit.hp': 1.2, 'unit.dmg': 1.08, 'hatch.time': 1.18 } }),
+  b('coup_de_grace', 'Mercy Gene', 'venom', 'rare', 'Your bodies deal +45% damage to bodies below 35% health.', 'Something in the wound calls the teeth back.', { flags: ['mercy'] }),
+  b('glass_teeth', 'Glass Teeth', 'venom', 'rare', 'All units deal +28% damage and have 15% less health.', 'They break off in whatever they are in.', { mods: { 'unit.dmg': 1.28, 'unit.hp': 0.85 } }),
+  b('lodestone', 'Lodestone', 'mind', 'rare', 'Omens answer you 60% faster, and each one claimed is worth +5 psyche until the battle ends.', 'Everything that falls here has always been falling toward you.', { flags: ['lodestone'] }),
+  b('ossuary', 'Ossuary', 'bloom', 'common', 'Each of your dead leaves 4 calcite behind.', 'Nothing is lost. It is only put away.', { flags: ['ossuary'] }),
+  b('native_flora', 'Native Flora', 'bloom', 'rare', 'The land no longer harms, moves or slows you. Extraction +10%.', 'You were not forgiven. You were recognised.', { flags: ['native'], mods: { 'extract.rate': 1.1 } }),
+  b('full_expression', 'Full Expression', 'helix', 'rare', 'Units have +4% health and damage for every trait your lineages express.', 'Every gene in the house with its lamp lit.', { flags: ['expressed'] }),
 ];
 
 export const BOON_BY_ID = Object.fromEntries(BOONS.map((x) => [x.id, x]));

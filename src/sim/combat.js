@@ -148,8 +148,11 @@ const prowess = (world, src) => (1 + PAGE * (src?.pages ?? 0)) * (src?.kills > 0
 
 export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
-  const raw = opts?.pierceArmor;
+  const raw = opts?.pierceArmor, own = world.teams[u.team];
+  if (src?.kind === 'hazard' && has(own, 'native')) return 0;
   dmg *= prowess(world, src);
+  if (world.time - (u.movedAt ?? -9) > 2 && has(own, 'stonestill')) dmg *= 0.75;
+  if (src?.maxHp && !isBuilding(src) && src.team < 2 && u.hp < u.maxHp * 0.35 && has(world.teams[src.team], 'mercy')) dmg *= 1.45;
   const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u, src);
   u.hp -= real;
   u.lastHit = world.time;
@@ -179,6 +182,8 @@ export function killUnit(world, u, src) {
   emit(world, 'death', { id: u.id, kind: u.kind, a: u.a, x: u.x, y: u.y, team: u.team });
   if (team?.stats) team.stats.unitsLost = (team.stats.unitsLost ?? 0) + 1;
 
+  if (u.team < 2 && has(team, 'ossuary') && team.pool) team.pool[RI.calcite] += 4;
+  if (u.team < 2 && has(team, 'avenge')) for (const v of world.units.values()) if (v.team === u.team && Math.abs(v.x - u.x) < 4 && Math.abs(v.y - u.y) < 4) v.grief = world.time + 3;
   const killer = src && src.team !== u.team ? world.teams[src.team] : null;
   if (killer && src.team < 2) {
     if (killer.stats) {
@@ -244,6 +249,7 @@ export function heartCoat(world, src) {
 
 export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
+  if (src?.kind === 'hazard' && has(world.teams[b.team], 'native')) return 0;
   dmg *= prowess(world, src) * (src && !isBuilding(src) ? mul(world.teams[src.team], 'siege.dmg') : 1);
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));

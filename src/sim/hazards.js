@@ -5,6 +5,7 @@ import { HAZARDS, BIOME_HAZARD, HAZARD_TIMING } from '../config/hazards.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
 import { mulberry32, emit } from './util.js';
+import { has } from './mods.js';
 import { damageUnit, damageBuilding } from './combat.js';
 
 const SRC = { team: -1, kind: 'hazard' };
@@ -91,7 +92,7 @@ function crossingRings(world, rng) {
 function cross(world, a) {
   const { W, H } = world;
   for (const u of groundUnits(world)) {
-    if (u.root > 0 || !a.circles.some((c) => Math.hypot(u.x - c.x, u.y - c.y) <= c.r)) continue;
+    if (u.root > 0 || has(world.teams[u.team], 'native') || !a.circles.some((c) => Math.hypot(u.x - c.x, u.y - c.y) <= c.r)) continue;
     const x = W - u.x, y = H - u.y, i = Math.floor(y) * W + Math.floor(x);
     if (world.map.tile[i] || world.occ[i]) continue;
     u.x = u.px = x; u.y = u.py = y;
@@ -241,12 +242,12 @@ function stepActive(world, dt) {
   } else if (a.kind === 'leech') {
     const mask = waterMask(world);
     for (const u of groundUnits(world)) {
-      if (!mask[Math.floor(u.y) * world.W + Math.floor(u.x)]) continue;
+      if (!mask[Math.floor(u.y) * world.W + Math.floor(u.x)] || has(world.teams[u.team], 'native')) continue;
       u.slow = Math.max(u.slow, dt * 2);
       bleed(world, u, a.def.drain, dt);
     }
   } else if (a.kind === 'whiteout') {
-    for (const u of groundUnits(world)) if (world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] !== u.team + 1) u.slow = Math.max(u.slow, dt * 2);
+    for (const u of groundUnits(world)) if (!has(world.teams[u.team], 'native') && world.creep[Math.floor(u.y) * world.W + Math.floor(u.x)] !== u.team + 1) u.slow = Math.max(u.slow, dt * 2);
   } else if (a.kind === 'spores') {
     for (const c of a.clouds) {
       c.x += c.vx * dt; c.y += c.vy * dt;

@@ -50,6 +50,8 @@ export function recompute(world, teamId) {
   if (flags.has('unwritten')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.008 * boons.length);
   if (flags.has('junkdna')) every('unit.hp', 1 + 0.015 * boons.length);
   if (flags.has('founder')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.05 * Object.keys(lineages(boons)).length);
+  if (flags.has('expressed')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.04 * traitsOf(boons).length);
+  if (flags.has('lodestone')) mods.add['psyche.cap'] = (mods.add['psyche.cap'] ?? 0) + 5 * (team.stats?.omens ?? 0);
   if (flags.has('menagerie')) every('unit.dmg', 1 + 0.02 * (team.plasmids?.length ?? 0));
 
   if (LAW_BY_ID[world.law]) apply(LAW_BY_ID[world.law]);

@@ -184,6 +184,42 @@ function addProbe(key) {
 
 // Flags and powers: each probe returns a number that must be larger with the evolution than without.
 const FLAGS = {
+  avenge: (make, T) => {
+    const w = make(), a = solo(w, T, 'skitter', 30, 30), b = solo(w, T, 'skitter', 32, 30);
+    killUnit(w, a, { team: 1 - T, kind: 'x' });
+    return b.grief ?? 0;
+  },
+  stonestill: (make, T) => {
+    const w = make(), u = solo(w, T, 'behemoth', 30, 30);
+    w.time = 100; u.movedAt = 90;
+    return -damageUnit(w, u, 60, { team: 1 - T, kind: 'x' });
+  },
+  mercy: (make, T) => {
+    const w = make(), a = solo(w, T, 'ravager', 30, 30), u = solo(w, 1 - T, 'behemoth', 31, 30);
+    u.hp = u.maxHp * 0.3;
+    return damageUnit(w, u, 40, a);
+  },
+  lodestone: (make, T) => {
+    const w = make();
+    w.teams[T].stats.omens = 2;
+    recompute(w, T);
+    return w.teams[T].mods.add['psyche.cap'] ?? 0;
+  },
+  ossuary: (make, T) => {
+    const w = make(), u = solo(w, T, 'skitter', 30, 30), had = w.teams[T].pool[RI.calcite];
+    killUnit(w, u, { team: 1 - T, kind: 'x' });
+    return w.teams[T].pool[RI.calcite] - had;
+  },
+  native: (make, T) => {
+    const w = make(), u = solo(w, T, 'ravager', 30, 30);
+    return -damageUnit(w, u, 50, { team: -1, kind: 'hazard' });
+  },
+  expressed: (make, T) => {
+    const w = make(), t = w.teams[T];
+    t.boons = [...t.boons, 'base_pairs', 'polymerase', 'silent_mutation'];
+    recompute(w, T);
+    return solo(w, T, 'skitter', 30, 30).maxHp;
+  },
   symbiosis: refined,
   twinbirth: (make, T) => {
     const w = make(), b = grow(w, 'broodpit', 30, 30, {}, T);
