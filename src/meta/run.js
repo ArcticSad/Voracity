@@ -301,10 +301,10 @@ function judge(run, stats) {
   const vow = VOW_BY_ID[run.vow];
   delete run.vow;
   if (!vow) return;
-  const kept = vow.kept(stats), out = { gained: [], lost: [], notes: [] };
-  if (kept) applyEffect(run, vow.effect, mulberry32((run.seed ^ 0x564f57) + run.history.length * 7919 >>> 0), out);
-  else run.codons = Math.max(0, (run.codons ?? 0) - VOW_PRICE);
-  run.sworn = { id: vow.id, kept, gained: out.gained, notes: out.notes };
+  const oath = plasmidEffects(run.plasmids).oath, kept = vow.kept(stats), out = { gained: [], lost: [], notes: [] };
+  if (kept) applyEffect(run, oath ? { ...vow.effect, codons: (vow.effect.codons ?? 0) + oath } : vow.effect, mulberry32((run.seed ^ 0x564f57) + run.history.length * 7919 >>> 0), out);
+  else if (!oath) run.codons = Math.max(0, (run.codons ?? 0) - VOW_PRICE);
+  run.sworn = { id: vow.id, kept, cost: kept || oath ? 0 : VOW_PRICE, gained: out.gained, notes: out.notes };
 }
 
 /** Something left behind catches up: after the next battle won, and always before the First Hunger. */

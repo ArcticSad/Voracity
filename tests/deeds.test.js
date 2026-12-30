@@ -19,6 +19,7 @@ describe('deeds', () => {
     const seen = new Set([
       facts({ type: 'elite', time: 600 }), facts({ time: 1700 }, {}, { unitsLost: 3 }), facts({ endedBy: 'omens', throes: 2, hungers: 9 }, {}, { kills: 400, organsKilled: 90, alphaKills: 1, champions: 1, hatchedT3: 7, omens: 4 }),
       facts({}, { boons: swarm }), facts({}, { boons: six }), facts({}, { boons: by('chimera').slice(0, 3), codons: 500, plasmids: Array(7).fill('x') }), facts({}, { boons: by('apex').slice(0, 3) }),
+      facts({}, { sworn: { kept: true } }), facts({ type: 'boss' }, { daily: '2027-01-05' }),
       facts({ type: 'boss', face: 'mirror' }), facts({ type: 'boss', face: 'hearts' }),
       ...['choir', 'bloomkin', 'silence', 'unwritten', 'grafted'].map((strain) => facts({ type: 'boss' }, { strain, depth: 8 })),
     ].flatMap((d) => ids(d)));

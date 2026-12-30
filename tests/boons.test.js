@@ -11,6 +11,7 @@ import { applyBoon } from '../src/sim/mods.js';
 import { goalOf } from '../src/sim/milestones.js';
 import { mulberry32 } from '../src/sim/util.js';
 import { stepOmens } from '../src/sim/omens.js';
+import { initChampion } from '../src/sim/champion.js';
 import { stepThroes } from '../src/sim/throes.js';
 import { AFFIXES } from '../src/config/affixes.js';
 import { BUILDINGS } from '../src/config/buildings.js';
@@ -185,6 +186,16 @@ function modProbe(key) {
 function addProbe(key) {
   if (key === 'psyche.cap') return (make, T) => { const w = make(); w.step(); return w.teams[T].psycheCap; };
   if (key === 'heart.income') return (make, T) => { const w = make(); w.teams[T].pool[RI.biomass] = 0; run(w, 5); return w.teams[T].pool[RI.biomass]; };
+  if (key === 'champion.prize') return (make) => {
+    const w = make(); initChampion(w, { id: 'ash_king', front: 1 }); w.champion.at = 0;
+    run(w, 1); killUnit(w, w.champion.unit, null); run(w, 1);
+    return w.teams[0].stats.codons;
+  };
+  if (key === 'champion.late') return (make) => {
+    const w = make(); initChampion(w, { id: 'ash_king', front: 1 }); w.champion.at = 1;
+    for (let t = 1; t < 400; t += 10) { w.time = t; w.step(); if (w.champion.unit) return t; }
+    return 400;
+  };
   const [kind, stat] = key.split('.');
   if (stat !== 'armor') return null;
   // damage turned aside

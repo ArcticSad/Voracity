@@ -176,6 +176,14 @@ describe('vows', () => {
     expect(plain.codons - lose.codons).toBe(VOW_PRICE);
     for (const r of [win, lose]) expect(r.vow).toBeUndefined();
   });
+  it('the Knotted Thread pays more and forgives', () => {
+    const run = swear('ruin'), plain = swear('ruin'), lose = swear('ruin'), none = swear(undefined);
+    run.plasmids = ['knotted_thread']; lose.plasmids = ['knotted_thread'];
+    completeRegion(run, { stats: good.ruin }); completeRegion(plain, { stats: good.ruin });
+    completeRegion(lose, { stats: bad.ruin }); completeRegion(none, { stats: bad.ruin });
+    expect(run.codons - plain.codons).toBe(40);
+    expect(lose.codons).toBe(none.codons);
+  });
   it('are found on the road, three at a time, and can always be refused', () => {
     const stops = Array.from({ length: 60 }, (_, s) => newRun(s + 1, 'choir', []).nodes.filter((n) => n.type === 'vow')).flat();
     expect(stops.length).toBeGreaterThan(20);

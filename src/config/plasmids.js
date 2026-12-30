@@ -55,6 +55,12 @@ export const PLASMIDS = [
   p('ground_treaty', 'A Treaty with the Ground', 'apex', 'The land no longer harms, moves or slows you, and creep reaches 20% farther.', 'Signed by both parties. One of them is a mountain.', { flags: ['native'], mods: { 'creep.radius': 1.2 } }),
   p('empty_throne', 'The Empty Throne', 'apex', 'All units have +15% health and damage. -10 psyche.', 'Nobody has sat here for some time. Listen to how well it runs.', { mods: { 'unit.hp': 1.15, 'unit.dmg': 1.15 }, adds: { 'psyche.cap': -10 } }),
   p('mother_cell', 'Mother Cell', 'apex', 'Your Heart makes 4 more biomass a second.', 'She has never stopped dividing.', { adds: { 'heart.income': 4 } }),
+  p('knotted_thread', 'Knotted Thread', 'common', 'A vow you keep pays 40 Codons more. A vow you break costs nothing.', 'One knot for each thing it said it would do.', { run: { oath: 40 } }),
+  p('trophy_hook', 'Trophy Hook', 'common', 'Champions are worth 30 more Codons.', 'It has room for one more. It always does.', { adds: { 'champion.prize': 30 } }),
+  p('weathervane', 'The Weathervane', 'common', 'Omens answer you 35% faster.', 'It points at whatever is about to be your problem.', { mods: { 'omen.claim': 1.35 } }),
+  p('false_dawn', 'False Dawn', 'rare', 'Champions rise 3 minutes later, and hatching takes 6% less time.', 'They are still asleep. Something is holding the sun down.', { adds: { 'champion.late': 180 }, mods: { 'hatch.time': 0.94 } }),
+  p('first_drawing', 'The First Drawing', 'rare', 'The first body of each kind you hatch in a battle has 80% more health and damage.', 'Charcoal, on the inside of an egg. It is you, but better.', { flags: ['firstborn'] }),
+  p('old_quarrel', 'An Old Quarrel', 'rare', 'Every rival body you kill teaches yours: 1% less damage from its kind, up to 30%.', 'Nobody remembers how it began. Your skin does.', { flags: ['immune'] }),
 ];
 export const PLASMID_BY_ID = Object.fromEntries(PLASMIDS.map((x) => [x.id, x]));
 
@@ -87,7 +93,7 @@ const total = (list, key, table) => (list ?? []).reduce((s, id) => s + (table[id
 /** What the carried plasmids do between battles. */
 export const plasmidEffects = (ids) => ({
   codons: total(ids, 'codons', PLASMID_BY_ID), rerolls: total(ids, 'rerolls', PLASMID_BY_ID), banishes: total(ids, 'banishes', PLASMID_BY_ID),
-  discount: total(ids, 'discount', PLASMID_BY_ID), luck: total(ids, 'luck', PLASMID_BY_ID), hunger: total(ids, 'hunger', PLASMID_BY_ID), interest: total(ids, 'interest', PLASMID_BY_ID), spoils: total(ids, 'spoils', PLASMID_BY_ID),
+  discount: total(ids, 'discount', PLASMID_BY_ID), luck: total(ids, 'luck', PLASMID_BY_ID), hunger: total(ids, 'hunger', PLASMID_BY_ID), interest: total(ids, 'interest', PLASMID_BY_ID), spoils: total(ids, 'spoils', PLASMID_BY_ID), oath: total(ids, 'oath', PLASMID_BY_ID),
 });
 
 /** n distinct plasmids not yet carried. */

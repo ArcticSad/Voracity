@@ -4,7 +4,7 @@ import { el, btn, text, fmtTime, cap } from './dom.js';
 import { RULE } from './wither.js';
 import { autoScale } from './ui.js';
 import { QUICKENING } from '../sim/world.js';
-import { VOW_BY_ID, VOW_PRICE } from '../config/vows.js';
+import { VOW_BY_ID } from '../config/vows.js';
 import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
@@ -476,7 +476,7 @@ export function createScreens(game, ui) {
           el('thead', null, el('tr', null, el('th', null, ''), el('th', null, 'You'), el('th', null, 'Rival'))),
           el('tbody', null, rows.map(([k, x, y]) => el('tr', null, el('th', { scope: 'row' }, k), el('td', null, Math.round(x || 0)), el('td', null, Math.round(y || 0)))))),
         el('div', null, el('div', 'lbl', 'Evolved in this battle'), data.gained?.length ? chips(data.gained) : el('span', 'dim', 'Nothing')),
-        data.sworn ? el('div', `sworn ${data.sworn.kept ? 'kept' : 'broken'}`, el('b', null, VOW_BY_ID[data.sworn.id].name), el('span', null, data.sworn.kept ? `Kept. ${[...data.sworn.gained.map((id) => BOONS[id]?.name ?? id), ...data.sworn.notes].join(' · ') || 'Paid'}` : `Broken: ${VOW_BY_ID[data.sworn.id].say.toLowerCase()}. ${VOW_PRICE} Codons lost.`)) : '',
+        data.sworn ? el('div', `sworn ${data.sworn.kept ? 'kept' : 'broken'}`, el('b', null, VOW_BY_ID[data.sworn.id].name), el('span', null, data.sworn.kept ? `Kept. ${[...data.sworn.gained.map((id) => BOONS[id]?.name ?? id), ...data.sworn.notes].join(' · ') || 'Paid'}` : `Broken: ${VOW_BY_ID[data.sworn.id].say.toLowerCase()}. ${data.sworn.cost ? `${data.sworn.cost} Codons lost.` : 'The knot holds: nothing lost.'}`)) : '',
         data.codons ? el('div', 'essence-gain num', el('span', 'lbl', 'Codons'), codon(`+${data.codons}`), el('b', null, `${data.codonsTotal} in hand`)) : '',
         data.essence ? el('div', 'essence-gain num', el('span', 'lbl', 'Essence'), data.essence.map(([k, n]) => el('span', null, `+${n} ${k}`)),
           el('b', null, gain ? `${data.essenceTotal} in memory` : `none gained · ${data.essenceTotal} in memory`)) : '',

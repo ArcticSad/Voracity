@@ -29,6 +29,7 @@ const BY_POWER = { rage: ['skitter', 5], miasma: ['bombard', 1], quake: ['behemo
 const BY_ID = {
   thick_hide: ['ravager', 1], long_legs: ['skitter', 3], potent_venom: ['stinger', 1], long_throat: ['quill', 3], foresight: ['prowler', 1], living_mountain: ['behemoth', 1], glass_fangs: ['skitter', 1], heat_shock: ['bombard', 1], fast_twitch: ['spitjaw', 1],
   base_pairs: [null, 1], polymerase: [null, 1], silent_mutation: ['skitter', 1], point_mutation: ['alpha', 1], splice_variant: ['warden', 1], dominant_allele: [null, 1], single_will: ['alpha', 1], dense_organs: ['carapace', 1], cheap_growth: ['polyp', 2], fast_growth: ['broodpit', 2], endless_tide: ['skitter', 5],
+  knotted_thread: ['~fork', 1], trophy_hook: ['~spur', 1], weathervane: ['~eye', 1], false_dawn: ['~orb', 1], first_drawing: ['broodpit', 1], old_quarrel: ['carapace', 1],
   amber_bead: ['~orb', 1], old_tooth: ['tooth*', 1], wax_sheath: ['carapace', 1], spur: ['~spur', 1], stray_bases: ['~bases', 1], seer_stone: ['~eye', 1], black_lip: ['~lips', 1], market_tongue: ['~tongue', 1],
   lucky_codon: ['~codon', 1], split_tongue: ['~fork', 1], primordial_soup: ['bilevat', 1], undying_spore: ['fungus*', 1], golden_base: ['~bar', 1], second_strand: ['helix', 1],
   lichen_map: ['polyp', 1], slick_lining: ['ventricle', 1], second_rind: ['carapace', 2], barb_script: ['quill', 1], cold_yolk: ['warden', 1], knit_scar: ['broodpit', 1], sour_blood: ['bombard', 1], pale_milk: ['weaver', 1], codon_mould: ['fungus*', 3], long_fuse: ['crucible', 1],
