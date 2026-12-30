@@ -66,6 +66,11 @@ describe('the run', () => {
         } else if (node.type === 'tangle') {
           for (let i = 0; i < 9; i++) R.turnTangle(run, node, rnd(6), rnd(6));
           expect(R.takeTangle(run, node)).toBeTruthy();
+        } else if (node.type === 'echoes') {
+          const e = R.openEchoes(run, node);
+          expect(e.cells.length).toBe(12);
+          for (let i = 0; i < 20; i++) R.askEcho(run, node, rnd(12));
+          expect(R.leaveStop(run, node)).toBe(true);
         } else if (node.type === 'splice') {
           for (const op of ['excise', 'copy', 'transmute']) if (run.boons.length) R.spliceAt(run, node, op, run.boons[0]);
           expect(R.leaveStop(run, node)).toBe(true);
@@ -263,5 +268,28 @@ describe('what a choice says', () => {
       if (e.rivalBoon) expect(say, at).toMatch(new RegExp(`rivals gain ${e.rivalBoon} evolution`));
       if (e.gamble) expect(say, at).toMatch({ 50: /even odds/i, 34: /one chance in three/i, 60: /three chances in five/i, 65: /two chances in three/i }[Math.round(e.gamble.p * 100)]);
     }
+  });
+});
+
+describe('echoing halls', () => {
+  it('pay for pairs only, and close when the tries are spent', () => {
+    let total = 0;
+    for (let s = 1; s <= 60; s++) {
+      const run = R.newRun(s, 'choir'), node = { seed: s * 977, id: 'e' }, e = R.openEchoes(run, node), seen = new Map(), key = (c) => `${c.kind}${c.id ?? c.n}`;
+      expect(R.openEchoes(run, node)).toBe(e);
+      const ask = (i) => { const out = R.askEcho(run, node, i); if (out) seen.set(i, key(e.cells[i])); return out; };
+      while (!R.echoOver(e)) {
+        const free = e.cells.map((c, i) => i).filter((i) => !e.cells[i].found), known = free.filter((i) => seen.has(i)), fresh = free.filter((i) => !seen.has(i));
+        const twin = known.find((i) => known.some((j) => j !== i && seen.get(j) === seen.get(i)));
+        const a = twin ?? fresh[0];
+        ask(a);
+        expect(R.askEcho(run, node, a)).toBe(null);
+        ask(free.find((j) => j !== a && seen.get(j) === seen.get(a)) ?? fresh.find((j) => j !== a) ?? free.find((j) => j !== a));
+      }
+      total += e.cells.filter((c) => c.found).length / 2;
+      expect(R.askEcho(run, node, e.cells.findIndex((c) => !c.found))).toBe(null);
+    }
+    console.log('pairs for a perfect memory', (total / 60).toFixed(2));
+    expect(total / 60).toBeGreaterThan(2); expect(total / 60).toBeLessThan(5);
   });
 });

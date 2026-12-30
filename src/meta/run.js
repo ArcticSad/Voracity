@@ -36,6 +36,7 @@ export { EVENTS, FEAST_BONUSES };
 
 const PLACES = {
   market: ['The Gene Market', 'The Barter Pool', 'The Codon Stalls'],
+  echoes: ['The Hall of Echoes', 'The Listening Gallery', 'The Place That Answers'],
   tangle: ['The Knotted Gene', 'The Wrong Order', 'The Backward Spring'],
   splice: ['The Splicing Pool', 'The Open Table', 'The Seam'],
   vault: ['The Fossil Vault', 'The Amber Cache', 'The Sealed Clutch'],
@@ -116,7 +117,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
   steps.forEach((step, l) => {
     if (!step.stop) return;
     if (step.last) { layers[l][0].type = 'market'; return; }
-    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
+    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['echoes', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
     since++;
     // the middle stop is reachable from most places, so what the run needs goes there
     for (const node of [layers[l][1], layers[l][0], layers[l][2]]) {
@@ -487,6 +488,35 @@ export function restock(run, node) {
   delete node.stock;
   openMarket(run, node);
   return true;
+}
+export const ECHO_TRIES = 7;
+/** Twelve cells of an echoing hall, six things said twice. */
+export function openEchoes(run, node) {
+  if (node.echo) return node.echo;
+  const rng = mulberry32((node.seed ^ 0x4543484f) >>> 0), team = rollTeam(run);
+  const rare = rollBoons(rng, team, 1, (x) => x.rarity === 'rare'), plain = rollBoons(rng, team, 3, (x) => x.rarity === 'common');
+  const said = [...rare, ...plain].slice(0, 3).map((id) => ({ kind: 'boon', id }));
+  const [ring] = rollPlasmids(rng, run.plasmids, 1);
+  if (ring) said.push({ kind: 'plasmid', id: ring });
+  said.push({ kind: 'vial', id: pick(rng, VIALS).id });
+  for (const n of [50, 35, 25]) if (said.length < 6) said.push({ kind: 'codons', n });
+  const cells = said.flatMap((x) => [{ ...x }, { ...x }]);
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  return node.echo = { cells, first: null, tries: ECHO_TRIES };
+}
+export const echoOver = (e) => e.tries <= 0 || e.cells.every((c) => c.found);
+/** Ask one cell. The first of a pair is only heard; the second either answers it or does not. */
+export function askEcho(run, node, i) {
+  const e = node.echo, c = e?.cells[i];
+  if (!c || c.found || i === e.first || echoOver(e)) return null;
+  if (e.first == null) { e.first = i; return { heard: true }; }
+  const a = e.cells[e.first], from = e.first;
+  e.first = null; e.tries--;
+  if (a.kind !== c.kind || a.id !== c.id || a.n !== c.n) return { miss: [from, i] };
+  a.found = c.found = true;
+  const out = { match: [from, i], text: '', gained: [], lost: [], notes: [] };
+  applyEffect(run, c.kind === 'boon' ? { boon: c.id } : c.kind === 'plasmid' ? { plasmid: c.id } : c.kind === 'vial' ? { vialIds: [c.id] } : { codons: c.n }, mulberry32((node.seed + i) >>> 0), out);
+  return out;
 }
 /** Turn a stretch of a tangled strand around. */
 export function turnTangle(run, node, i, j) {

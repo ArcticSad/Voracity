@@ -298,3 +298,18 @@
 .deed-done { width: 100%; }
 @media (max-height: 800px) { .result .plate.wide { gap: 5px; padding-top: 12px; } .result .chart svg { max-height: 88px; } .result .plate .story { font-size: 14.5px; } .result .last-word { font-size: 18px; margin: 0; } }
 .toast.trait { border-color: var(--gene); border-width: 1px 1px 1px 4px; font-size: 14px; padding: 6px 16px; color: #fff3e2; box-shadow: 0 0 22px -6px var(--gene); }
+/* the hall of echoes */
+.screens > .screen.echoes { background: radial-gradient(ellipse at 50% 20%, #1c1424, #070409 75%); }
+.scene.echoing { width: min(1040px, 95vw); background: linear-gradient(#1f1420, #0e070c); } .echoing .scene-body { margin-top: 0; padding: 24px 36px 26px; gap: 8px; } .echoing .story { max-width: 80ch; font-size: 17px; }
+.hall { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 10px 0 6px; perspective: 1400px; }
+#vui .cell { height: clamp(150px, 26vh, 196px); padding: 0; border: 0; background: none; display: block; cursor: pointer; opacity: 1; }
+.cell .flip { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .42s cubic-bezier(.3,.7,.3,1); } .cell.up .flip { transform: rotateY(180deg); }
+.cell .back, .cell .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 10px; overflow: hidden; border: 1px solid #5b3a4a; background: #1a0f18; }
+.cell .back i { position: absolute; inset: 0; background: repeating-radial-gradient(circle at 50% 50%, transparent 0 9px, rgba(216,150,190,.2) 10px 11px); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 72%); mask-image: radial-gradient(circle, #000 20%, transparent 72%); animation: echo 5s ease-in-out infinite; animation-delay: var(--d); } @keyframes echo { 50% { transform: scale(1.16); opacity: .5; } }
+#vui .cell:hover:not(.up) .back, #vui .cell:focus-visible .back { border-color: #e0a0c8; background: #2a1626; } #vui .cell:focus-visible { outline: none; } #vui .cell:focus-visible .flip { box-shadow: 0 0 0 2px #e0a0c8; border-radius: 10px; }
+.cell .face { transform: rotateY(180deg); border-color: color-mix(in srgb, var(--gene) 55%, #2a1219); display: flex; flex-direction: column; } .cell .face .lazyart, .cell .face .coins { flex: 1; min-height: 0; width: 100%; } .cell .coins { display: grid; place-items: center; } .cell .coins svg { width: 58px; }
+.cell .face b { font: 15px/1.15 var(--serif); padding: 7px 8px 9px; text-align: center; color: var(--letter); background: #140a10; }
+.cell.found .face { border-color: var(--gene); box-shadow: inset 0 0 0 1px var(--gene), 0 0 22px -4px var(--gene); } .cell.late { opacity: .4 !important; filter: grayscale(.7); }
+.echo-foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; min-height: 62px; } .echo-foot p { margin: 0; } .echo-foot .turns { font: italic 18px var(--serif); color: #f3dfc4; } .echo-foot .said { font: 14.5px var(--sans); color: #c9b6ae; min-height: 1.4em; margin-top: 3px; }
+#vui .echo-foot .act.primary { padding: 12px 24px; font-size: 17px; background: var(--oxblood-hi); border-color: #c06a50; }
+@media (prefers-reduced-motion: reduce) { .cell .flip { transition: none; } .cell .back i { animation: none; } }

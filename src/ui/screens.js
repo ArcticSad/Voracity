@@ -12,7 +12,7 @@ import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.j
 import { runSummary } from '../meta/chronicle.js';
 import { createPlanetScreen } from './planet.js';
 import { memoryPage } from './memory.js';
-import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY } from './genecard.js';
+import { geneCard, codon, lineageRow, plateFor, lazyPlate, numbers, FAMILY, CODON } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { DEEDS, DEED_BY_ID } from '../config/deeds.js';
@@ -20,7 +20,7 @@ import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
-import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
+import { canChoose, costOf, openMarket, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run', unwritten: 'Digest the First Hunger once' };
 /** how far each locked strain is, from the meta record */
@@ -233,6 +233,54 @@ export function createScreens(game, ui) {
   }
 
   // ---------- a gene in the wrong order ----------
+  function echoes(data) {
+    const node = data?.node || data, e = node.echo, root = page('echoes');
+    const thing = (c) => (c.kind === 'boon' ? BOONS[c.id] : c.kind === 'plasmid' ? PLASMID_BY_ID[c.id] : c.kind === 'vial' ? VIAL_BY_ID[c.id] : { name: `${c.n} Codons`, desc: 'Loose letters.' });
+    const hue = (c) => (c.kind === 'boon' ? GENE[BOONS[c.id].family][0] : c.kind === 'plasmid' ? '#e8c37a' : c.kind === 'vial' ? '#7fd8e8' : '#f0c04a');
+    const open = new Set(e.first == null ? [] : [e.first]);
+    let busy = false;
+    const say = el('p', 'turns'), note = el('p', 'said'), hall = el('div', { class: 'hall', role: 'group', 'aria-label': 'Twelve cells' });
+    const cells = e.cells.map((c, i) => {
+      const t = thing(c), b = btn('cell', () => ask(i),
+        el('span', 'flip', el('span', 'back', el('i')), el('span', 'face', c.kind === 'codons' ? el('span', { class: 'coins', html: CODON }) : lazyPlate(c.kind, c.id), el('b', null, t.name))));
+      b.style.setProperty('--gene', hue(c)); b.style.setProperty('--d', `${-(i * 0.37)}s`);
+      return b;
+    });
+    hall.append(...cells);
+    function draw() {
+      const over = echoOver(e);
+      cells.forEach((b, i) => {
+        const c = e.cells[i], up = c.found || open.has(i) || over;
+        b.classList.toggle('up', up); b.classList.toggle('found', !!c.found); b.classList.toggle('late', over && !c.found);
+        b.setAttribute('aria-label', up ? `Cell ${i + 1}: ${thing(c).name}${c.found ? ', yours' : ''}` : `Cell ${i + 1}, closed`);
+        b.disabled = over || !!c.found;
+        b.title = up ? thing(c).desc : '';
+      });
+      const got = e.cells.filter((c) => c.found).length / 2;
+      say.textContent = over ? (got === 6 ? 'You have heard all of it.' : got ? `The hall goes quiet. ${got} of its six voices ${got === 1 ? 'is' : 'are'} yours.` : 'The hall goes quiet, and keeps what it knows.') : `${e.tries} ${e.tries === 1 ? 'try' : 'tries'} left${got ? ` · ${got} yours` : ''}`;
+    }
+    function ask(i) {
+      if (busy || open.has(i)) return;
+      const out = game.echo(node, i);
+      if (!out) return;
+      open.add(i);
+      game.audio?.ui(out.match ? 'boon' : 'click');
+      if (out.match) { const t = thing(e.cells[i]); note.textContent = `${t.name}: ${out.gained[0] && out.gained[0] !== e.cells[i].id ? BOONS[out.gained[0]].name : out.notes[0] ?? t.desc}`; open.clear(); }
+      else note.textContent = thing(e.cells[i]).name + (out.heard ? ' …' : ' does not answer it.');
+      if (!out.miss) return draw();
+      // let both be seen before they close
+      busy = true;
+      const over = echoOver(e);
+      cells[i].classList.add('up');
+      setTimeout(() => { busy = false; open.clear(); draw(); }, over ? 600 : 1150);
+    }
+    root.append(el('article', 'scene echoing', el('div', 'scene-body', el('div', 'lbl', `${node.name} · Echoing hall`), el('h1', null, 'The Hall of Echoes'),
+      el('p', 'story', 'Everything here was said twice. Open two cells; if they say the same thing, it was always yours.'), hall,
+      el('div', 'echo-foot', el('div', null, say, note), btn('act primary', () => { game.echo(node); ui.show(...game.nextPage()); }, 'Leave the hall')))));
+    draw();
+    return root;
+  }
+
   function tangle(data) {
     const node = data?.node || data, root = page('tangle'), n = node.tangle.order.length;
     const HUES = ['#ff4a30', '#ff8a2a', '#f2c230', '#9bd62c', '#2fd6a0', '#38b6e8', '#6d7dff', '#d560ff'];
@@ -479,6 +527,7 @@ export function createScreens(game, ui) {
       ['Laws of the ground', 'Some regions have a law of their own, written on the planet map. It binds both broods alike, so choose the ground that suits what you have become.'],
       ['Throes', `Twice as it fails, and three times in the deeper regions, a Heart clenches shut for ${THROES.clench} seconds, stuns what is near it and births a last brood to match your army. Yours does the same for you. Keep something back.`],
       ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
+      ['Echoing halls', 'Twelve cells, six things, each said twice. Open two at a time: if they are the same, it is yours. You have seven tries and your own memory.'],
       ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],
       ['Chimeras', `Once two lineages both run ${CHIMERA_AT} deep in you, evolutions that belong to both can be offered. There is one for every pair, and each counts toward the traits of both.`],
       ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],
@@ -520,7 +569,7 @@ export function createScreens(game, ui) {
 
   const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
 
-  return { deeds, memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  return { deeds, echoes, memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
 const GENE_NAME = { 'refine.rate': 'Refining', 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };
