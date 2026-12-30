@@ -1,5 +1,5 @@
 // Ancestral Memory: the permanent genome bought with essence. Pure data and rules.
-// Six chromosomes of eight genes; each gene is read only once the one before it is.
+// Seven chromosomes of eight genes; each gene is read only once the one before it is.
 
 export const BRANCHES = {
   minds: { name: 'Lineage', line: 'What you are born as.' },
@@ -8,6 +8,7 @@ export const BRANCHES = {
   ancestors: { name: 'Ancestors', line: 'Shapes that can be offered again.' },
   sight: { name: 'Sight', line: 'What waits ahead, and how strong.' },
   trade: { name: 'Barter', line: 'Codons and the markets.' },
+  land: { name: 'The Land', line: 'How the ground receives you.' },
 };
 
 const n = (id, branch, name, cost, desc, fx) => ({ id, branch, name, cost, desc, fx, needs: [] });
@@ -68,6 +69,15 @@ export const MEMORY = [
   n('haggle2', 'trade', 'An Old Friend', 10, 'Everything costs another 10% fewer Codons.', { discount: 0.1 }),
   n('goodhands', 'trade', 'Steady Hands', 12, 'The first two cuts at every splicing pool are free.', { cuts: 1 }),
   n('borrowed', 'trade', 'Something Borrowed', 15, 'Begin each run with a random common plasmid.', { plasmids: 1 }),
+
+  n('longstain', 'land', 'A Longer Stain', 2, 'Creep reaches 10% farther.', { mods: { 'creep.radius': 1.1 } }),
+  n('shelter', 'land', 'Good Shelter', 4, 'Hazards hurt your bodies and organs a third less.', { mods: { 'hazard.dmg': 0.67 } }),
+  n('openhand', 'land', 'The Open Hand', 5, 'Omens answer you 25% faster.', { mods: { 'omen.claim': 1.25 } }),
+  n('shortway', 'land', 'The Short Way', 7, 'All units move 5% faster.', { mods: { 'unit.speed': 1.05 } }),
+  n('scartissue', 'land', 'Scar Tissue', 8, 'All healing is 25% stronger.', { mods: { 'heal.rate': 1.25 } }),
+  n('downhill', 'land', 'All Runs Downhill', 10, 'Veins run 20% faster.', { mods: { 'vein.speed': 1.2 } }),
+  n('deepcellar', 'land', 'A Deep Cellar', 12, 'Refining is 10% faster.', { mods: { 'refine.rate': 1.1 } }),
+  n('expected', 'land', 'You Were Expected', 15, 'All units hatch 10% faster.', { mods: { 'hatch.time': 0.9 } }),
 ];
 MEMORY.forEach((m, i) => { m.gene = i % GENES; if (m.gene) m.needs = [MEMORY[i - 1].id]; });
 export const MEMORY_BY_ID = Object.fromEntries(MEMORY.map((m) => [m.id, m]));

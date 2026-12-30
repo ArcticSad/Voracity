@@ -17,7 +17,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **Echoing halls**: twelve cells, six things each said twice. What you pair from memory is yours.
 - **Seven regions**, among them the Coiled Reef (fossil double helixes; rings that trade places) and the Cold Archive (ice that slows whoever leaves their own creep).
 - **Deeds** are feats that pay essence the first time you manage them.
-- **Ancestral Memory** outlives the run: 48 genes on six chromosomes. After a victory, eight **Depths** make the planet harder.
+- **Ancestral Memory** outlives the run: 56 genes on seven chromosomes. After a victory, eight **Depths** make the planet harder.
 
 ## Play
 

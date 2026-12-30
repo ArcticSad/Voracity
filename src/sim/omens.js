@@ -5,7 +5,7 @@ import { LAW_BY_ID } from '../config/laws.js';
 import { UNITS } from '../config/units.js';
 import { RI } from '../config/resources.js';
 import { mulberry32, emit } from './util.js';
-import { has, recompute } from './mods.js';
+import { has, mul, recompute } from './mods.js';
 import { killBuilding } from './build.js';
 import { spawnUnit } from './units.js';
 import { offerPick } from './milestones.js';
@@ -85,7 +85,7 @@ export function stepOmens(world, dt) {
   if (holder >= 0 && a.by !== holder) {
     a.claim -= rate * 2;
     if (a.claim <= 0) { a.claim = 0; a.by = holder; }
-  } else if (holder >= 0) a.claim += rate * (has(world.teams[holder], 'lodestone') ? 1.6 : 1);
+  } else if (holder >= 0) a.claim += rate * (has(world.teams[holder], 'lodestone') ? 1.6 : 1) * mul(world.teams[holder], 'omen.claim');
   else if (!a.contested) a.claim = Math.max(0, a.claim - dt / 40);
   if (a.claim >= 1) return finish(world, a.by);
   // it will not close while somebody is on it

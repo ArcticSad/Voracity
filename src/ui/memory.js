@@ -1,12 +1,12 @@
-// Ancestral Memory: six chromosomes of eight genes, turning in the dark. What is remembered burns; what is not, waits.
+// Ancestral Memory: seven chromosomes of eight genes, turning in the dark. What is remembered burns; what is not, waits.
 import { el, btn } from './dom.js';
 import { MEMORY, MEMORY_BY_ID, BRANCHES, canRemember, GENES } from '../config/memory.js';
 import { loadMeta, remember } from '../meta/save.js';
 import { GENE } from '../render/geneart.js';
 
-export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'] };
+export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'], land: GENE.venom };
 const KEYS = Object.keys(BRANCHES);
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 /** where gene i sits down the chromosome, 0..1 */
 const geneAt = (i) => 0.05 + (i / (GENES - 1)) * 0.9;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -76,7 +76,7 @@ export function memoryPage(ui) {
   // ---------- the strands ----------
   const g = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const motes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.377) % 1, s: 0.4 + ((i * 7) % 10) / 9, k: i % 6 }));
+  const motes = Array.from({ length: 70 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.377) % 1, s: 0.4 + ((i * 7) % 10) / 9, k: i % KEYS.length }));
   let time = 3, last = 0, lit = false;
   function paint(now) {
     if (node.isConnected) lit = true; else if (lit) return; // the page is gone

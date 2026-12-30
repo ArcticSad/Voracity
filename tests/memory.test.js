@@ -8,9 +8,9 @@ import { mulberry32 } from '../src/sim/util.js';
 const all = MEMORY.map((m) => m.id);
 
 describe('ancestral memory', () => {
-  it('is six chromosomes of eight genes', () => {
-    expect(MEMORY.length).toBe(48);
-    expect(new Set(MEMORY.map((m) => m.branch)).size).toBe(6);
+  it('is seven chromosomes of eight genes', () => {
+    expect(MEMORY.length).toBe(56);
+    expect(new Set(MEMORY.map((m) => m.branch)).size).toBe(7);
     for (const m of MEMORY) {
       expect(m.cost).toBeGreaterThanOrEqual(2);
       expect(m.cost).toBeLessThanOrEqual(16);

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld } from './helpers.js';
+import { World } from '../src/sim/world.js';
+import { newRun, battleConfig } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
@@ -39,5 +41,12 @@ describe('third generation evolutions', () => {
     const v = world('full_expression', 'base_pairs', 'polymerase', 'silent_mutation'), n = traitsOf(v.teams[0].boons).length;
     expect(n).toBeGreaterThan(0);
     expect(mul(v.teams[0], 'unit.hp')).toBeGreaterThanOrEqual(1 + 0.04 * n - 1e-9);
+  });
+  it('The Land chromosome softens hazards for its owner only', () => {
+    const run = newRun(5, 'choir', ['longstain', 'shelter', 'openhand']);
+    const w = new World({ ...battleConfig(run, run.nodes[0]), hazards: false, omens: false }), land = { team: -1, kind: 'hazard' };
+    const a = spawnUnit(w, 0, 'behemoth', 40, 40), b = spawnUnit(w, 1, 'behemoth', 50, 40);
+    expect(mul(w.teams[0], 'omen.claim')).toBeCloseTo(1.25 * mul(w.teams[1], 'omen.claim'));
+    expect(damageUnit(w, a, 100, land)).toBeLessThan(damageUnit(w, b, 100, land) * 0.75);
   });
 });

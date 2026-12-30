@@ -151,6 +151,7 @@ export function damageUnit(world, u, dmg, src, opts) {
   const raw = opts?.pierceArmor, own = world.teams[u.team];
   if (src?.kind === 'hazard' && has(own, 'native')) return 0;
   dmg *= prowess(world, src);
+  if (src?.kind === 'hazard') dmg *= mul(own, 'hazard.dmg');
   if (world.time - (u.movedAt ?? -9) > 2 && has(own, 'stonestill')) dmg *= 0.75;
   if (src?.maxHp && !isBuilding(src) && src.team < 2 && u.hp < u.maxHp * 0.35 && has(world.teams[src.team], 'mercy')) dmg *= 1.45;
   const real = (raw ? dmg : Math.max(1, dmg - stats(world, u.team, u.kind).armor)) * homeGuard(world, u, src);
@@ -249,7 +250,10 @@ export function heartCoat(world, src) {
 
 export function damageBuilding(world, b, dmg, src) {
   if (!b || b.dead || !(dmg > 0)) return 0;
-  if (src?.kind === 'hazard' && has(world.teams[b.team], 'native')) return 0;
+  if (src?.kind === 'hazard') {
+    if (has(world.teams[b.team], 'native')) return 0;
+    dmg *= mul(world.teams[b.team], 'hazard.dmg');
+  }
   dmg *= prowess(world, src) * (src && !isBuilding(src) ? mul(world.teams[src.team], 'siege.dmg') : 1);
   // armour takes a flat bite, never more than would leave 1 (and never inflates a trickle)
   dmg = Math.max(Math.min(1, dmg), dmg - (BUILDINGS[b.kind]?.armor ?? 0));
