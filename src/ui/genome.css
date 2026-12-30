@@ -231,3 +231,11 @@
 .chromosome header { height: 92px; box-sizing: border-box; }
 @media (max-width: 1500px) { .chromosome h2 { font-size: 19px !important; white-space: nowrap; } }
 @media (max-height: 800px) { .scene.brief .vista { height: 130px; } .scene.brief .scene-body { margin-top: -90px; padding-bottom: 10px; } .scene.brief h1 { font-size: 30px !important; } .scene.brief + .cards .gene { min-height: 400px; } .scene.brief + .cards .gart { height: 160px; } }
+.title-strand { width: min(780px, 60vw); height: 40px; overflow: hidden; margin: -6px 0 2px; -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); filter: drop-shadow(0 0 7px rgba(255,120,90,.45)); }
+.title-strand svg { display: block; animation: wind 46s linear infinite; }
+@keyframes wind { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .title-strand svg { animation: none; } }
+.evo-list .lineages { padding: 8px 0 6px; gap: 4px; } .evo-list .lin { font-size: 11.5px; padding: 1px 8px 1px 5px; }
+.evo-row { border-left: 3px solid #7a5550; padding-left: 8px !important; margin: 3px 0; }
+.evo-row.fam-swarm { border-left-color: #ff4a30; } .evo-row.fam-carapace { border-left-color: #e6a23c; } .evo-row.fam-venom { border-left-color: #9bd62c; } .evo-row.fam-mind { border-left-color: #4aa4ff; } .evo-row.fam-bloom { border-left-color: #35d6a2; } .evo-row.fam-helix { border-left-color: #d560ff; }
+.evo-row.k-ring { border-left-color: #4fc3d9; } .evo-row.k-vial { border-left-color: #ff6d8d; }

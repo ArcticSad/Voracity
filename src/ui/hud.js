@@ -1,4 +1,6 @@
 import { goalOf } from '../sim/milestones.js';
+import { lineageRow } from './genecard.js';
+import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { el, btn, text, toggle, show, width, keyed, fmtTime } from './dom.js';
 import { RES, resName, BOONS, MILESTONES, POWERS } from './cfg.js';
 import { markText, RULE } from './wither.js';
@@ -109,15 +111,16 @@ export function createHud(game, api) {
     });
 
     const own = team.boons || [];
-    show(evo, own.length > 0);
+    const items = [...(team.plasmids ?? []).map((id) => [PLASMID_BY_ID[id], 'ring']), ...(team.vials ?? []).map((id) => [VIAL_BY_ID[id], 'vial'])].filter(([x]) => x);
+    show(evo, own.length + items.length > 0);
     text(evoBtn, `Evolutions ${own.length}  ·  Tab`);
-    keyed(evoList, own.join(), () => {
+    keyed(evoList, own.join() + items.length, () => {
       const count = {};
       own.forEach((id) => (count[id] = (count[id] || 0) + 1));
-      return Object.entries(count).map(([id, n]) => {
+      return [lineageRow(own), ...items.map(([it, cls]) => el('div', `evo-row k-${cls}`, el('b', null, it.name), el('small', null, it.desc))), ...Object.entries(count).map(([id, n]) => {
         const b = BOONS[id] || { name: id, desc: '' };
         return el('div', `evo-row fam-${b.family}`, el('b', null, b.name + (n > 1 ? ` ×${n}` : '')), el('small', null, b.desc));
-      });
+      })];
     });
   }
   const toggleEvo = () => { evoList.hidden = !evoList.hidden; };

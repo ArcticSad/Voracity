@@ -12,7 +12,7 @@ import { runSummary } from '../meta/chronicle.js';
 import { createPlanetScreen } from './planet.js';
 import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, FAMILY } from './genecard.js';
-import { genePlate, sceneArt, hashOf } from '../render/geneart.js';
+import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { TRAITS, TRAIT_AT, FAMILIES } from '../config/boons.js';
 import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
@@ -61,6 +61,7 @@ export function createScreens(game, ui) {
       el('div', { class: 'title-art', html: titleArt() }),
       el('div', 'title-col',
         el('h1', 'wordmark', 'VORACITY'),
+        el('div', { class: 'title-strand', html: titleStrand() }),
         el('p', 'tagline', 'A planet of apex predators. Only one mind will keep it.'),
         el('nav', 'menu',
           btn('big primary', () => ui.show('strains'), 'New Run'),
@@ -75,7 +76,7 @@ export function createScreens(game, ui) {
     const open = new Set(unlockedStrains(meta));
     return el('div', 'record num',
       el('p', null, el('b', null, `Essence ${meta.essence}`), '  ·  ', `Runs ${meta.runs}  ·  Planets devoured ${meta.wins}  ·  Regions taken ${meta.regions}`),
-      el('p', 'dim', 'Essence outlives a run: 2 a region, 4 entrenched, 10 the First Hunger, and half your milestones.'),
+      el('p', 'dim', 'Essence outlives a run. It wakes genes in Ancestral Memory.'),
       el('ul', 'unlocks', PLAYER_STRAINS.map((id) => el('li', open.has(id) ? 'open' : null,
         el('b', null, STRAINS[id].name), el('span', null, open.has(id) ? 'awake' : progressText(id, meta))))));
   }
@@ -415,6 +416,23 @@ function strainGenes(s) {
 }
 
 // Great engraved ribcage, knotted heart and reaching veins behind the title.
+/** one long strand under the name, a lineage to every turn */
+function titleStrand() {
+  const hues = Object.values(GENE).map((g) => g[0]), T = 96, n = hues.length, W = T * n * 2, H = 40, A = 13;
+  const y = (x, off) => H / 2 + Math.sin(x / T * Math.PI * 2 + off) * A;
+  let rungs = '', back = '', front = '';
+  for (let i = 0; i < n * 2; i++) {
+    const hue = hues[i % n];
+    for (let k = 0; k < 12; k++) { const x = i * T + (k + 0.5) * T / 12; rungs += `<path d="M${x} ${y(x, 0).toFixed(1)}V${y(x, 2.4).toFixed(1)}" stroke="${k % 3 ? '#e8d8c8' : hue}" opacity=".5"/>`; }
+    for (const off of [0, 2.4]) for (let k = 0; k < 12; k++) {
+      const a = i * T + k * T / 12, b = a + T / 12 + 0.6, m = Math.cos((a + b) / 2 / T * Math.PI * 2 + off);
+      const d = `<path d="M${a} ${y(a, off).toFixed(1)}L${b} ${y(b, off).toFixed(1)}" stroke="${hue}" stroke-width="${(3 + m * 1.3).toFixed(1)}" opacity="${m > 0 ? 1 : 0.5}"/>`;
+      if (m > 0) front += d; else back += d;
+    }
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" fill="none" stroke-linecap="round"><g>${back}<g stroke-width="1.8">${rungs}</g>${front}</g></svg>`;
+}
+
 function titleArt() {
   let a = '';
   const bone = (d, w, o) => `<path d="${d}" stroke="#d9c9a8" stroke-width="${w}" fill="none" stroke-linecap="round" opacity="${o}"/>`;

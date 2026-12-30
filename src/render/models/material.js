@@ -118,7 +118,7 @@ const GENES = /* glsl */`
     float band = step(0.42, code) * smoothstep(0.0, 0.16, fract(bx)) * smoothstep(1.0, 0.84, fract(bx));
     float back = smoothstep(0.35, 0.65, vObjN.y) * smoothstep(0.26, 0.12, abs(vObj.z)) * (1.0 - wB * 0.85) * clamp(1.5 - fwidth(bx) * 1.4, 0.0, 1.0);
     float rd = pow(0.5 + 0.5 * sin(vObj.x * 3.2 + uTime * 2.6 + vFx.w * 6.28), 4.0);
-    totalEmissiveRadiance += gene * band * back * (0.2 + 0.75 * code * rd) * (1.0 - vFx.x) * (1.0 - vFx.z);
+    totalEmissiveRadiance += gene * band * back * (0.14 + 0.7 * code * rd) * (1.0 - vFx.x) * (1.0 - vFx.z);
   #endif
 }`;
 
