@@ -1,4 +1,5 @@
 // Battle milestones: each grants a pick of one evolution.
+import { ERRANT_EVERY } from '../config/strains.js';
 import { hungersFor } from '../config/milestones.js';
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { STRAINS } from '../config/strains.js';
@@ -51,6 +52,10 @@ export function stepMilestones(world) {
       const own = (id) => team.boons.filter((x) => x === id).length;
       const from = (world.teams[1 - team.id]?.boons ?? []).filter((id) => own(id) < (BOON_BY_ID[id]?.max ?? 0));
       if (from.length) take(world, team, from[Math.floor(world.rng() * from.length)]);
+    }
+    if (has(team, 'errant') && world.time >= ERRANT_EVERY * ((team.erred ?? 0) + 1)) {
+      team.erred = (team.erred ?? 0) + 1;
+      offerPick(world, team);
     }
     for (const m of world.hungers) {
       if (done.has(m.id)) continue;

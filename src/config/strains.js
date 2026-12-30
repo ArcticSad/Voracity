@@ -24,9 +24,14 @@ export const STRAINS = {
   pale: s('pale', 'The Pale Tide', 'Nothing Breaks Us', '#d8d2c4', '#fff8e6', '#8d867a',
     'Slow walls of plate and siege.',
     { adds: { 'unit.armor': 1 }, mods: { 'unit.speed': 0.93 }, ai: { aggression: 0.35, expand: 0.4, tech: 0.7, air: 0.15, turtle: 0.8 } }),
+  errant: s('errant', 'The Errant Code', 'Copied Badly, On Purpose', '#c44bd0', '#ffb8ff', '#5c1f6b',
+    'Frail bodies that will not stay the same. It gains an evolution every three minutes, earned or not.',
+    { flags: ['errant'], mods: { 'unit.hp': 0.87, 'build.hp': 0.95 }, ai: { aggression: 0.6, expand: 0.55, tech: 0.6, air: 0.35, turtle: 0.25 } }),
   hunger: s('hunger', 'The First Hunger', 'The One Before', '#8a1f4a', '#ff6fa5', '#3d0f24',
     'The oldest mind on Voracity. It wants everything.',
     { boss: true, mods: { 'unit.hp': 1.1, 'unit.dmg': 1.1, 'extract.rate': 1.15 }, adds: { 'psyche.cap': 20 }, ai: { aggression: 0.75, expand: 0.8, tech: 0.9, air: 0.5, turtle: 0.4 } }),
 };
 export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten'];
-export const RIVAL_STRAINS = ['rot', 'glass', 'pale'];
+export const RIVAL_STRAINS = ['rot', 'glass', 'pale', 'errant'];
+/** Seconds between the Errant Code's mutations. */
+export const ERRANT_EVERY = 180;

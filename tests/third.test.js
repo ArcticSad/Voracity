@@ -80,3 +80,15 @@ describe('champions', () => {
     expect(w.champion.phase).toBe('dead');
   });
 });
+
+describe('the Errant Code', () => {
+  it('gains an evolution every three minutes, and nobody else does', () => {
+    const count = (strains) => {
+      const w = flatWorld({ hazards: false, omens: false, strains }), had = w.teams.map((t) => t.boons?.length);
+      w.teams[1].kind = 'ai';
+      for (const t of [181, 361, 541]) { w.time = t; for (let i = 0; i < 25; i++) w.step(); }
+      return w.teams[1].boons.length - had[1];
+    };
+    expect(count(['choir', 'errant']) - count(['choir', 'rot'])).toBe(3);
+  });
+});

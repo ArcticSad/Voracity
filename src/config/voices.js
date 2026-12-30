@@ -39,6 +39,18 @@ export const VOICES = {
     dead: ['Even the tide', 'Low water, at last. It is quiet.', 'Nothing broke us. We put it down.'],
     won: ['The beach is flat again.', 'We hardly felt you. We will remember you anyway.'],
   },
+  errant: {
+    arrive: ['Hello. Hallo. Hollow. One of those is right.', 'We were going to be you. Something slipped.', 'Do not get used to us. We have not.'],
+    blood: ['That one was a first draft.', 'Gone. Good. We had stopped liking him.'],
+    titan: ['Did you mean to make it that big? We never mean to.', 'Oh, we like that one. May we get it wrong?'],
+    omenLost: ['Keep it. We already have three, and none of them work.', 'You read it aloud. How brave. How dull.'],
+    omenWon: ['Ours now. We will spell it differently.', 'We have eaten the sign, and part of the post.'],
+    theirs: ['The Heart skipped a letter. Look what fell out.', 'Something is being born, and it does not know what.'],
+    yours: ['Your Heart has a typing error in it. It is us.', 'There. Now you are changing too.'],
+    late: ['The copies are getting faint. Hurry.', 'We are running out of ways to be wrong.'],
+    dead: ['Again, but', 'We would have been so many other things.', 'End of. End of. End of.'],
+    won: ['You were correct in every respect. Look where it got you.', 'We will copy you out. Mostly.'],
+  },
   hunger: {
     arrive: ['I ate this world once. I left you as a seed. Let me see what I grew.', 'Child. You have come all this way to be finished.'],
     blood: ['You bite like I did.', 'Good. Chew properly.'],

@@ -9,7 +9,7 @@ const lin = hex => {
   return [f(hex >> 16 & 255), f(hex >> 8 & 255), f(hex & 255)];
 };
 
-export const FLESH = { choir: 0xa32a22, bloomkin: 0xb8621f, silence: 0x6a3a8c, unwritten: 0x1c7a5e, rot: 0x66761f, glass: 0x2b7f86, pale: 0xb98f84, hunger: 0x7a1440, neutral: 0x7a3326 };
+export const FLESH = { choir: 0xa32a22, bloomkin: 0xb8621f, silence: 0x6a3a8c, unwritten: 0x1c7a5e, rot: 0x66761f, glass: 0x2b7f86, pale: 0xb98f84, errant: 0x8a2f96, hunger: 0x7a1440, neutral: 0x7a3326 };
 
 export function createEffects({ P, debris, lights, emitters, ground, decal, shake, sun }) {
   const spawn = P.spawn;
