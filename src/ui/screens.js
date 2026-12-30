@@ -368,7 +368,7 @@ export function createScreens(game, ui) {
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
-      ['Home ground', 'Bodies and organs near a young Heart are sheltered: lesser creatures do far less to them for the first nine minutes, and the shelter fades until the Quickening. Behemoths and Mindreavers ignore it.'],
+      ['Home ground', 'Bodies and organs near a young Heart are sheltered: lesser creatures do far less to them for the first half of a battle, and the shelter fades until the Quickening. Behemoths and Mindreavers ignore it.'],
       ['Lineages', 'Every evolution belongs to a lineage. Carry three of one and it expresses a trait; carry six and it expresses a second.'],
       ['Codons', 'Battles, sated Hungers and strange places leave Codons. Spend them in a Gene Market on evolutions, plasmids and vials. One market always waits before the First Hunger.'],
       ['Straight veins', 'A vein follows your hand exactly. Hold Shift to pull it straight, and drag back along it to undo.'],

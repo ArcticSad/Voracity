@@ -129,10 +129,10 @@ export function findTarget(world, team, x, y, r, opts) {
   return best;
 }
 
-/** How much of its first shelter a young Heart still gives, 1 to 0: whole for nine minutes, gone by the Quickening. */
+/** How much of its first shelter a young Heart still gives, 1 to 0: whole for half the way to the Quickening, gone when it comes. */
 export const shelter = (world) => {
   const g = BUILDINGS.heart.homeGuard;
-  return Math.max(0, Math.min(1, (world.quickenAt - world.time) / (world.quickenAt - g.until)));
+  return Math.max(0, Math.min(1, (1 - world.time / world.quickenAt) / (1 - g.until)));
 };
 
 /** Bodies fighting on their own creep close to their Heart are harder to put down, most of all while it is young. */
@@ -223,7 +223,7 @@ export function splash(world, team, x, y, r, dmg, src, opts = {}) {
 export function heartCoat(world, src) {
   const range = HEART_COAT[UNITS[src?.kind]?.tier];
   if (!range) return 1;
-  const age = Math.max(0, Math.min(1, (world.time - 540) / (world.quickenAt - 540)));
+  const age = Math.max(0, Math.min(1, (world.time / world.quickenAt - 0.52) / 0.48));
   // the first regions' Hearts are younger things, the deep ones old and hard (the First Hunger has its own hide)
   const d = world.difficulty;
   const soft = d < 1.05 ? 1 + 0.4 * Math.min(1, (1.05 - d) / 0.35) : world.boss ? 0.55 : 1 / (1 + 0.8 * Math.min(1, (d - 1.05) / 0.45));

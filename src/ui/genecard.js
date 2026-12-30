@@ -22,6 +22,9 @@ const BY_POWER = { rage: ['skitter', 5], miasma: ['bombard', 1], quake: ['behemo
 const BY_ID = {
   thick_hide: ['ravager', 1], long_legs: ['skitter', 3], potent_venom: ['stinger', 1], long_throat: ['quill', 3], foresight: ['prowler', 1], living_mountain: ['behemoth', 1], glass_fangs: ['skitter', 1], heat_shock: ['bombard', 1], fast_twitch: ['spitjaw', 1],
   base_pairs: [null, 1], polymerase: [null, 1], silent_mutation: ['skitter', 1], point_mutation: ['alpha', 1], splice_variant: ['warden', 1], dominant_allele: [null, 1], single_will: ['alpha', 1], dense_organs: ['carapace', 1], cheap_growth: ['polyp', 2], fast_growth: ['broodpit', 2], endless_tide: ['skitter', 5],
+  amber_bead: ['~orb', 1], old_tooth: ['tooth*', 1], wax_sheath: ['carapace', 1], spur: ['~spur', 1], stray_bases: ['~bases', 1], seer_stone: ['~eye', 1], black_lip: ['~lips', 1], market_tongue: ['~tongue', 1],
+  lucky_codon: ['~codon', 1], split_tongue: ['~fork', 1], primordial_soup: ['bilevat', 1], undying_spore: ['fungus*', 1], golden_base: ['~bar', 1], second_strand: ['helix', 1],
+  vial_glut: ['gnawer', 1], vial_teeth: ['tooth*', 3], vial_amnion: ['~orb', 1],
   wide_brood: ['synapse', 1], deep_well: ['synapse', 3], mass_overmind: ['mindreaver', 3], world_womb: ['heart', 1], deep_maws: ['gnawer', 2], fat_roots: ['gnawer', 1], nitrogen_fixers: ['gnawer', 3], marrow_miners: ['proboscis', 1], arc_lineage: ['mindreaver', 2],
 };
 /** [model, how many] that best shows what a card does. */

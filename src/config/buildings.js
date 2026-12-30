@@ -7,7 +7,7 @@ export const BUILDINGS = {
     cat: 'core', size: 5, hp: 9000, armor: 5, regen: { rate: 10, after: 10 }, cost: {}, time: 0, hotkey: '', needsCreep: true,
     creepRadius: 13, storage: 3000, income: { biomass: 1.5 }, sight: 14,
     // a mind with few bodies left feeds them faster
-    desperate: { psyche: 10, biomass: 3 }, homeGuard: { radius: 18, taken: 0.85, young: 0.55, organ: 0.4, until: 540 },
+    desperate: { psyche: 10, biomass: 3 }, homeGuard: { radius: 18, taken: 0.85, young: 0.55, organ: 0.4, until: 0.5 },
     turret: { dmg: 14, range: 8, cd: 0.6, aoe: 0.5, minRange: 0, hitsAir: true, ground: true, proj: 'spine' },
   },
   vein: {

@@ -157,6 +157,88 @@ const STAND = {
   5: [[0, -0.75, 1, 1.35, 0.1], [-1.5, -0.2, 0, 1.05, 0.5], [1.55, -0.1, 0, 1.05, -0.4], [-0.75, 0.85, -1.3, 0.95, 0.3], [0.85, 0.95, -1.3, 0.95, -0.3]],
 };
 
+/** Small made things for plates that show no creature: relic(name) -> group about two across. */
+const RELIC = {
+  eye(M) {
+    const g = new THREE.Group(), at = (m, z) => { m.position.z = z; return m; };
+    g.add(ballOf(0.92, M.stone), at(ballOf(0.62, M.pale), 0.44), at(ballOf(0.36, M.hot), 0.8));
+    const slit = at(ballOf(0.2, M.black), 1.03); slit.scale.set(0.35, 1.2, 0.6); g.add(slit);
+    return g;
+  },
+  lips(M) {
+    const g = new THREE.Group();
+    const lip = (pts, r) => tubeOf(pts, r, M.black);
+    g.add(lip([V(-1, 0, 0), V(-0.55, 0.42, 0.25), V(0, 0.26, 0.4), V(0.55, 0.42, 0.25), V(1, 0, 0)], (t) => 0.05 + 0.2 * Math.sin(t * Math.PI)));
+    g.add(lip([V(-1, 0, 0), V(-0.5, -0.38, 0.28), V(0, -0.5, 0.4), V(0.5, -0.38, 0.28), V(1, 0, 0)], (t) => 0.05 + 0.25 * Math.sin(t * Math.PI)));
+    for (let i = -3; i <= 3; i++) for (const s of [1, -1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 7), M.pale); c.position.set(i * 0.19, s * (0.17 - Math.abs(i) * 0.012), 0.22); if (s > 0) c.rotation.z = Math.PI; g.add(c); }
+    return g;
+  },
+  tongue(M) {
+    const g = new THREE.Group();
+    g.add(tubeOf([V(-0.9, 0.75, -0.3), V(-0.45, 0.62, 0.1), V(0.05, 0.1, 0.3), V(0.3, -0.5, 0.3), V(0.85, -0.7, 0.4)], (t) => 0.32 * (1 - t * 0.35) * Math.min(1, (1.02 - t) * 7), M.flesh));
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 28), M.gold); coin.position.set(0.52, -0.22, 0.56); coin.rotation.set(1.1, 0, -0.35); g.add(coin);
+    return g;
+  },
+  fork(M) {
+    const g = new THREE.Group();
+    g.add(tubeOf([V(-1, 0.5, -0.3), V(-0.5, 0.45, 0), V(0, 0.02, 0.2)], (t) => 0.27 - t * 0.05, M.flesh));
+    for (const s of [1, -1]) g.add(tubeOf([V(-0.05, 0.05, 0.18), V(0.35, -0.12 + s * 0.28, 0.3), V(0.75, -0.1 + s * 0.6, 0.35), V(1.05, 0.12 + s * 0.75, 0.2)], (t) => 0.2 * (1 - t * 0.93), M.flesh));
+    return g;
+  },
+  bases(M, r) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 8; i++) { const a = i * 2.4, q = 0.28 + i * 0.09, b = base(M, i, 0.62); b.position.set(Math.cos(a) * q, Math.sin(a) * q * 0.9, (r() - 0.5) * 0.9); b.rotation.set(r() * 3, r() * 3, r() * 3); g.add(b); }
+    return g;
+  },
+  codon(M) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const b = base(M, i, 1.35); b.position.set((i - 1) * 0.58, (i - 1) * 0.12, 0); b.rotation.z = -0.16; g.add(b); }
+    return g;
+  },
+  bar(M) {
+    const g = new THREE.Group(), b = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 1.2, 8, 20), M.gold);
+    g.add(b); for (const y of [-0.45, 0, 0.45]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 10, 28), M.gold); t.rotation.x = Math.PI / 2; t.position.y = y; g.add(t); }
+    g.rotation.z = -0.55;
+    return g;
+  },
+  orb(M) {
+    const g = new THREE.Group();
+    const a = ballOf(1, M.glass); g.add(a);
+    for (let i = 0; i < 9; i++) { const b = ballOf(0.1 + (i % 3) * 0.06, M.hot); b.position.set(Math.cos(i * 2.4) * 0.5, Math.sin(i * 1.7) * 0.5, Math.sin(i * 2.4) * 0.5); g.add(b); }
+    return g;
+  },
+  spur(M) {
+    const g = new THREE.Group();
+    g.add(tubeOf([V(-0.75, -0.75, 0), V(-0.6, 0.1, 0.1), V(0, 0.62, 0.15), V(0.95, 0.5, 0.2)], (t) => 0.34 * (1 - t * 0.97), M.pale));
+    for (const t of [0, 1, 2]) { const k = new THREE.Mesh(new THREE.TorusGeometry(0.33 - t * 0.02, 0.07, 10, 26), M.flesh); k.position.set(-0.74 + t * 0.03, -0.72 + t * 0.2, t * 0.02); k.rotation.x = Math.PI / 2; g.add(k); }
+    return g;
+  },
+};
+const ballOf = (r, m) => new THREE.Mesh(new THREE.SphereGeometry(r, 36, 26), m);
+function tubeOf(pts, radius, mat) {
+  const curve = new THREE.CatmullRomCurve3(pts), N = 60, S = 18, geo = new THREE.TubeGeometry(curve, N, 1, S), p = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) { curve.getPointAt(i / N, c); const k = Math.max(0.004, radius(i / N)); for (let j = 0; j <= S; j++) { const n = i * (S + 1) + j; v.fromBufferAttribute(p, n).sub(c).multiplyScalar(k).add(c); p.setXYZ(n, v.x, v.y, v.z); } }
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
+}
+/** a loose rung: two letters end to end */
+function base(M, i, len) {
+  const g = new THREE.Group();
+  for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, len / 2, 6, 14), M.letter(s > 0 ? i % 4 : (i % 4) ^ 1)); m.position.y = s * len * 0.27; g.add(m); }
+  return g;
+}
+function relic(name, color, accent, r, size) {
+  const wet = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, ...o });
+  const M = {
+    stone: wet('#5b4c55', { roughness: 0.6 }), pale: wet('#e6d6b8'), black: wet('#160d14', { roughness: 0.18 }), flesh: wet('#a83a44'), gold: wet('#e0a030', { metalness: 0.55, roughness: 0.25, emissive: '#6a3c00', emissiveIntensity: 0.5 }),
+    hot: wet(color, { emissive: color, emissiveIntensity: 0.25 }), glass: wet(color, { transparent: true, opacity: 0.38, emissive: color, emissiveIntensity: 0.12 }),
+    letter: (i) => wet(BASES[i], { emissive: BASES[i], emissiveIntensity: 0.35 }),
+  };
+  const g = RELIC[name](M, r), out = new THREE.Group();
+  g.scale.setScalar(size * 0.5); out.add(g);
+  return out;
+}
+
 /**
  * A gene plate: a body or organ before a luminous strand.
  *   subject  model kind, or null for the strand alone      count  1, 2, 3 or 5 bodies
@@ -200,7 +282,7 @@ export function genePlate({ subject = null, count = 1, color, accent, seed = 1, 
       // a pool of dark so the body reads against the light
       const bodies = new THREE.Group();
       for (const [x, y, z, size, yaw] of STAND[count] ?? STAND[1]) {
-        const b = modelGroup(subject, { color: team, size: size * zoom * (form === 'ring' ? 0.66 : 1), yaw: yaw + (side > 0 ? 0 : 0.35), phase: r() });
+        const b = subject.startsWith('~') ? relic(subject.slice(1), color, accent, r, size * zoom * (form === 'ring' ? 0.86 : 1)) : modelGroup(subject, { color: team, size: size * zoom * (form === 'ring' ? 0.66 : 1), yaw: yaw + (side > 0 ? 0 : 0.35), phase: r() });
         b.position.set(x, y, z);
         bodies.add(b);
       }
