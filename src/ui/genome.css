@@ -267,3 +267,18 @@
 .region { overflow-y: auto; scrollbar-width: thin; }
 .strains .cards { gap: min(22px, 1.4vw); }
 .sel .stats .up dd { color: #9ff0b8; } .sel .stats .down dd { color: #f0a08f; }
+.screens > .screen.tangle { background: radial-gradient(ellipse at 50% 20%, #26101a, #090406 75%); }
+.tangled .story { max-width: 74ch; }
+.strip { position: relative; height: 128px; margin: 14px 0 6px; }
+#vui .seg { position: absolute; left: 0; top: 0; height: 100%; padding: 0; background: none; border: 0; display: grid; grid-template-rows: 92px 1fr; justify-items: stretch; color: var(--gene); cursor: pointer; }
+.seg .coil { display: block; height: 92px; transition: filter .15s; } .seg .coil svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.seg b { font: 17px var(--serif); text-align: center; }
+#vui .seg:hover .coil, #vui .seg:focus-visible .coil { filter: brightness(1.25) drop-shadow(0 0 8px var(--gene)); } #vui .seg:focus-visible { outline: none; } #vui .seg:focus-visible b { text-decoration: underline; }
+#vui .seg.held { background: linear-gradient(transparent, color-mix(in srgb, var(--gene) 26%, transparent)); } #vui .seg.held::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: #fff; }
+#vui .seg[disabled] { cursor: default; opacity: 1; }
+.strip .join { position: absolute; bottom: 6px; width: 26px; height: 4px; margin-left: -13px; border-radius: 3px; background: #4a3038; pointer-events: none; transition: background .3s, box-shadow .3s; } .strip .join.on { background: #ffe7a3; box-shadow: 0 0 9px #ffc04a; }
+.strip.whole .coil { filter: brightness(1.2) drop-shadow(0 0 12px var(--gene)); }
+.tangle-foot { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: end; } .tangle-foot .turns { grid-column: 1 / -1; font: italic 18px var(--serif); color: #f3dfc4; }
+.prizes { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font: 15px var(--sans); color: #d9cabd; } .prizes li { display: flex; gap: 14px; padding: 4px 10px; border-left: 3px solid #5b3a3a; } .prizes li span { min-width: 128px; color: #b39c8e; }
+.prizes li.now { border-color: #ffd36b; background: #ffd36b14; color: #fff2cf; } .prizes li.gone { opacity: .38; text-decoration: line-through; }
+#vui .tangle-foot .act.primary { padding: 12px 24px; font-size: 17px; background: var(--oxblood-hi); border-color: #c06a50; }

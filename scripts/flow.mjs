@@ -27,6 +27,9 @@ while (Date.now() - t0 < 100000) {
     else if (k === 'market') {
       const can = await page.$('.market .gene:not([aria-disabled])');
       if (can && bought++ < 4) await can.click(); else { bought = 0; await page.click('.market .act.primary'); }
+    } else if (k === 'tangle') {
+      const seg = await page.$$('.tangle .seg:not([disabled])');
+      if (seg.length && !seen.turned) { seen.turned = 1; await seg[1].click(); await seg[4].click(); await page.waitForTimeout(600); } else { delete seen.turned; await page.click('.tangle .act.primary'); }
     } else if (k === 'splice') {
       const can = !seen.cut && await page.$('.splice .gene:not([aria-disabled])');
       if (can) { seen.cut = 1; await can.click(); } else { delete seen.cut; await page.click('.splice .act.primary'); }

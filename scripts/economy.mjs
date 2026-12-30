@@ -19,7 +19,8 @@ for (let s = 1; s <= N; s++) {
       spentable.push(stock.reduce((a, i) => a + R.costOf(run, i.base), 0));
       for (const [i] of stock.entries()) if (R.buy(run, n, i).ok) b++;
       bought += b; left.push(run.codons); R.leaveStop(run, n);
-    } else if (n.type === 'splice') R.leaveStop(run, n);
+    } else if (n.type === 'tangle') { if (rng() < 0.6) { n.tangle.order.sort((a, b) => a - b); n.tangle.turns = n.tangle.par + Math.floor(rng() * 2); } R.takeTangle(run, n); }
+    else if (n.type === 'splice') R.leaveStop(run, n);
     else { const ok = n.choices.map((c, i) => (R.canChoose(run, c).ok ? i : -1)).filter((i) => i >= 0); R.resolveEvent(run, n, ok[Math.floor(rng() * ok.length)]); }
   }
   plas += run.plasmids.length;

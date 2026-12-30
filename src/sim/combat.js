@@ -234,9 +234,9 @@ export function heartCoat(world, src) {
   const age = Math.max(0, Math.min(1, (world.time / world.quickenAt - 0.52) / 0.48));
   // the first regions' Hearts are younger things, the deep ones old and hard (the First Hunger has its own hide)
   const d = world.difficulty;
-  const soft = d < 1.05 ? 1 + 0.4 * Math.min(1, (1.05 - d) / 0.35) : world.boss ? 0.55 : 1 / (1 + 0.8 * Math.min(1, (d - 1.05) / 0.45));
+  const soft = d < 1.05 ? 1 + 0.4 * Math.min(1, (1.05 - d) / 0.35) : world.boss ? 0.55 : 1 / (1 + 1.5 * Math.min(1, (d - 1) / 0.35));
   // and a Heart that is struck by a much-evolved brood has had to evolve a hide to match
-  const met = 1 / (1 + 0.013 * (world.teams[src.team].boons?.length ?? 0));
+  const met = 1 / (1 + 0.025 * (world.teams[src.team].boons?.length ?? 0));
   const share = (range[0] + (range[1] - range[0]) * age) * soft * met * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
   const thin = world.quickening ? Math.min(1, (world.time - world.quickenAt) / 240) : 0;
   return share + Math.max(0, 1 - share) * thin * 0.7;

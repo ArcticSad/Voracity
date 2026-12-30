@@ -15,6 +15,7 @@ import { memoryPage } from './memory.js';
 import { geneCard, codon, lineageRow, plateFor, FAMILY } from './genecard.js';
 import { genePlate, sceneArt, hashOf, GENE } from '../render/geneart.js';
 import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
+import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
 import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
@@ -217,6 +218,65 @@ export function createScreens(game, ui) {
     return root;
   }
 
+  // ---------- a gene in the wrong order ----------
+  function tangle(data) {
+    const node = data?.node || data, root = page('tangle'), n = node.tangle.order.length;
+    const HUES = ['#ff4a30', '#ff8a2a', '#f2c230', '#9bd62c', '#2fd6a0', '#38b6e8', '#6d7dff', '#d560ff'];
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let first = null;
+    const strip = el('div', { class: 'strip', role: 'group', 'aria-label': 'The strand' }), joins = Array.from({ length: n - 1 }, (_, i) => { const x = el('i', 'join'); x.style.left = `${(i + 1) * 100 / n}%`; return x; });
+    const segs = Array.from({ length: n }, (_, g) => {
+      const b = btn('seg', () => pickSeg(g), el('span', { class: 'coil', html: segment(HUES[g], g) }), el('b', null, ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][g]));
+      b.style.width = `${100 / n}%`;
+      b.style.setProperty('--gene', HUES[g]);
+      b.addEventListener('pointerenter', () => span(g));
+      b.addEventListener('focus', () => span(g));
+      return b;
+    });
+    strip.append(...segs, ...joins);
+    strip.addEventListener('pointerleave', () => span(null));
+    const place = (g) => node.tangle.order.indexOf(g);
+    /** light the stretch that would turn */
+    function span(g) {
+      const a = first == null ? null : place(first), b = g == null ? a : place(g);
+      segs.forEach((s, k) => { const p = place(k); s.classList.toggle('held', a != null && p >= Math.min(a, b) && p <= Math.max(a, b)); });
+    }
+    function pickSeg(g) {
+      if (spent(node.tangle)) return;
+      if (first == null || first === g) { first = first === g ? null : g; game.audio?.ui('click'); span(g); return; }
+      const from = segs.map((_, k) => place(k));
+      if (!game.tangle(node, place(first), place(g))) return;
+      first = null;
+      segs.forEach((s, k) => {
+        const to = place(k), d = to - from[k];
+        if (!d || still) return;
+        s.animate([{ transform: `translateX(${from[k] * 100}%)` }, { transform: `translate(${(from[k] + d / 2) * 100}%, ${-Math.sign(d) * Math.abs(d) * 17}px) scale(${d > 0 ? 1.08 : 0.92})`, zIndex: d > 0 ? 3 : 1 }, { transform: `translateX(${to * 100}%)` }], { duration: 420, easing: 'ease-in-out' });
+      });
+      game.audio?.ui(mended(node.tangle.order) ? 'boon' : 'click');
+      draw();
+    }
+    const foot = el('div', 'tangle-foot');
+    function draw() {
+      const t = node.tangle, done = mended(t.order), over = spent(t), left = t.par + SPARE - t.turns;
+      segs.forEach((s, k) => { s.style.transform = `translateX(${place(k) * 100}%)`; s.disabled = over; s.classList.remove('held'); s.setAttribute('aria-label', `Segment ${k + 1}, in place ${place(k) + 1}`); });
+      joins.forEach((x, i) => x.classList.toggle('on', Math.abs(t.order[i] - t.order[i + 1]) === 1));
+      strip.classList.toggle('whole', done);
+      const now = done ? t.turns - t.par : Math.max(0, t.turns + 1 - t.par);
+      foot.replaceChildren(
+        el('p', 'turns', done ? (t.turns <= t.par ? 'Mended, and not a turn wasted.' : 'Mended.') : over ? 'It will not turn again. Some of it can still be read.' : `${left} turn${left === 1 ? '' : 's'} left. It can be mended in ${t.par}.`),
+        el('ol', 'prizes', TANGLE_PRIZES.map((p, i) => el('li', { class: (done ? i === Math.max(0, now) : !over && i >= now) ? (i === Math.max(0, now) ? 'now' : '') : 'gone' }, el('span', 'num', i ? `${t.par + i} turns` : `${t.par} turns or fewer`), p.text)),
+          el('li', { class: over && !done ? 'now' : done ? 'gone' : '' }, el('span', null, 'Left tangled'), TANGLE_SCRAP.text)),
+        btn('act primary', () => { const out = game.tangle(node); if (!out) return; const got = [out.gained.length ? `Evolved: ${out.gained.map((id) => BOONS[id].name).join(', ')}` : '', ...out.notes].filter(Boolean).join('  ·  '); if (got) ui.toast(got); onward(); }, done ? 'Read it' : over ? 'Gather the letters' : 'Leave it tangled'));
+    }
+    root.append(
+      el('article', 'scene tangled', el('img', { class: 'vista', src: art('helix', hashOf(node.id)), alt: '', draggable: 'false' }),
+        el('div', 'scene-body', el('div', 'lbl', `${node.name} · Tangled strand`), el('h1', null, 'The Tangled Strand'),
+          el('p', 'story', 'A gene, put back in the wrong order. Choose two segments: everything from one to the other turns around. Set them in order, I to ' + ['VI', 'VII', 'VIII'][n - 6] + '.'),
+          strip, foot)));
+    draw();
+    return root;
+  }
+
   // ---------- altering evolutions: the splicing pool, the market's knife, and events that ask ----------
   function splice(data = {}) {
     const run = game.run, node = data.node, once = !!run.splice && !node;
@@ -394,6 +454,7 @@ export function createScreens(game, ui) {
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
+      ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
       ['Tales', 'Some choices between battles are not finished when you leave them. They come back once the next battle is won, or at the latest before the First Hunger. What still follows you is listed on the planet page.'],
       ['Chimeras', `Once two lineages both run ${CHIMERA_AT} deep in you, evolutions that belong to both can be offered. There is one for every pair, and each counts toward the traits of both.`],
       ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],
@@ -438,11 +499,18 @@ export function createScreens(game, ui) {
 
   const memory = () => memoryPage({ show: (n) => ui.show(n), audio: game.audio });
 
-  return { memory, title, strains, planet, event, feast: event, market, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
+  return { memory, title, strains, planet, event, feast: event, market, tangle, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
 const GENE_NAME = { 'refine.rate': 'Refining', 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };
 /** a strain's own numbers: [what, how much, good for you] */
+/** a length of double helix in one hue, that joins its neighbours at both ends */
+function segment(hue, g) {
+  const W = 120, H = 84, y = (x, o) => (H / 2 + Math.cos(x / W * Math.PI * 2 + o) * 27).toFixed(1), xs = Array.from({ length: 25 }, (_, i) => i * W / 24);
+  const path = (o) => 'M' + xs.map((x) => `${x} ${y(x, o)}`).join('L');
+  const rungs = xs.filter((_, i) => i % 3 === 1).map((x, i) => `<path d="M${x} ${y(x, 0)}V${y(x, Math.PI)}" stroke="${(i + g) % 3 ? '#f3e6d8' : hue}" stroke-width="4" opacity=".62"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none" stroke-linecap="round" aria-hidden="true">${rungs}<path d="${path(Math.PI)}" stroke="${hue}" stroke-width="8" opacity=".55"/><path d="${path(0)}" stroke="${hue}" stroke-width="10"/><path d="${path(0)}" stroke="#fff" stroke-width="2.500" opacity=".45" transform="translate(0 -2.500)"/></svg>`;
+}
 function strainGenes(s) {
   const out = Object.entries(s.mods).map(([k, v]) => [GENE_NAME[k] || k, `${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`, k === 'build.cost' ? v < 1 : v > 1]);
   for (const [k, v] of Object.entries(s.adds)) out.unshift([k === 'psyche.cap' ? 'Psyche' : k, `+${v}`, true]);

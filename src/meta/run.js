@@ -7,6 +7,7 @@ import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
 import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
 import { depthEffects } from '../config/depths.js';
+import { newTangle, turned, spent, prizeOf } from '../config/tangle.js';
 import { mulberry32 } from '../sim/util.js';
 
 /** Battles on the way to and including the First Hunger. */
@@ -34,6 +35,7 @@ export { EVENTS, FEAST_BONUSES };
 
 const PLACES = {
   market: ['The Gene Market', 'The Barter Pool', 'The Codon Stalls'],
+  tangle: ['The Knotted Gene', 'The Wrong Order', 'The Backward Spring'],
   splice: ['The Splicing Pool', 'The Open Table', 'The Seam'],
   vault: ['The Fossil Vault', 'The Amber Cache', 'The Sealed Clutch'],
   rest: ['The Still Cavern', 'The Dormant Hollow', 'The Warm Dark'],
@@ -106,7 +108,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
   steps.forEach((step, l) => {
     if (!step.stop) return;
     if (step.last) { layers[l][0].type = 'market'; return; }
-    const bag = [['mutation', 5], ['market', since > 1 ? 9 : 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
+    const bag = [['mutation', 5], ['market', since > 1 ? 12 : 3], ['tangle', 2], ['splice', 2], ['vault', 2], ['rest', 2], ['feast', 2]];
     since++;
     // the middle stop is reachable from most places, so what the run needs goes there
     for (const node of [layers[l][1], layers[l][0], layers[l][2]]) {
@@ -149,6 +151,8 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
       used.add(ev.id);
       node.event = { id: ev.id, art: ev.art, title: ev.title, text: ev.text };
       node.choices = ev.choices;
+    } else if (node.type === 'tangle') {
+      node.tangle = newTangle(node.seed, l);
     } else if (node.type === 'feast') {
       const bag = [...FEAST_BONUSES], take = () => bag.splice(Math.floor(rng() * bag.length), 1)[0];
       const [id] = rollBoons(rng, { boons: [], unlocked, strain: strainId }, 1);
@@ -472,6 +476,23 @@ export function restock(run, node) {
   delete node.stock;
   openMarket(run, node);
   return true;
+}
+/** Turn a stretch of a tangled strand around. */
+export function turnTangle(run, node, i, j) {
+  const t = node.tangle;
+  if (!t || i === j || spent(t) || !(t.order.length > Math.max(i, j)) || Math.min(i, j) < 0) return false;
+  t.order = turned(t.order, i, j);
+  t.turns++;
+  return true;
+}
+/** Take what the strand is worth as it stands, and move on. */
+export function takeTangle(run, node) {
+  if (!node.tangle || !available(run).some((n) => n.id === node.id)) return null;
+  const prize = prizeOf(node.tangle), out = { text: prize.text, gained: [], lost: [], notes: [] };
+  applyEffect(run, prize.effect, mulberry32((node.seed + 31) >>> 0), out);
+  run.pending = node.id;
+  completeRegion(run);
+  return out;
 }
 /** Leave a market or a pool: the way on opens. */
 export function leaveStop(run, node) {

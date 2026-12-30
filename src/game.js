@@ -22,7 +22,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
-import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
+import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -154,6 +154,12 @@ export class Game {
     if (!run.quick) saveRun(run);
     return out;
   }
+  /** a turn of a tangled strand, or (with no stretch given) what it is worth */
+  tangle(node, i, j) {
+    const run = this.run, out = i == null ? takeTangle(run, node) : turnTangle(run, node, i, j);
+    if (out && !run.quick) { if (i == null) bankEssence(run); saveRun(run); }
+    return out;
+  }
   /** at a market even the first cut is paid for */
   knife(node) {
     return { get cuts() { return 1 + (node.cuts ?? 0); }, set cuts(v) { node.cuts = v - 1; } };
@@ -174,7 +180,7 @@ export class Game {
     if (FIGHT.has(node.type)) this.startBattle(node);
     else {
       enterRegion(this.run, id);
-      this.ui.show({ market: 'market', splice: 'splice' }[node.type] ?? 'event', node.type === 'splice' ? { node } : node);
+      this.ui.show({ market: 'market', splice: 'splice', tangle: 'tangle' }[node.type] ?? 'event', node.type === 'splice' ? { node } : node);
     }
   }
 

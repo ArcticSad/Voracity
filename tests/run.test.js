@@ -5,6 +5,7 @@ import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALES, TALE_BY_ID } from '../src/c
 import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
+import { newTangle, fewestTurns, prizeOf } from '../src/config/tangle.js';
 import { rollBoons, lineages } from '../src/config/boons.js';
 import { mulberry32 } from '../src/sim/util.js';
 import { World } from '../src/sim/world.js';
@@ -61,6 +62,9 @@ describe('the run', () => {
           for (let i = 0; i < n; i++) R.buy(run, node, i);
           R.restock(run, node);
           expect(R.leaveStop(run, node)).toBe(true);
+        } else if (node.type === 'tangle') {
+          for (let i = 0; i < 9; i++) R.turnTangle(run, node, rnd(6), rnd(6));
+          expect(R.takeTangle(run, node)).toBeTruthy();
         } else if (node.type === 'splice') {
           for (const op of ['excise', 'copy', 'transmute']) if (run.boons.length) R.spliceAt(run, node, op, run.boons[0]);
           expect(R.leaveStop(run, node)).toBe(true);
@@ -151,6 +155,23 @@ describe('chimeras', () => {
     expect(seen(['quick_clutch', 'quick_clutch', 'thick_hide', 'thick_hide'])).toEqual(['chitin_tide']);
     const n = lineages(['chitin_tide']);
     expect([n.swarm, n.carapace]).toEqual([1, 1]);
+  });
+});
+
+describe('tangled strands', () => {
+  it('can always be mended in the turns they promise, and pay by the turns spent', () => {
+    for (let seed = 1; seed < 40; seed++) for (const front of [0, 2, 4]) {
+      const t = newTangle(seed, front);
+      expect([...t.order].sort((a, b) => a - b)).toEqual(t.order.map((_, i) => i));
+      expect(t.par).toBeGreaterThan(0);
+      expect(fewestTurns(t.order, t.par)).toBe(t.par);
+    }
+    const t = { order: [0, 1, 4, 3, 2, 5], par: 1, turns: 0 }, node = { tangle: t };
+    expect(prizeOf(t).effect.codons).toBe(30);
+    expect(R.turnTangle({}, node, 4, 2)).toBe(true);
+    expect(t.order).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(prizeOf(t).effect.pick.rarity).toBe('rare');
+    expect(R.turnTangle({}, node, 0, 1)).toBe(false);
   });
 });
 
