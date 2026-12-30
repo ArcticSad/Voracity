@@ -16,11 +16,11 @@ function rng(seed) {
 export const hashOf = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 /** Follow a centre line and wind two strands around it. path(t) -> Vector3, t in 0..1. */
-function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color, accent, rungs = 12, glow = 1, minor = 0.62, gap = null, r }) {
+export function doubleHelix({ path, turns = 4, radius = 0.5, tube = 0.09, color, accent, rungs = 12, glow = 1, minor = 0.62, gap = null, r, up: tilt = [0.12, 1, 0.2] }) {
   const group = new THREE.Group();
   const N = Math.round(turns * 28);
   const frames = [];
-  const up = new THREE.Vector3(0.12, 1, 0.2).normalize();
+  const up = new THREE.Vector3(...tilt).normalize();
   for (let i = 0; i <= N; i++) {
     const t = i / N, c = path(t), n = path(Math.min(1, t + 0.004)).sub(path(Math.max(0, t - 0.004))).normalize();
     const s = new THREE.Vector3().crossVectors(n, up).normalize(), u = new THREE.Vector3().crossVectors(s, n).normalize();
@@ -227,6 +227,7 @@ function base(M, i, len) {
   for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, len / 2, 6, 14), M.letter(s > 0 ? i % 4 : (i % 4) ^ 1)); m.position.y = s * len * 0.27; g.add(m); }
   return g;
 }
+export const relicModel = (name, color, accent, size) => relic(name, color, accent, Math.random, size);
 function relic(name, color, accent, r, size) {
   const wet = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, ...o });
   const M = {

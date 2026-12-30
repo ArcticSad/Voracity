@@ -1,4 +1,5 @@
 // The simulation root. Owns state and the tick order; subsystems do the work.
+import { initOmens, stepOmens } from './omens.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RES, RI } from '../config/resources.js';
 import { STRAINS } from '../config/strains.js';
@@ -124,6 +125,7 @@ export class World {
       if (opts.boss) initBoss(this);
     }
     if (opts.hazards !== false) initHazards(this);
+    if (opts.omens !== false) initOmens(this);
     initProjectiles(this);
     initMilestones(this);
     stepPsyche(this);
@@ -203,6 +205,7 @@ export class World {
     stepPowers(this, DT);
     stepHazards(this, DT);
     stepBoss(this, DT);
+    stepOmens(this, DT);
     stepProjectiles(this, DT);
     if (this.tick % 4 === 0) stepCreep(this, DT * 4);
     if (this.tick % 5 === 0) stepFog(this);

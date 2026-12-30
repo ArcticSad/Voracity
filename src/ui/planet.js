@@ -92,7 +92,7 @@ export function createPlanetScreen(game, ui, { page, chips, title, extras: { cod
     const bonus = Object.entries(run.startBonus || {}).filter((e) => e[1]);
     const root = page('planet',
       el('div', 'page-head row',
-        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} · front ${Math.min(6, (run.front ?? run.layer) + 1)} of 6 · essence ${run.essence}`), el('div', 'purse', codon(run.codons ?? 0))),
+        el('div', null, el('h1', null, 'Voracity'), el('p', null, `${STRAINS[run.strain].name} ${run.depth ? ` · depth ${run.depth}` : ''} · front ${Math.min(6, (run.front ?? run.layer) + 1)} of 6 · essence ${run.essence}`), el('div', 'purse', codon(run.codons ?? 0))),
         el('div', 'carried', el('div', 'lbl', 'Evolutions carried'), run.boons.length ? [lineageRow(run.boons), chips(run.boons)] : el('span', 'dim', 'None yet'),
           bonus.length ? el('div', 'bonus', el('span', 'lbl', 'Each battle '), bonus.map(([k, v]) => el('span', { class: 'c', title: resName(k), html: resIcon(k) }, el('span', 'num', (v > 0 ? '+' : '') + v)))) : ''),
         el('div', 'head-btns', btn('act', () => ui.show('codex', { back: 'planet' }), 'Codex'), btn('act', () => ui.show('title'), 'Title'))),

@@ -180,6 +180,25 @@ export const SOUNDS = {
     s.noise(o, t, { dur: 0.8, gain: 0.3, type: 'bandpass', f: 4000, to: 500, q: 3, attack: 0.3 });
     for (let i = 0; i < 8; i++) { const at = t + 0.4 + i * 0.09; s.thump(o, at, s.R(80, 130), 0.25, 0.45); s.squelch(o, at, { f: s.R(150, 300), dur: 0.2, gain: 0.2 }); }
   }],
+  // Omens: a strand rising a fifth at a time; opening; ours; theirs
+  omen_warn: [1, 4, 5, (s, o, t) => {
+    s.thump(o, t, 58, 1.6, 0.6);
+    [98, 147, 220.5, 330.7].forEach((f, i) => s.bowed(o, t + i * 0.42, { f, dur: 3.2 - i * 0.4, gain: 0.1 }));
+    for (let i = 0; i < 12; i++) s.tone(o, t + 1.2 + i * 0.09, { type: 'triangle', f: 660 * Math.pow(1.0595, [0, 7, 12, 3, 10, 15][i % 6]), dur: 0.4, gain: 0.03, attack: 0.01, lp: 3200 });
+  }],
+  omen_open: [1, 2, 2.5, (s, o, t) => {
+    s.squelch(o, t, { f: 90, dur: 0.9, gain: 0.4, rate: 6 });
+    [294, 441].forEach((f, i) => s.bowed(o, t + 0.1 + i * 0.14, { f, dur: 1.5, gain: 0.09 }));
+  }],
+  omen_ours: [1, 1, 3, (s, o, t) => {
+    s.thump(o, t, 74, 0.8, 0.5);
+    [220, 277.2, 329.6, 440, 554.4].forEach((f, i) => s.tone(o, t + i * 0.1, { type: 'triangle', f, dur: 1.4, gain: 0.09, attack: 0.02, lp: 3000 }));
+    s.bowed(o, t + 0.2, { f: 220, dur: 2.2, gain: 0.1 });
+  }],
+  omen_theirs: [1, 1, 3, (s, o, t) => {
+    s.thump(o, t, 60, 1, 0.5);
+    [233, 220, 185, 146.8].forEach((f, i) => s.bowed(o, t + i * 0.24, { f, dur: 1.3, gain: 0.1 }));
+  }],
   power_replicate: [2, 0.5, 2, (s, o, t) => {
     for (let i = 0; i < 9; i++) { s.tone(o, t + i * 0.07, { type: 'triangle', f: 220 * Math.pow(1.122, i), dur: 0.5, gain: 0.1, attack: 0.01, lp: 2600 }); s.squelch(o, t + i * 0.07, { f: 130 + i * 25, dur: 0.18, gain: 0.16 }); }
   }],

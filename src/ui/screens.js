@@ -7,6 +7,7 @@ import { SIGNATURE } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, RES_INFO, STRAINS, BIOMES, BOONS, PLAYER_STRAINS, resName, recipeOf } from './cfg.js';
 import { glyph, resIcon, sigil } from './icons.js';
 import { portraitNode, costNode, recipeNode } from './buildmenu.js';
+import { DEPTHS, MAX_DEPTH, deepest, depthEffects } from '../config/depths.js';
 import { loadRun, loadSettings, loadMeta, unlockedStrains } from '../meta/save.js';
 import { runSummary } from '../meta/chronicle.js';
 import { createPlanetScreen } from './planet.js';
@@ -81,6 +82,28 @@ export function createScreens(game, ui) {
         el('b', null, STRAINS[id].name), el('span', null, open.has(id) ? 'awake' : progressText(id, meta))))));
   }
 
+  let depth = null; // the last one chosen, while the page lives
+  function depthPicker() {
+    const max = deepest(loadMeta());
+    if (!max) return '';
+    depth = Math.min(depth ?? 0, max);
+    const name = el('b'), rules = el('ol'), box = el('div', { class: 'depths', role: 'radiogroup', 'aria-label': 'Depth' });
+    const pips = Array.from({ length: MAX_DEPTH + 1 }, (_, d) => {
+      const b = btn('pip', () => { if (d <= max) { depth = d; draw(); game.audio?.ui('click'); } }, d);
+      b.setAttribute('role', 'radio'); b.title = d > max ? `Win at depth ${d - 1} to open` : d ? DEPTHS[d - 1].name : 'The surface';
+      if (d > max) b.setAttribute('aria-disabled', 'true');
+      return b;
+    });
+    const draw = () => {
+      pips.forEach((b, d) => { b.classList.toggle('on', d === depth); b.classList.toggle('in', d <= depth); b.setAttribute('aria-checked', d === depth); });
+      text(name, depth ? `Depth ${depth}: ${DEPTHS[depth - 1].name}` : 'The surface');
+      rules.replaceChildren(...(depth ? DEPTHS.slice(0, depth).map((x) => el('li', null, x.desc)) : [el('li', null, 'The planet as you first met it.')]), depth ? el('li', 'good', `+${depthEffects(depth).essence} essence for every battle won.`) : '');
+    };
+    draw();
+    box.append(el('div', 'dhead', el('span', 'lbl', 'Depth'), el('div', 'pips-row', pips), name), rules);
+    return box;
+  }
+
   function strains() {
     const open = new Set(unlockedStrains());
     return page('strains',
@@ -91,7 +114,7 @@ export function createScreens(game, ui) {
         let art = '';
         try { art = genePlate({ subject: SIGNATURE[id], color: s.color, accent: s.accent, seed: hashOf(id), form: 'column', behind: 'heart', w: 640, h: 600, zoom: 0.92 }); } catch (e) { console.warn('[strain art]', e.message); }
         const genes = strainGenes(s);
-        const c = btn('strain' + (locked ? ' locked' : ''), () => { if (!locked) game.startRun(id); },
+        const c = btn('strain' + (locked ? ' locked' : ''), () => { if (!locked) game.startRun(id, depth ?? 0); },
           el('span', 'gart', el('img', { src: art, alt: '', draggable: 'false' })),
           el('span', 'sbody',
             el('span', 'bname', s.name),
@@ -105,6 +128,7 @@ export function createScreens(game, ui) {
         if (locked) c.setAttribute('aria-disabled', 'true');
         return c;
       })),
+      depthPicker(),
       btn('link back', () => ui.show('title'), 'Back'));
   }
 
@@ -279,6 +303,7 @@ export function createScreens(game, ui) {
         el('h1', null, won ? 'Voracity is one mind' : 'The hunt goes on without you'),
         el('p', 'story', won ? 'The First Hunger is digested. Every root, rib and predator on the planet now breathes when you do.' : 'Another mind will read what is left of you. Grow again, differently.'),
         el('p', 'num', `${runSummary(run).rows.filter((r) => !r.lost).length} rival hives digested · essence ${run?.essence || 0} gathered · ${loadMeta().essence} in all`),
+        won && (run.depth ?? 0) < MAX_DEPTH ? el('p', 'opened', el('b', null, `Depth ${(run.depth ?? 0) + 1} is open: ${DEPTHS[run.depth ?? 0].name}. `), DEPTHS[run.depth ?? 0].desc) : '',
         summaryTable(run),
         run?.boons.length ? el('div', null, el('div', 'lbl', 'Evolutions at the end'), chips(run.boons)) : '',
         run?.plasmids?.length ? el('div', null, el('div', 'lbl', 'Plasmids'), el('div', 'chips', run.plasmids.map((id) => el('span', { class: 'chip', title: PLASMID_BY_ID[id]?.desc }, PLASMID_BY_ID[id]?.name)))) : '',
@@ -368,6 +393,8 @@ export function createScreens(game, ui) {
       ['The first guard', 'Every Heart, yours and the rival\'s, starts with one free Spine Cluster facing the enemy.'],
       ['Ventricle', `Press B then K. It takes any matter into storage and lets Siphons draw beside it. It grows within ${port.heartRange} tiles of your Heart, ${port.max} at most.`],
       ['The Heart\'s coat', 'A Heart wears a coat that thins as the battle ages. Skitters and Quillbacks barely mark it, Ravagers and their kin do better, and Behemoths and Mindreavers ignore it. Grow the great shapes before you go for the Heart.'],
+      ['Omens', 'A few times in every battle something happens on ground neither Heart owns, and both broods are told. Stand in the circle to claim it; it will not answer while both sides are standing there. Each gives something different: an evolution, matter, a wild pack, healing, or Codons to take home.'],
+      ['Depths', 'Digest the First Hunger and the planet offers a deeper version of itself. Every Depth keeps the rules of those above it, and pays more essence.'],
       ['Home ground', 'Bodies and organs near a young Heart are sheltered: lesser creatures do far less to them for the first half of a battle, and the shelter fades until the Quickening. Behemoths and Mindreavers ignore it.'],
       ['Lineages', 'Every evolution belongs to a lineage. Carry three of one and it expresses a trait; carry six and it expresses a second.'],
       ['Codons', 'Battles, sated Hungers and strange places leave Codons. Spend them in a Gene Market on evolutions, plasmids and vials. One market always waits before the First Hunger.'],

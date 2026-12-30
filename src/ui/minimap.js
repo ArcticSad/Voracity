@@ -1,5 +1,6 @@
 // Field-map: terrain, ore, creep, fog, bodies, camera frame. Turned to match the camera's heading.
 import { perceives } from '../sim/signatures.js';
+import { OMEN_BY_ID } from '../config/omens.js';
 import { el } from './dom.js';
 import { STRAINS, BIOMES, RES, RES_INFO } from './cfg.js';
 
@@ -103,6 +104,12 @@ export function createMinimap(game) {
     if (frame) {
       g.strokeStyle = 'rgba(243,233,210,.9)'; g.lineWidth = 1.2 / scale;
       g.beginPath(); frame.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.stroke();
+    }
+    const om = world.omens?.active;
+    if (om) {
+      const s = 3.4 + (document.body.classList.contains('reduced') ? 0 : Math.sin(now / 260) * 0.6);
+      g.fillStyle = OMEN_BY_ID[om.id].color; g.strokeStyle = '#140608'; g.lineWidth = 1.5 / scale;
+      g.beginPath(); g.moveTo(om.x, om.y - s); g.lineTo(om.x + s, om.y); g.lineTo(om.x, om.y + s); g.lineTo(om.x - s, om.y); g.closePath(); g.fill(); g.stroke();
     }
     pings = pings.filter((p) => now - p.t < 4000);
     const still = document.body.classList.contains('reduced');

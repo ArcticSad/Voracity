@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import * as R from '../src/meta/run.js';
-import { EVENTS } from '../src/config/events.js';
+import { newRun, battleConfig, costOf } from '../src/meta/run.js';
+import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../src/config/events.js';
+import { deepest, MAX_DEPTH } from '../src/config/depths.js';
 import { PLASMIDS, VIALS } from '../src/config/plasmids.js';
 import { BOONS, BOON_BY_ID, TRAITS, FAMILIES, traitsOf, POWERS } from '../src/config/boons.js';
 import { World } from '../src/sim/world.js';
@@ -135,5 +137,38 @@ describe('plasmids, vials and lineages in battle', () => {
     for (let i = 0; i < 1500; i++) w.step();
     for (const u of w.units.values()) expect(Number.isFinite(u.x + u.y + u.hp)).toBe(true);
     expect(w.teams[0].powers.length).toBe(8);
+  });
+});
+
+describe('Depths', () => {
+  it('each depth adds to the last, and a win opens the next', () => {
+    const at = (d) => newRun(77, 'choir', [], d), first = (r) => battleConfig(r, r.nodes.find((n) => n.layer === 0));
+    expect(first(at(1)).boons[1].length).toBe(first(at(0)).boons[1].length + 1);
+    expect(first(at(2)).start.biomass).toBe(Math.round(first(at(0)).start.biomass * 0.75));
+    expect(costOf(at(3), 100)).toBe(115);
+    const elites = (d) => { let n = 0; for (let s = 1; s < 60; s++) n += newRun(s, 'choir', [], d).nodes.filter((x) => x.type === 'elite').length; return n; };
+    expect(elites(4)).toBeGreaterThan(elites(3) * 1.4);
+    expect(first(at(5)).difficulty).toBeGreaterThan(first(at(4)).difficulty);
+    expect(first(at(7)).perks.memory.mods['heart.organhp']).toBeCloseTo(0.8);
+    const boss = (d) => at(d).nodes.find((n) => n.type === 'boss');
+    expect(boss(8).rivalBoons.length).toBe(boss(7).rivalBoons.length + 2);
+    expect(boss(8).affixes.length).toBe(2);
+    expect(deepest({ wins: 0 })).toBe(0); expect(deepest({ wins: 2 })).toBe(1); expect(deepest({ wins: 2, depth: 99 })).toBe(MAX_DEPTH);
+  });
+});
+
+describe('what a choice says', () => {
+  it('is what it does, to the number', () => {
+    const all = [...EVENTS.flatMap((e) => e.choices.map((c) => [e.id, c])), ...FEAST_BONUSES.map((c) => ['feast', c]), ...REST_CHOICES.map((c) => ['rest', c])];
+    for (const [id, c] of all) {
+      const e = c.effect, say = c.text.replace(/−/g, '-'), at = `${id}: ${c.text}`;
+      const nums = (x) => [x.codons, x.essence, ...Object.values(x.bonus ?? {}).map(Math.abs)].filter(Boolean);
+      for (const n of [...nums(e), ...nums(e.gamble?.win ?? {}), ...nums(e.gamble?.lose ?? {}), ]) expect(say.match(/\d+/g) ?? [], at).toContain(String(n));
+      if (c.cost) expect(say, `${at} (the price is on the button, after discounts)`).not.toMatch(/pay \d/i);
+      if (e.difficulty > 0) expect(say, at).toMatch(/fiercer/);
+      if (e.difficulty < 0) expect(say, at).toMatch(/weak/);
+      if (e.rivalBoon) expect(say, at).toMatch(new RegExp(`rivals gain ${e.rivalBoon} evolution`));
+      if (e.gamble) expect(say, at).toMatch({ 50: /even odds/i, 34: /one chance in three/i, 60: /three chances in five/i, 65: /two chances in three/i }[Math.round(e.gamble.p * 100)]);
+    }
   });
 });

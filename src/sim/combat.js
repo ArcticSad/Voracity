@@ -177,7 +177,7 @@ export function killUnit(world, u, src) {
   if (killer && src.team < 2) {
     if (killer.stats) {
       killer.stats.kills = (killer.stats.kills ?? 0) + 1;
-      if (u.kind === 'alpha') killer.stats.alphaKills = (killer.stats.alphaKills ?? 0) + 1;
+      if (u.kind === 'alpha' && u.team === 2) killer.stats.alphaKills = (killer.stats.alphaKills ?? 0) + 1;
     }
     const gain = (def.bounty ?? 0) + (has(killer, 'bloodtithe') ? 2 : 0);
     if (gain && killer.pool) killer.pool[RI.biomass] += gain;

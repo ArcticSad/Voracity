@@ -35,6 +35,8 @@ export class Army {
     this.harass = new Set();
     this.clearing = new Set();
     this.clearNest = null;
+    this.seek = new Set(); // bodies sent to claim an Omen
+    this.seekN = 0;
     this.scout = null;
     this.scoutAt = 25;
     this.state = 'gather';
@@ -222,7 +224,7 @@ export class Army {
     };
     const wave = group(this.wave), harass = group(this.harass), clearing = group(this.clearing);
     if (this.scout && !alive.has(this.scout)) { this.scout = null; this.scoutAt = t + 90; }
-    const home = this.mine.filter((u) => u.id !== this.scout && !this.wave.has(u.id) && !this.harass.has(u.id) && !this.clearing.has(u.id));
+    const home = this.mine.filter((u) => u.id !== this.scout && !this.wave.has(u.id) && !this.harass.has(u.id) && !this.clearing.has(u.id) && !this.seek.has(u.id));
     this.homeStr = sumStr(home);
     this.totalStr = sumStr(this.mine);
     const rally = this.rallyPoint();
@@ -271,10 +273,39 @@ export class Army {
       this.order('home', home, 'amove', this.threat.x, this.threat.y, 2);
     } else if (!this.allIn) this.order('home', home, 'amove', rally.x, rally.y, 6);
 
-    this.stepNest(home, group(this.clearing));
-    this.stepWave(home.filter((u) => !this.clearing.has(u.id)), group(this.wave), rally);
+    this.stepOmen(home, group(this.seek));
+    this.stepNest(home.filter((u) => !this.seek.has(u.id)), group(this.clearing));
+    this.stepWave(home.filter((u) => !this.clearing.has(u.id) && !this.seek.has(u.id)), group(this.wave), rally);
     this.stepHarass(home, group(this.harass));
     this.stepPowers(group(this.wave));
+  }
+
+  /** Omens are announced to everyone. Send what can be spared, and leave when it is a losing fight. */
+  stepOmen(home, seek) {
+    const a = this.world.omens?.active, t = this.world.time;
+    if (!a || this.final || this.allIn || (this.threat && this.threatStr > this.homeStr) || this.rushAt) {
+      this.seek.clear();
+      delete this.orderAt.omen;
+      return;
+    }
+    if (seek.length) {
+      let local = 0;
+      for (const u of this.foesVisible) if (dist(u.x, u.y, a.x, a.y) < 12) local += STR[u.kind];
+      if (local > sumStr(seek) * 1.6) { this.seek.clear(); this.seekN = a.n; delete this.orderAt.omen; return; }
+      this.order('omen', seek, 'amove', a.x, a.y, 2);
+      return;
+    }
+    if (this.seekN === a.n || this.threat) return;
+    // walk so as to arrive as it opens; a gentle mind sometimes lets one go by
+    if (a.phase === 'warn' && a.left > dist(this.home.x, this.home.y, a.x, a.y) / 2.6) return;
+    this.seekN = a.n;
+    if (this.rng() < 0.15 + this.gentle * 0.35) return;
+    const able = home.filter((u) => !UNITS[u.kind].heal).sort((p, q) => dist(p.x, p.y, a.x, a.y) - dist(q.x, q.y, a.x, a.y) || p.id - q.id);
+    const share = sumStr(able) * (0.45 + this.params.aggression * 0.25);
+    if (able.length < 5) return;
+    let s = 0;
+    for (const u of able) { if (s >= share && this.seek.size >= 5) break; this.seek.add(u.id); s += STR[u.kind]; }
+    this.seekAt = t;
   }
 
   stepNest(home, clearing) {
@@ -409,7 +440,7 @@ export class Army {
       return;
     }
     if (this.rushAt || this.gentle || params.aggression < 0.6 || t < this.harassAt || this.threat) return;
-    const raiders = home.filter((u) => (u.kind === 'skitter' || u.kind === 'stinger') && !this.wave.has(u.id) && !this.clearing.has(u.id));
+    const raiders = home.filter((u) => (u.kind === 'skitter' || u.kind === 'stinger') && !this.wave.has(u.id) && !this.seek.has(u.id) && !this.clearing.has(u.id));
     if (raiders.length < 9) return;
     const soft = [...this.seenOrgans.values()].filter((o) => (o.kind === 'gnawer' || o.kind === 'proboscis' || o.kind === 'polyp')
       && dist(o.x, o.y, this.foe.x, this.foe.y) > 9);

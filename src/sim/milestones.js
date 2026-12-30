@@ -59,16 +59,18 @@ export function stepMilestones(world) {
       if (v < goal) continue;
       done.add(m.id);
       emit(world, 'milestone', { id: m.id, team: team.id });
-      const ids = options(world, team);
-      if (!ids.length) continue;
-      if (team.kind === 'ai') {
-        take(world, team, aiChoose(world, team, ids));
-      } else {
-        team.picks.push(ids);
-        if (team.picks.length === 1) offerHead(world, team);
-      }
+      offerPick(world, team);
     }
   }
+}
+
+/** An evolution from outside the Hungers: three to choose from, or the AI's pick of them. */
+export function offerPick(world, team) {
+  const ids = options(world, team);
+  if (!ids.length) return;
+  if (team.kind === 'ai') { take(world, team, aiChoose(world, team, ids)); return; }
+  team.picks.push(ids);
+  if (team.picks.length === 1) offerHead(world, team);
 }
 
 function take(world, team, id) {

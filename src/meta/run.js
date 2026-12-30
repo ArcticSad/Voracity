@@ -6,6 +6,7 @@ import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES } from '../config/events.js';
 import { PLASMID_BY_ID, VIALS, VIAL_BY_ID, PRICES, plasmidEffects, rollPlasmids } from '../config/plasmids.js';
+import { depthEffects } from '../config/depths.js';
 import { mulberry32 } from '../sim/util.js';
 
 /** Battles on the way to and including the First Hunger. */
@@ -69,7 +70,8 @@ function plan() {
   return out;
 }
 
-export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = []) {
+export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [], depth = 0) {
+  const deep = depthEffects(depth);
   const fx = memoryEffects(memory);
   const { unlocked } = fx;
   const rng = mulberry32(seed);
@@ -124,7 +126,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
   for (const node of nodes) {
     const l = node.front;
     if (node.layer === LAYERS - 1) node.type = 'boss';
-    else if (!node.stop && l >= 1 && rng() < 0.3) node.type = 'elite';
+    else if (!node.stop && l >= 1 && rng() < deep.elite) node.type = 'elite';
 
     node.biome = node.type === 'boss' ? 'caldera' : pick(rng, BIOME_IDS);
     node.rival = node.type === 'boss' ? 'hunger' : pick(rng, RIVAL_STRAINS);
@@ -137,8 +139,9 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
     } else do node.name = `${pick(rng, NAME_A)} ${pick(rng, NAME_B[node.biome])}`; while (names.has(node.name));
     names.add(node.name);
     if (node.type === 'boss') node.name = 'The Maw of the First Hunger';
-    node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0));
-    if (node.type === 'elite') node.affixes = rollAffixes(node.seed, l >= 4 ? 2 : 1);
+    node.rivalBoons = node.stop ? [] : rivalBoons(rng, RIVAL_BOONS[l] + (node.type === 'elite' ? 1 : 0) + (node.type === 'boss' && deep.boss ? 2 : 0));
+    if (node.type === 'elite') node.affixes = rollAffixes(node.seed, (l >= 4 ? 2 : 1) + deep.affix);
+    else if (node.type === 'boss' && deep.boss) node.affixes = rollAffixes(node.seed, 2);
 
     if (node.type === 'mutation') {
       const fresh = EVENTS.filter((e) => !used.has(e.id));
@@ -165,7 +168,7 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [])
 
   const run = {
     seed, strain: strainId, boons: [], layer: 0, front: 0, nodes, edges, current: null, pending: null,
-    history: [], essence: 0, startBonus: {}, rivalExtra: 0, difficultyBonus: 0, won: false,
+    history: [], essence: 0, startBonus: {}, rivalExtra: deep.rivalExtra, difficultyBonus: deep.difficulty, depth, won: false,
     memory: [...memory], banished: [], codons: 40 + (fx.codons ?? 0), plasmids: [], vials: [],
   };
   inherit(run, fx);
@@ -222,7 +225,7 @@ export function enterRegion(run, id) {
 }
 
 /** Call after winning a battle (boons = the player's full list) or finishing an event. */
-export function completeRegion(run, { boons, stats, hungers = 0 } = {}) {
+export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = {}) {
   const node = nodeById(run, run.pending);
   if (!node) return run;
   if (boons) run.boons = [...boons];
@@ -234,10 +237,10 @@ export function completeRegion(run, { boons, stats, hungers = 0 } = {}) {
     run.front = frontOf(node) + 1;
     run.vials = [];
     const fx = plasmidEffects(run.plasmids);
-    run.codons = (run.codons ?? 0) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + hungers * (2 + fx.hunger);
+    run.codons = (run.codons ?? 0) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + codons + hungers * (2 + fx.hunger);
   }
   run.essence += { battle: 2, elite: 4, boss: 10, market: 0, splice: 0 }[node.type] ?? 1;
-  if (FIGHT.has(node.type)) run.essence += memoryEffects(run.memory).essence;
+  if (FIGHT.has(node.type)) run.essence += memoryEffects(run.memory).essence + depthEffects(run.depth).essence;
   run.history.push({ id: node.id, type: node.type, name: node.name, stats: stats ?? null });
   if (node.type === 'elite') offerSpoils(run, node);
   if (node.type === 'boss') run.won = true;
@@ -293,6 +296,8 @@ export function battleConfig(run, node) {
     for (const [k, v] of Object.entries(item?.start ?? {})) start[k] = (start[k] ?? 0) + v;
   }
   for (const [k, v] of Object.entries(run.startBonus)) start[k] = Math.max(0, (start[k] ?? 0) + v);
+  const deep = depthEffects(run.depth);
+  for (const k of ['biomass', 'calcite']) start[k] = Math.round(start[k] * deep.start);
   const extra = rivalBoons(mulberry32(node.seed ^ 0x9e3779b9), run.rivalExtra);
   return {
     seed: node.seed, biome: node.biome, size: node.size,
@@ -303,7 +308,7 @@ export function battleConfig(run, node) {
     boss: node.type === 'boss',
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
-    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: fx.mods, flags: fx.flags } },
+    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, flags: fx.flags } },
     plasmids, vials,
   };
 }
@@ -317,7 +322,7 @@ export function canChoose(run, choice) {
   return { ok: true, reason: null, price };
 }
 /** A price after Market Tongue and Ancestral Memory have had their say. */
-export const costOf = (run, base) => Math.round(base * (1 - Math.min(0.5, plasmidEffects(run.plasmids).discount + (memoryEffects(run.memory).discount ?? 0))));
+export const costOf = (run, base) => Math.round(base * depthEffects(run.depth).price * (1 - Math.min(0.5, plasmidEffects(run.plasmids).discount + (memoryEffects(run.memory).discount ?? 0))));
 
 function gainVial(run, rng, id = VIALS[Math.floor(rng() * VIALS.length)].id) {
   run.vials ??= [];

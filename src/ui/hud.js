@@ -1,3 +1,5 @@
+import { OMEN_BY_ID, OMEN_TIMING } from '../config/omens.js';
+import { STRAINS } from './cfg.js';
 import { goalOf } from '../sim/milestones.js';
 import { lineageRow } from './genecard.js';
 import { PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
@@ -40,7 +42,25 @@ export function createHud(game, api) {
   const evoBtn = btn('evo-btn', () => api.toggleEvo());
   const evo = el('div', 'evo', evoBtn, evoList);
   const powers = el('div', { class: 'powers', hidden: true });
-  const left = el('aside', 'leftcol',
+  // the Omen, while there is one: what it is, what it gives, whose it is becoming
+  const omName = el('b'), omGift = el('small'), omState = el('span', 'num dim'), omBar = el('i');
+  const omen = btn('omen panel', () => { const a = game.world?.omens?.active; if (a) game.rig?.focus(a.x, a.y); }, el('span', 'om-h', omName, omState), omGift, el('span', 'bar thin', omBar));
+  omen.hidden = true;
+  omen.title = 'Look at it. Bodies standing in the circle claim it.';
+  function updateOmen(world) {
+    const a = world.omens?.active;
+    show(omen, !!a);
+    if (!a) return;
+    const def = OMEN_BY_ID[a.id], me = game.local || 0, open = a.phase === 'open';
+    omen.style.setProperty('--omen', def.color);
+    text(omName, def.name);
+    text(omGift, def.gift);
+    text(omState, !open ? `opens in ${Math.ceil(a.left)}s` : a.contested ? 'contested' : a.claim > 0 && a.by === me ? 'yours soon' : a.claim > 0 ? 'the rival\'s soon' : a.left > 0 ? `${Math.ceil(a.left)}s` : 'closing');
+    toggle(omen, 'fight', a.contested);
+    width(omBar, open ? a.claim : 1 - a.left / OMEN_TIMING.warn);
+    omBar.style.background = open && a.by >= 0 ? STRAINS[world.teams[a.by].strain]?.color ?? def.color : def.color;
+  }
+  const left = el('aside', 'leftcol', omen,
     el('section', 'panel ms', msHead, msList), powers, evo);
 
   // ---- net rate: pool delta over a 5 s window of sim time ----
@@ -93,6 +113,8 @@ export function createHud(game, api) {
       text(li.querySelector('.num'), o.goal > 1 ? `${Math.floor(o.cur)}/${o.goal}` : '');
       width(li.querySelector('i'), o.f);
     });
+
+    updateOmen(world);
 
     // powers
     const ps = team.powers || [];

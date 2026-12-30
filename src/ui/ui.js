@@ -1,4 +1,5 @@
 // createUI(game): the DOM layer. HUD diffs at ~10 Hz; pages are built when shown.
+import { OMEN_BY_ID } from '../config/omens.js';
 import './styles.css';
 import './genome.css';
 import { el, show, toggle } from './dom.js';
@@ -211,6 +212,10 @@ export function createUI(game) {
         const w = /wither/i.test(e.msg) && game.world && weaker(game.world, me);
         toast(w ? `The weaker Heart begins to wither: ${whose(w)}` : e.msg, 'alarm epoch');
         game.audio?.ui('alert');
+      } else if (e.type === 'omen') {
+        const o = OMEN_BY_ID[e.id];
+        if (e.phase === 'warn') { game.lastAlert = { x: e.x, y: e.y }; minimap.ping(e.x, e.y); toast(`${o.name}. ${o.line}  ·  Space to look`, 'alarm epoch'); }
+        else if (e.phase === 'claimed') toast(e.team === me ? `${o.name} is yours. ${o.gift}` : `The rival has taken the ${o.name.replace(/^The /, '')}`, 'alarm');
       } else if (e.type === 'milestone' && e.team === me) toast(`Hunger sated: ${MILESTONES[e.id]?.name || e.id}`);
     },
     openPause() {

@@ -8,6 +8,8 @@ import { createTerrain } from './render/terrain.js';
 import { createProps } from './render/props.js';
 import { createFx } from './render/fx.js';
 import { createHazardFx } from './render/fx/hazards.js';
+import { createOmenFx } from './render/fx/omens.js';
+import { triggerOmen } from './sim/omens.js';
 import { triggerHazard } from './sim/hazards.js';
 import { AFFIX_BY_ID } from './config/affixes.js';
 import { prewarm, getPortrait } from './render/models.js';
@@ -19,6 +21,7 @@ import { createControls } from './input/controls.js';
 import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
+import { deepest } from './config/depths.js';
 import { newRun, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
@@ -124,8 +127,9 @@ export class Game {
   }
 
   // ---------- run flow ----------
-  startRun(strain) {
-    this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain, loadMeta().memory);
+  startRun(strain, depth = 0) {
+    const meta = loadMeta();
+    this.run = newRun((Math.random() * 0x7fffffff) >>> 0, strain, meta.memory, Math.min(depth, deepest(meta)));
     saveRun(this.run);
     this.ui.show(...this.nextPage());
   }
@@ -262,6 +266,7 @@ export class Game {
     session.buildings = createBuildingsView(ctx, world);
     session.fx = createFx(ctx);
     session.hazards = createHazardFx(ctx, session.fx.kit);
+    session.omens = createOmenFx(ctx, session.fx.kit);
     this.buildingsView = session.buildings;
     this.rig = new CameraRig(this.engine.camera, { W: world.W, H: world.H, heightAt: terrain.heightAt, domElement: this.canvas });
     this.session = session;
@@ -288,7 +293,7 @@ export class Game {
     this.buildingsView = null;
     this.selection.clear();
     this.controls?.reset();
-    for (const k of ['hazards', 'fx', 'buildings', 'units', 'props', 'terrain']) guard(`dispose ${k}`, () => s[k].dispose());
+    for (const k of ['omens', 'hazards', 'fx', 'buildings', 'units', 'props', 'terrain']) guard(`dispose ${k}`, () => s[k].dispose());
     this.ctx.world = null;
     this.ctx.terrain = null;
     this.ctx.heightAt = () => 0;
@@ -316,7 +321,7 @@ export class Game {
     run.essence += earned[0][1];
     if (won) {
       const before = run.essence, purse = run.codons ?? 0;
-      completeRegion(run, { boons: team.boons, stats: record, hungers: reached });
+      completeRegion(run, { boons: team.boons, stats: record, hungers: reached, codons: team.stats.codons ?? 0 });
       s.result.codons = run.won ? 0 : run.codons - purse;
       s.result.codonsTotal = run.codons;
       earned.unshift([{ elite: 'Entrenched rival', boss: 'The First Hunger' }[s.node.type] ?? 'Region taken', run.essence - before]);
@@ -387,7 +392,7 @@ export class Game {
     // the menu is usable at once; the living diorama grows in behind it
     const grow = async () => {
       await tick();
-      await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [], hazards: false }, 'VORACITY', true);
+      await this.load({ seed: 20261230, biome: 'redmarsh', size: 80, strains: ['choir', 'rot'], aiTeams: [], hazards: false, omens: false }, 'VORACITY', true);
       this.stageDiorama();
     };
     this.backdrop = grow().finally(() => { this.backdrop = null; });
@@ -549,10 +554,11 @@ export class Game {
     for (const e of events) {
       guard('fx.handle', () => s.fx.handle(e, world));
       guard('hazards.handle', () => s.hazards.handle(e, world));
+      guard('omens.handle', () => s.omens.handle(e));
       guard('unitsView.onEvent', () => s.units.onEvent?.(e, world));
       guard('buildingsView.onEvent', () => s.buildings.onEvent?.(e, world));
       if (backdrop) continue;
-      const seen = e.x === undefined || e.team === this.local || vis[Math.floor(e.y) * world.W + Math.floor(e.x)] === 2;
+      const seen = e.x === undefined || e.type === 'omen' || e.team === this.local || vis[Math.floor(e.y) * world.W + Math.floor(e.x)] === 2;
       if (seen) {
         guard('audio.handle', () => this.audio.handle(e, listener));
         if (e.type === 'hit' || e.type === 'explode' || e.type === 'death') s.combat = Math.min(1, s.combat + (e.type === 'hit' ? 0.006 : 0.04) * (0.2 + 0.8 / (1 + (Math.hypot(e.x - listener.x, e.y - listener.y) / 24) ** 2)));
@@ -568,6 +574,7 @@ export class Game {
     guard('unitsView', () => s.units.update(world, s.alpha, dt));
     guard('buildingsView', () => s.buildings.update(world, s.alpha, dt));
     guard('hazards', () => s.hazards.update(world, dt));
+    guard('omens', () => s.omens.update(world, dt));
     guard('fx', () => s.fx.update(dt, world, s.alpha));
     guard('render', () => this.engine.render(real));
   }
@@ -637,6 +644,7 @@ export class Game {
       give: (n = 1000) => { const pool = game.world?.teams[game.local].pool; if (pool) for (let i = 0; i < pool.length; i++) pool[i] += n; },
       win: () => game.fell(1 - game.local),
       hazard: (kind) => !!triggerHazard(game.world, kind),
+      omen: (id) => triggerOmen(game.world, id),
       startQuick: (o) => game.startQuick(o),
       autoplay: (on) => game.autoplay(on),
       stats: () => game.stats(),

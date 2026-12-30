@@ -115,7 +115,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
     duration: +(world.time / 60).toFixed(1),
     firstWave: ais.map((x) => x.debug.army.log.firstWave && Math.round(x.debug.army.log.firstWave)),
     waves: ais.map((x) => x.debug.army.waves),
-    tier3, psy9, slow,
+    tier3, omens: [0, 1].map((t) => world.teams[t].stats.omens ?? 0), psy9, slow,
     heartLow: hearts.map((v) => Math.round(v)), organsAt7: at7, marks, made, lost, organsLost, series, rejects,
     tickMs: +((performance.now() - t0) / world.tick).toFixed(3),
     aiMs: aiMs.map((v) => +(v / world.tick).toFixed(3)),
