@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld } from './helpers.js';
 import { World } from '../src/sim/world.js';
-import { newRun, battleConfig, dailyOf, claimReward } from '../src/meta/run.js';
+import { newRun, battleConfig, dailyOf, claimReward, sell, sellPrice, costOf, strikePrice } from '../src/meta/run.js';
 import { spawnUnit } from '../src/sim/units.js';
 import { damageUnit, killUnit } from '../src/sim/combat.js';
 import { recompute, add, mul } from '../src/sim/mods.js';
 import { CHAMPIONS, CHAMPION } from '../src/config/champions.js';
+import { MEMORY } from '../src/config/memory.js';
+import { PLASMIDS, PRICES } from '../src/config/plasmids.js';
 import { RI } from '../src/config/resources.js';
 import { traitsOf } from '../src/config/boons.js';
 const world = (...boons) => flatWorld({ hazards: false, omens: false, boons: [boons, []] });
@@ -138,5 +140,24 @@ describe('encounters that change the map', () => {
     for (const n of run.nodes) delete n.champion;
     meet(run, 'champions_wetnurse', 0);
     expect(run.codons).toBe(200 - 55 + 40);
+  });
+});
+
+describe('the Road, and selling', () => {
+  it('never lets a plasmid be bought and sold at a profit', () => {
+    const all = MEMORY.map((m) => m.id), run = newRun(3, 'choir', all);
+    for (const p of PLASMIDS) expect(sellPrice(p.id, run), p.id).toBeLessThanOrEqual(costOf(run, Math.round(PRICES.plasmid[p.rarity] / 2)));
+    run.plasmids = ['amber_bead']; const had = run.codons;
+    expect(sell(run, 'amber_bead')).toEqual({ ok: true, price: sellPrice('amber_bead', run) });
+    expect(run.plasmids).toEqual([]);
+    expect(run.codons).toBeGreaterThan(had);
+    expect(sell(run, 'amber_bead').ok).toBe(false);
+  });
+  it('adds a dish, a rest and a free cut, and only when remembered', () => {
+    const counts = (memory, type) => new Set(Array.from({ length: 40 }, (_, s) => newRun(s + 1, 'choir', memory).nodes.filter((n) => n.type === type).map((n) => n.choices.length)).flat());
+    const road = MEMORY.filter((m) => m.branch === 'road').map((m) => m.id);
+    for (const type of ['rest', 'feast']) { expect([...counts([], type)]).toEqual([3]); expect([...counts(road, type)]).toEqual([4]); }
+    expect(strikePrice(newRun(1, 'choir', []))).toBe(30);
+    expect(strikePrice(newRun(1, 'choir', road))).toBe(0);
   });
 });

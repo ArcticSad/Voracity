@@ -4,9 +4,9 @@ import { MEMORY, MEMORY_BY_ID, BRANCHES, canRemember, GENES } from '../config/me
 import { loadMeta, remember } from '../meta/save.js';
 import { GENE } from '../render/geneart.js';
 
-export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'], land: GENE.venom };
+export const HUE = { minds: GENE.swarm, will: GENE.mind, gut: GENE.bloom, ancestors: GENE.carapace, sight: GENE.helix, trade: ['#f0c04a', '#fff2c0'], land: GENE.venom, road: ['#ff9a5a', '#ffe2c8'] };
 const KEYS = Object.keys(BRANCHES);
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 /** where gene i sits down the chromosome, 0..1 */
 const geneAt = (i) => 0.05 + (i / (GENES - 1)) * 0.9;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

@@ -191,10 +191,10 @@ export function newRun(seed = Date.now() >>> 0, strainId = 'choir', memory = [],
       const bag = [...FEAST_BONUSES], take = () => bag.splice(Math.floor(rng() * bag.length), 1)[0];
       const [id] = rollBoons(rng, { boons: [], unlocked, strain: strainId }, 1);
       node.event = { id: 'feast', art: 'feast', title: 'A Feast', text: 'No rival here, only plenty. Choose what to carry forward.' };
-      node.choices = [take(), take(), evolveChoice(id)];
+      node.choices = [take(), take(), ...Array.from({ length: fx.feast ?? 0 }, take), evolveChoice(id)];
     } else if (node.type === 'rest') {
       const bag = REST_CHOICES.slice(1), out = [REST_CHOICES[0]];
-      while (out.length < 3) out.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
+      while (out.length < 3 + (fx.rest ?? 0)) out.push(bag.splice(Math.floor(rng() * bag.length), 1)[0]);
       node.event = { id: 'rest', art: 'rest', title: 'Dormancy', text: 'Warm rock, slow water, nothing hunting. The brood folds itself small, and the code runs quietly without you.' };
       node.choices = out;
     } else if (node.type === 'vault') {
@@ -277,7 +277,7 @@ export function completeRegion(run, { boons, stats, hungers = 0, codons = 0 } = 
     run.front = frontOf(node) + 1;
     run.vials = [];
     const fx = plasmidEffects(run.plasmids);
-    run.codons = (run.codons ?? 0) + Math.min(45, Math.round((run.codons ?? 0) * fx.interest)) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + codons + hungers * (3 + fx.hunger);
+    run.codons = (run.codons ?? 0) + Math.min(45, Math.round((run.codons ?? 0) * fx.interest)) + 45 + 6 * frontOf(node) + (node.type === 'elite' ? 35 : 0) + fx.codons + memoryEffects(run.memory).pay + codons + hungers * (3 + fx.hunger);
   }
   run.essence += { battle: 2, elite: 4, boss: 10, market: 0, splice: 0 }[node.type] ?? 1;
   if (FIGHT.has(node.type)) run.essence += memoryEffects(run.memory).essence + depthEffects(run.depth).essence;
@@ -531,6 +531,16 @@ export function buy(run, node, i) {
   run[{ boon: 'boons', plasmid: 'plasmids', vial: 'vials' }[item.kind]].push(item.id);
   return { ok: true };
 }
+/** What a stall gives for a plasmid you carry: always less than any stall would ask for it. */
+export const sellPrice = (id, run) => Math.round(PRICES.plasmid[PLASMID_BY_ID[id].rarity] * 0.25 * (1 + memoryEffects(run.memory).sell));
+export function sell(run, id) {
+  const i = run.plasmids.indexOf(id);
+  if (i < 0) return { ok: false, reason: 'Not yours to sell' };
+  const price = sellPrice(id, run);
+  run.plasmids.splice(i, 1);
+  run.codons += price;
+  return { ok: true, price };
+}
 export const restockPrice = (run, node) => costOf(run, PRICES.restock * Math.max(0, 1 + (node.restocks ?? 0) - memoryEffects(run.memory).restock));
 export function restock(run, node) {
   const price = restockPrice(run, node);
@@ -571,6 +581,7 @@ export function askEcho(run, node, i) {
   return out;
 }
 export const BED_CUT = 30;
+export const strikePrice = (run) => (memoryEffects(run.memory).freecut ? 0 : costOf(run, BED_CUT));
 /** The four children two evolutions could have, as a square: [{ids, kind}]. The same parents always show the same four. */
 export function brood(run, node, a, b) {
   if (a === b || !run.boons.includes(a) || !run.boons.includes(b)) return null;
@@ -590,7 +601,7 @@ export function brood(run, node, a, b) {
 }
 /** Pay to be sure one of the four is not the one born. Once a bed. */
 export function strike(run, node, i) {
-  const price = costOf(run, BED_CUT), bed = (node.bed ??= {});
+  const price = strikePrice(run), bed = (node.bed ??= {});
   if (bed.child != null || bed.struck != null || !(i >= 0 && i < 4) || run.codons < price) return false;
   run.codons -= price;
   bed.struck = i;

@@ -21,7 +21,7 @@ Cross the planet front by front: take a rival's region, then choose where to go 
 - **Crossing beds**: lay two evolutions down together, read the square of four children they could have, rule one out for Codons, and one is born.
 - **Champions**: entrenched rivals raise one named, oversized body and send it for your Heart. Killing it pays Codons and an evolution.
 - **Deeds** are feats that pay essence the first time you manage them.
-- **Ancestral Memory** outlives the run: 56 genes on seven chromosomes. After a victory, eight **Depths** make the planet harder.
+- **Ancestral Memory** outlives the run: 64 genes on eight chromosomes. After a victory, eight **Depths** make the planet harder.
 
 ## Play
 

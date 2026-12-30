@@ -8,9 +8,9 @@ import { mulberry32 } from '../src/sim/util.js';
 const all = MEMORY.map((m) => m.id);
 
 describe('ancestral memory', () => {
-  it('is seven chromosomes of eight genes', () => {
-    expect(MEMORY.length).toBe(56);
-    expect(new Set(MEMORY.map((m) => m.branch)).size).toBe(7);
+  it('is eight chromosomes of eight genes', () => {
+    expect(MEMORY.length).toBe(64);
+    expect(new Set(MEMORY.map((m) => m.branch)).size).toBe(8);
     for (const m of MEMORY) {
       expect(m.cost).toBeGreaterThanOrEqual(2);
       expect(m.cost).toBeLessThanOrEqual(16);
@@ -34,12 +34,14 @@ describe('ancestral memory', () => {
 
   it('shapes a battle: starting matter, free organs, rerolls and banishes', () => {
     const run = newRun(5, 'choir', all);
+    expect(run.plasmids.length).toBe(1);
+    run.plasmids = []; run.vials = []; // whichever they were, they could add to the starting matter
     const cfg = battleConfig(run, run.nodes[0]);
     expect(cfg.start).toEqual({ biomass: 340, calcite: 140, chitin: 45, neurogel: 40, ...(run.vials.includes('vial_glut') && { biomass: 640, calcite: 260 }), ...(run.vials.includes('vial_strand') && { strand: 12 }) });
     const world = new World({ ...cfg, hazards: false });
     const team = world.teams[0];
     expect(team.rerolls).toBe(3);
-    expect(run.codons).toBe(120);
+    expect(run.codons).toBe(160);
     expect(run.reward.choices.length).toBe(4);
     expect(team.flags.has('thirdeye')).toBe(true);
     expect(world.teams[1].rerolls).toBeUndefined();

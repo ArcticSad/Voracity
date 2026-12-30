@@ -129,6 +129,7 @@
 .shelves { width: min(1240px, 94vw); display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px 28px; }
 .shelf.s-boon { grid-column: 1 / -1; }
 .shelf.s-plasmid { grid-column: 1 / 4; } .shelf.s-vial { grid-column: 4 / 6; }
+.shelf.s-sell { grid-column: 1 / -1; } .s-sell .sold-list { display: flex; flex-wrap: wrap; gap: 8px 10px; } #vui .s-sell .sell { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid #6b4a30; background: #1c1014; border-radius: 6px; font: 13.5px var(--sans); color: #e6d6c6; } #vui .s-sell .sell:hover, #vui .s-sell .sell:focus-visible { border-color: #f0c04a; background: #2a1814; }
 .shelf .genes { justify-content: flex-start; gap: 14px; }
 .shelf-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 10px; border-bottom: 1px solid var(--rule-2); padding-bottom: 5px; }
 .shelf-head h2 { font-size: 22px; }
@@ -150,7 +151,7 @@
 .mem-wrap { flex: 1; min-height: 0; display: flex; gap: 16px; width: 100%; max-width: 1640px; }
 .mem-plate { flex: 1; min-width: 0; position: relative; overflow: hidden; }
 .mem-canvas { position: absolute; inset: 0; width: 100%; height: 100%; zoom: 1; }
-.chromosomes { position: relative; height: 100%; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.chromosomes { position: relative; height: 100%; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .chromosome { display: flex; flex-direction: column; min-width: 0; }
 .chromosome header { min-height: 92px; padding: 4px 8px 0 12px; position: relative; }
 .chromosome .roman { font: 13px var(--serif); color: var(--gene); }
@@ -343,3 +344,6 @@
 @media (prefers-reduced-motion: reduce) { .child.born { animation: none; } }
 @media (max-width: 1500px) { .strain .genome { font-size: 12px; gap: 3px 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .strain .genome > span { gap: 5px; line-height: 1.1; } .strain .genome i { flex: none; } .strain .sbody { padding-left: 14px; padding-right: 14px; } .strain .bname { font-size: 24px; } }
 @media (max-height: 800px) { .strain .gart { height: 210px; } .strain .sig { font-size: 12.5px; } }
+@media (max-width: 1500px) { .chromosome h2 { font-size: 17px !important; } .chromosome header { padding-right: 4px; } .locus span { font-size: 13.5px; min-width: 0; } #vui .locus { gap: 10px; } .mem-info { width: 250px; padding: 16px; } }
+.s-plasmid .genes, .s-vial .genes { flex-wrap: nowrap; gap: 12px; align-items: stretch; }
+#vui .s-plasmid .gene, #vui .s-vial .gene { flex: 0 1 236px; width: auto; min-width: 0; }

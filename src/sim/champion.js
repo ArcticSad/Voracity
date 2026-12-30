@@ -3,7 +3,7 @@ import { CHAMPION as C, CHAMPION_BY_ID } from '../config/champions.js';
 import { UNITS } from '../config/units.js';
 import { mulberry32, emit } from './util.js';
 import { spawnUnit } from './units.js';
-import { recompute } from './mods.js';
+import { recompute, add } from './mods.js';
 import { damageUnit } from './combat.js';
 import { offerPick } from './milestones.js';
 
@@ -30,13 +30,13 @@ function rise(world, c) {
 export function stepChampion(world, dt) {
   const c = world.champion;
   if (!c || c.phase === 'dead') return;
-  if (c.phase === 'wait') { if (world.time >= c.at) rise(world, c); return; }
+  if (c.phase === 'wait') { if (world.time >= c.at + add(world.teams[0], 'champion.late')) rise(world, c); return; }
   const u = c.unit;
   if (u.dead) {
     c.phase = 'dead';
     const mine = world.teams[0];
     mine.stats.champions = 1;
-    mine.stats.codons = (mine.stats.codons ?? 0) + C.prize;
+    mine.stats.codons = (mine.stats.codons ?? 0) + C.prize + add(mine, 'champion.prize');
     emit(world, 'champion', { phase: 'dead', id: c.def.id, x: u.x, y: u.y });
     offerPick(world, mine);
     return;

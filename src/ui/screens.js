@@ -22,7 +22,7 @@ import { lineOf } from '../config/voices.js';
 import { THROES } from '../sim/throes.js';
 import { mended, spent, SPARE, TANGLE_PRIZES, TANGLE_SCRAP } from '../config/tangle.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
-import { canChoose, dailyOf, costOf, openMarket, brood, BED_CUT, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
+import { canChoose, dailyOf, costOf, openMarket, brood, strikePrice, sellPrice, echoOver, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
 const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run', unwritten: 'Digest the First Hunger once', grafted: 'Kill a rival\'s champion, and win that battle' };
 /** how far each locked strain is, from the meta record */
@@ -235,6 +235,12 @@ export function createScreens(game, ui) {
           else if (item.sold) c.classList.add('sold');
           return c;
         })));
+      const mine = run.plasmids.length ? el('section', 'shelf s-sell', el('div', 'shelf-head', el('h2', null, 'Yours, to sell'), el('span', 'dim', 'A stall never pays what it asks')),
+        el('div', 'sold-list', run.plasmids.map((id) => {
+          const b = btn('sell', () => { const out = game.shop('sell', node, id); if (!out.ok) { ui.toast(out.reason); return; } game.audio?.ui('click'); ui.toast(`${PLASMID_BY_ID[id].name} sold for ${out.price} Codons`); draw(); }, PLASMID_BY_ID[id].name, codon(sellPrice(id, run)));
+          b.title = PLASMID_BY_ID[id].desc;
+          return b;
+        }))) : '';
       const again = restockPrice(run, node);
       const fresh = btn('act', () => { if (game.shop('restock', node)) { game.audio?.ui('click'); draw(); } else ui.toast('Not enough Codons'); }, 'Restock ', again ? codon(again) : 'free');
       const cut = splicePrice(run, { cuts: 1 + (node.cuts ?? 0) });
@@ -244,7 +250,7 @@ export function createScreens(game, ui) {
         el('header', 'stall', el('img', { class: 'vista', src: art('market', 3), alt: '' }),
           el('div', null, el('div', 'lbl', node.name), el('h1', null, 'The Gene Market'), el('p', 'story', STALL_LINES[(node.seed ?? 0) % STALL_LINES.length]),
             el('div', 'stall-row', el('span', 'big-purse', codon(run.codons)), fresh, excise, btn('act primary', () => { game.shop('leave', node); onward(); }, 'Move on')))),
-        el('div', 'shelves', shelf('boon', 'Evolutions', 'Yours for the run'), shelf('plasmid', 'Plasmids', 'Rings of borrowed code, carried for the run'), shelf('vial', 'Vials', `Spent on the next battle · ${run.vials.length} of 3 carried`)));
+        el('div', 'shelves', shelf('boon', 'Evolutions', 'Yours for the run'), shelf('plasmid', 'Plasmids', 'Rings of borrowed code, carried for the run'), shelf('vial', 'Vials', `Spent on the next battle · ${run.vials.length} of 3 carried`), mine));
       root.scrollTop = keep;
     };
     const pool = (d) => ui.show('splice', { ...d, back: () => ui.show('market', node) });
@@ -308,7 +314,7 @@ export function createScreens(game, ui) {
     const PART = { both: 'Something of both', plain: 'Two plain ones' };
     const tint = (n, id) => { n.style.setProperty('--gene', GENE[BOONS[id].family][0]); return n; };
     const draw = () => {
-      const run = game.run, four = born ? last : pair.length === 2 ? brood(run, node, ...pair) : null, struck = node.bed?.struck, done = node.bed?.child != null, price = costOf(run, BED_CUT);
+      const run = game.run, four = born ? last : pair.length === 2 ? brood(run, node, ...pair) : null, struck = node.bed?.struck, done = node.bed?.child != null, price = strikePrice(run);
       const parent = (k) => { const id = (born?.lost ?? pair)[k]; return id ? tint(el('div', 'parent', lazyPlate('boon', id), el('b', null, BOONS[id].name)), id) : el('div', 'parent empty', el('b', null, k ? 'A second parent' : 'A first parent')); };
       const cell = (i) => {
         const c = four?.[i];

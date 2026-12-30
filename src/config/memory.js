@@ -1,5 +1,5 @@
 // Ancestral Memory: the permanent genome bought with essence. Pure data and rules.
-// Seven chromosomes of eight genes; each gene is read only once the one before it is.
+// Eight chromosomes of eight genes; each gene is read only once the one before it is.
 
 export const BRANCHES = {
   minds: { name: 'Lineage', line: 'What you are born as.' },
@@ -9,6 +9,7 @@ export const BRANCHES = {
   sight: { name: 'Sight', line: 'What waits ahead, and how strong.' },
   trade: { name: 'Barter', line: 'Codons and the markets.' },
   land: { name: 'The Land', line: 'How the ground receives you.' },
+  road: { name: 'The Road', line: 'What happens between battles.' },
 };
 
 const n = (id, branch, name, cost, desc, fx) => ({ id, branch, name, cost, desc, fx, needs: [] });
@@ -78,13 +79,22 @@ export const MEMORY = [
   n('downhill', 'land', 'All Runs Downhill', 10, 'Veins run 20% faster.', { mods: { 'vein.speed': 1.2 } }),
   n('deepcellar', 'land', 'A Deep Cellar', 12, 'Refining is 10% faster.', { mods: { 'refine.rate': 1.1 } }),
   n('expected', 'land', 'You Were Expected', 15, 'All units hatch 10% faster.', { mods: { 'hatch.time': 0.9 } }),
+
+  n('footsore', 'road', 'Footsore', 2, '+8 Codons after every battle.', { pay: 8 }),
+  n('goodprice', 'road', 'A Good Price', 3, 'Markets pay half again as much for the plasmids you sell.', { sell: 0.5 }),
+  n('chaperone', 'road', 'The Chaperone', 5, 'Ruling out a child at a Crossing Bed is free.', { freecut: 1 }),
+  n('longrest', 'road', 'A Longer Rest', 6, 'Dormancy offers one more way to rest.', { rest: 1 }),
+  n('bounty', 'road', 'What They Are Worth', 8, 'Champions are worth 25 more Codons.', { adds: { 'champion.prize': 25 } }),
+  n('latecomer', 'road', 'Let Them Wait', 9, 'Champions rise 2 minutes later.', { adds: { 'champion.late': 120 } }),
+  n('secondhelping', 'road', 'A Second Helping', 11, 'Feasts lay out one more dish.', { feast: 1 }),
+  n('packed', 'road', 'Packed Before Dawn', 14, 'Begin each run with 40 more Codons and a second vial.', { codons: 40, vials: 1 }),
 ];
 MEMORY.forEach((m, i) => { m.gene = i % GENES; if (m.gene) m.needs = [MEMORY[i - 1].id]; });
 export const MEMORY_BY_ID = Object.fromEntries(MEMORY.map((m) => [m.id, m]));
 
 /** Everything the bought nodes do, summed. */
 export function memoryEffects(ids = []) {
-  const out = { strains: [], unlocked: [], inherit: [], flags: [], mods: {}, rerolls: 0, banishes: 0, start: {}, free: {}, sight: 0, secondChance: 0, adds: {}, cuts: 0, plasmids: 0, codons: 0, discount: 0, stock: 0, restock: 0, vials: 0, essence: 0, difficulty: 0 };
+  const out = { strains: [], unlocked: [], inherit: [], flags: [], mods: {}, rerolls: 0, banishes: 0, start: {}, free: {}, sight: 0, secondChance: 0, pay: 0, sell: 0, freecut: 0, rest: 0, feast: 0, adds: {}, cuts: 0, plasmids: 0, codons: 0, discount: 0, stock: 0, restock: 0, vials: 0, essence: 0, difficulty: 0 };
   for (const id of ids) {
     const fx = MEMORY_BY_ID[id]?.fx;
     if (!fx) continue;
@@ -93,7 +103,7 @@ export function memoryEffects(ids = []) {
     if (fx.inherit) out.inherit.push(fx.inherit);
     if (fx.flag) out.flags.push(fx.flag);
     for (const [k, v] of Object.entries(fx.mods ?? {})) out.mods[k] = (out.mods[k] ?? 1) * v;
-    for (const k of ['rerolls', 'banishes', 'sight', 'codons', 'discount', 'stock', 'restock', 'vials', 'essence', 'difficulty', 'secondChance', 'cuts', 'plasmids']) out[k] += fx[k] ?? 0;
+    for (const k of ['rerolls', 'banishes', 'sight', 'codons', 'discount', 'stock', 'restock', 'vials', 'essence', 'difficulty', 'secondChance', 'cuts', 'plasmids', 'pay', 'sell', 'freecut', 'rest', 'feast']) out[k] += fx[k] ?? 0;
     for (const [k, v] of Object.entries(fx.adds ?? {})) out.adds[k] = (out.adds[k] ?? 0) + v;
     for (const key of ['start', 'free']) for (const [k, v] of Object.entries(fx[key] ?? {})) out[key][k] = (out[key][k] ?? 0) + v;
   }

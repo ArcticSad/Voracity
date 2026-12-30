@@ -25,7 +25,7 @@ import { createUI } from './ui/ui.js';
 import { BUILDINGS } from './config/buildings.js';
 import { compileScene, warmBattle } from './warmup.js';
 import { deepest } from './config/depths.js';
-import { newRun, dailyOf, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, strike, crossbreed, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
+import { newRun, dailyOf, sell, available, enterRegion, completeRegion, battleConfig, resolveEvent, claimReward, ripen, turnTangle, takeTangle, openEchoes, askEcho, strike, crossbreed, reprieve, buy, restock, leaveStop, splice, spliceAt } from './meta/run.js';
 import { saveRun, loadRun, clearRun, loadSettings, saveSettings, recordRegion, recordDeeds, recordRun, loadMeta, bankEssence } from './meta/save.js';
 import { milestoneEssence } from './config/memory.js';
 import { sample, gained } from './meta/chronicle.js';
@@ -159,7 +159,7 @@ export class Game {
   /** dealings at a market or a splicing pool */
   shop(act, node, arg) {
     const run = this.run;
-    const out = act === 'buy' ? buy(run, node, arg) : act === 'restock' ? restock(run, node)
+    const out = act === 'buy' ? buy(run, node, arg) : act === 'restock' ? restock(run, node) : act === 'sell' ? sell(run, arg)
       : act === 'leave' ? leaveStop(run, node) : act === 'unsplice' ? delete run.splice
         : arg.once ? splice(run, arg.op, arg.id) : spliceAt(run, arg.market ? this.knife(node) : node, arg.op, arg.id);
     if (act === 'splice' && out && arg.once) delete run.splice;
