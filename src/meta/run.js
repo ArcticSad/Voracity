@@ -1,7 +1,7 @@
 // A run: a branching path of regions ending at the First Hunger. Plain JSON, deterministic.
 import { BOON_BY_ID, rollBoons } from '../config/boons.js';
 import { BIOME_IDS } from '../config/biomes.js';
-import { RIVAL_STRAINS } from '../config/strains.js';
+import { RIVAL_STRAINS, STRAINS } from '../config/strains.js';
 import { AFFIXES } from '../config/affixes.js';
 import { memoryEffects } from '../config/memory.js';
 import { EVENTS, FEAST_BONUSES, REST_CHOICES, TALE_BY_ID } from '../config/events.js';
@@ -325,7 +325,7 @@ export function battleConfig(run, node) {
     boss: node.type === 'boss',
     difficulty: Math.round(Math.max(0.6, node.difficulty + run.difficultyBonus + fx.difficulty) * 100) / 100,
     start,
-    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls, banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, adds: fx.adds, flags: fx.flags } },
+    perks: { unlocked: fx.unlocked, banished: [...(run.banished ?? [])], rerolls: fx.rerolls + ring.rerolls + (STRAINS[run.strain]?.rerolls ?? 0), banishes: fx.banishes + ring.banishes, free: fx.free, memory: { mods: deep.heart === 1 ? fx.mods : { ...fx.mods, 'heart.organhp': (fx.mods['heart.organhp'] ?? 1) * deep.heart }, adds: fx.adds, flags: fx.flags } },
     plasmids, vials,
   };
 }

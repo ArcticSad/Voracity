@@ -5,11 +5,11 @@ import { UNITS } from '../src/config/units.js';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const layers = String(arg('layers', '0,1,2,3,4,5')).split(',').map(Number), games = +arg('games', 4), from = +arg('from', 1), procs = +arg('procs', 6);
 const script = fileURLToPath(new URL('./duel.mjs', import.meta.url));
-const mine = ['choir', 'bloomkin', 'silence'], theirs = ['rot', 'glass', 'pale'], biomes = ['dunes', 'fungal', 'caldera', 'redmarsh', 'boneflats'];
+const mine = ['choir', 'bloomkin', 'silence', 'unwritten'], theirs = ['rot', 'glass', 'pale'], biomes = ['dunes', 'fungal', 'caldera', 'redmarsh', 'boneflats'];
 const jobs = layers.flatMap((l) => Array.from({ length: games }, (_, i) => ({ l, seed: from + i + l * 100, i })));
 const out = [];
 const one = (j) => new Promise((ok) => {
-  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 3], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
+  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 4], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
   let s = '', err = '';
   p.stdout.on('data', (d) => (s += d)); p.stderr.on('data', (d) => (err += d));
   p.on('close', () => { try { out.push({ l: j.l, ...JSON.parse(s) }); } catch { console.log('failed', j, err.slice(0, 300)); } ok(); });

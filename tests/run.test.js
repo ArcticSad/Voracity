@@ -35,7 +35,7 @@ describe('the run', () => {
 
   it('can be walked from birth to the First Hunger with any choices, and never goes broke or stuck', () => {
     for (let seed = 1; seed < 150; seed++) {
-      let run = R.newRun(seed, ['choir', 'bloomkin', 'silence'][seed % 3]);
+      let run = R.newRun(seed, ['choir', 'bloomkin', 'silence', 'unwritten'][seed % 4]);
       let r = seed * 7;
       const rnd = (n) => (r = (r * 48271) % 2147483647) % n;
       let steps = 0;

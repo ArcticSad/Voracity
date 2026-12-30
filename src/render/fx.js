@@ -6,7 +6,7 @@ import { createEffects, FLESH } from './fx/effects.js';
 import { createProjectileDrawer } from './fx/projectiles.js';
 import { F } from './fx/atlas.js';
 
-const RADIUS = { skitter: 0.28, quill: 0.33, ravager: 0.55, bombard: 0.55, stinger: 0.4, weaver: 0.4, behemoth: 1.1, mindreaver: 0.85, cantor: 0.5, sower: 0.65, hollow: 0.4, prowler: 0.45, spitjaw: 0.45, alpha: 0.95 };
+const RADIUS = { skitter: 0.28, quill: 0.33, ravager: 0.55, bombard: 0.55, stinger: 0.4, weaver: 0.4, behemoth: 1.1, mindreaver: 0.85, cantor: 0.5, sower: 0.65, hollow: 0.4, changeling: 0.5, prowler: 0.45, spitjaw: 0.45, alpha: 0.95 };
 const SIZE = { heart: 5, vein: 1, crossvein: 1, ganglion: 1, valve: 1, tendon: 1, siphon: 1, gnawer: 2, proboscis: 2, gizzard: 3, cortex: 3, bilevat: 3, helix: 3, broodpit: 3, warden: 3, crucible: 4, spine: 2, mortar: 2, carapace: 1, polyp: 1, mender: 2, synapse: 2 };
 const R = (a, b) => a + Math.random() * (b - a);
 
@@ -151,7 +151,7 @@ export function createFx(ctx) {
         }
         break;
       }
-      case 'heal': fx.heal(e.tx ?? x, e.ty ?? z); break;
+      case 'page': case 'heal': fx.heal(e.tx ?? x, e.ty ?? z); break;
       // the Cantor's voice shows only as dust it lifts
       case 'shout': for (let k = 1; k <= 4; k++) ripple(x, z, e.a, e.half, e.r * k / 4, 9 + k * 4, 0.6, (k - 1) * 0.07); break;
       case 'song': ripple(x, z, 0, Math.PI, e.r * 0.55, 18, 0.12, 0, 1.4); break;

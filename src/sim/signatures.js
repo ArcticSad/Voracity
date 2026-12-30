@@ -1,6 +1,7 @@
-// Signature creatures: the Cantor's song and shout, the Sower's gardens, the Hollow's hiding.
+// Signature creatures: the Cantor's song and shout, the Sower's gardens, the Hollow's hiding,
+// the Changeling's pages.
 import { UNITS } from '../config/units.js';
-import { has, mul } from './mods.js';
+import { has, mul, PAGE } from './mods.js';
 import { emit } from './util.js';
 import { queryUnits, rebuildHash } from './pathing.js';
 import { edgeDist, damageUnit, damageBuilding, isBuilding } from './combat.js';
@@ -10,8 +11,40 @@ export const SIG = {
   song: { r: 5, refrainR: 7, atkSpeed: 1.2, speed: 1.1 },
   trail: { life: 40, perennial: 90, r: 1.15 },
   root: { time: 1.5, creepR: 5, healR: 5, heal: 5 },
+  book: { pages: 10, open: 16, heal: 0.18, reach: 9 },
   stealth: { r: 3, unheardR: 2, turretR: 6, linger: 2.5, ambush: 3, cleanCut: 4 },
 };
+
+/** A Changeling grows by `n` pages, as far as it can hold them. */
+export function addPages(world, u, n) {
+  const max = has(world.teams[u.team], 'openbook') ? SIG.book.open : SIG.book.pages, was = u.pages ?? 0;
+  const now = Math.min(max, was + n);
+  if (now > was) {
+    const grown = (1 + PAGE * now) / (1 + PAGE * was);
+    u.pages = now;
+    u.maxHp *= grown;
+    u.hp *= grown;
+    emit(world, 'page', { x: u.x, y: u.y, id: u.id, pages: now, team: u.team });
+  }
+  return now - was;
+}
+/** What a kill does for the Changeling that made it. */
+export function rewrite(world, u) {
+  addPages(world, u, 1);
+  u.hp = Math.min(u.maxHp, u.hp + u.maxHp * SIG.book.heal);
+}
+/** What a dead Changeling leaves to its kin. */
+export function bequeath(world, u) {
+  const left = has(world.teams[u.team], 'testament') ? u.pages : Math.floor((u.pages ?? 0) / 2);
+  if (!left) return;
+  let heir = null, best = SIG.book.reach;
+  for (const v of world.units.values()) {
+    if (v.team !== u.team || v === u || v.dead || !UNITS[v.kind].rewrites) continue;
+    const d = Math.hypot(v.x - u.x, v.y - u.y);
+    if (d < best) { best = d; heir = v; }
+  }
+  if (heir) addPages(world, heir, left);
+}
 const HEAL_EVERY = 0.5;
 
 /** Can `team` see this body at all? Hidden Hollows only show to teams standing close. */

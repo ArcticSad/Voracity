@@ -17,6 +17,7 @@ export const UNITS = {
   cantor: u({ name: 'Cantor', desc: 'Its song quickens kin within 5 (+20% attack speed, +10% speed). Every 6s it shouts a cone that wounds and slows.', hp: 220, dmg: 18, range: 4, cd: 6, speed: 2.6, armor: 1, radius: 0.5, psyche: 3, sight: 9, cost: { chitin: 8, neurogel: 6 }, time: 14, hitsAir: true, tier: 2, strain: 'choir', shout: { r: 4.5, half: 0.75, slow: 2 } }),
   sower: u({ name: 'Sower', desc: 'Leaves creep where it walks. Can root (G) into a garden that spreads creep and heals.', hp: 300, dmg: 9, range: 0.9, cd: 1.4, speed: 1.7, armor: 2, radius: 0.65, psyche: 3, sight: 8, cost: { biomass: 16, chitin: 8 }, time: 14, tier: 2, strain: 'bloomkin', roots: true }),
   hollow: u({ name: 'Hollow', desc: 'Unseen beyond 3 tiles until it strikes. Its first blow from hiding deals triple damage. Severs veins and extractors.', hp: 120, dmg: 22, range: 0.8, cd: 1.2, speed: 3.4, radius: 0.4, psyche: 3, sight: 9, cost: { biomass: 10, neurogel: 8 }, time: 13, tier: 2, strain: 'silence', stealth: true, vsSoft: 2 }),
+  changeling: u({ name: 'Changeling', desc: 'Every kill adds a page: +7% health and damage each, up to 10, and it mends. When it dies, half its pages pass to the nearest Changeling within 9.', hp: 230, dmg: 21, range: 0.9, cd: 1.0, speed: 3.1, armor: 1, radius: 0.5, psyche: 3, sight: 8, cost: { biomass: 12, neurogel: 6 }, time: 12, tier: 2, strain: 'unwritten', rewrites: true }),
   prowler: u({ name: 'Prowler', desc: 'Lean wild hunter guarding its nest.', hp: 110, dmg: 10, range: 0.7, cd: 0.9, speed: 3.2, armor: 1, radius: 0.4, neutral: true, bounty: 10 }),
   spitjaw: u({ name: 'Spitjaw', desc: 'Wild spitter with a long throat.', hp: 130, dmg: 13, range: 5, cd: 1.4, speed: 2.4, radius: 0.45, proj: 'sting', hitsAir: true, neutral: true, bounty: 14 }),
   alpha: u({ name: 'Alpha', desc: 'Old apex of the wilds.', hp: 1100, dmg: 45, range: 1.3, cd: 1.6, speed: 2.2, armor: 4, radius: 0.95, aoe: 1.2, sight: 9, neutral: true, bounty: 120, tier: 3 }),
@@ -26,7 +27,7 @@ export const UNITS = {
  * How hard the computer rival's bodies hit and hold, by difficulty: [difficulty, factor], linear between.
  * The knob that sets the win rate of each run layer (scripts/duel.mjs --layer).
  */
-export const RIVAL_MIGHT = [[0.7, 1.12], [0.85, 1.1], [1.05, 1.32], [1.25, 1.5], [1.5, 1.8], [1.9, 1.75]];
+export const RIVAL_MIGHT = [[0.7, 1.12], [0.85, 1.1], [1.05, 1.26], [1.25, 1.42], [1.5, 1.75], [1.9, 1.7]];
 export function rivalMight(d) {
   const t = RIVAL_MIGHT;
   if (d <= t[0][0]) return t[0][1];
@@ -44,6 +45,6 @@ export const NEUTRAL_LEASH = 14;
 export const PSYCHE_BASE = 30;
 export const PSYCHE_MAX = 160;
 export const UNIT_KINDS = Object.keys(UNITS);
-export const SIGNATURE = { choir: 'cantor', bloomkin: 'sower', silence: 'hollow' };
+export const SIGNATURE = { choir: 'cantor', bloomkin: 'sower', silence: 'hollow', unwritten: 'changeling' };
 /** May this strain hatch this kind? Signature creatures belong to one strain. */
 export const strainAllows = (strain, kind) => !UNITS[kind]?.strain || UNITS[kind].strain === strain;

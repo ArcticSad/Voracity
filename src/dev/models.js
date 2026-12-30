@@ -86,7 +86,7 @@ if (set === 'anim') {
   grid(['skitter', 'quill', 'ravager', 'bombard', 'stinger', 'weaver'], 3, 2.1, 2.2, 'unit');
   dist = 13;
 } else if (set === 'signature') {
-  grid(['cantor', 'sower', 'hollow', 'ravager', 'sower_rooted', 'skitter'], 3, 2.4, 2.6, 'unit');
+  grid(['cantor', 'sower', 'hollow', 'changeling', 'ravager', 'sower_rooted', 'skitter'], 3, 2.4, 2.6, 'unit');
   dist = 14;
 } else if (set === 'big') {
   grid(['behemoth', 'mindreaver', 'alpha', 'prowler', 'spitjaw', 'skitter'], 3, 4.2, 4, 'unit');

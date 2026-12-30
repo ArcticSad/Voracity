@@ -23,7 +23,7 @@ export const BOONS = byId(pick(boonMod, 'BOONS', 'BOON_LIST'));
 export const MILESTONES = byId(pick(msMod, 'MILESTONES', 'MILESTONE_LIST'));
 export const STRAINS = byId(pick(strainMod, 'STRAINS', 'STRAIN_LIST'));
 export const BIOMES = byId(pick(biomeMod, 'BIOMES', 'BIOME_LIST'));
-export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence'];
+export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten'];
 export const resName = (id) => RES_INFO[id]?.name || id;
 export const unitName = (k) => UNITS[k]?.name || k;
 export const buildName = (k) => BUILDINGS[k]?.name || k;

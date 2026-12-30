@@ -18,11 +18,12 @@ import { PLASMIDS, PLASMID_BY_ID, VIAL_BY_ID } from '../config/plasmids.js';
 import { TRAITS, TRAIT_AT, FAMILIES, CHIMERA_AT } from '../config/boons.js';
 import { canChoose, costOf, openMarket, restockPrice, splicePrice, canSplice, SPLICES } from '../meta/run.js';
 
-const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run' };
+const UNLOCK = { bloomkin: 'Win 2 regions to awaken', silence: 'Reach the fourth front, or win a run', unwritten: 'Digest the First Hunger once' };
 /** how far each locked strain is, from the meta record */
 const progressText = (id, meta) => ({
   bloomkin: `Win 2 regions, across any runs (${Math.min(2, meta.regions)}/2)`,
   silence: `Reach the fourth front in one run (best: front ${Math.min(6, meta.bestLayer + 1)}), or win a run`,
+  unwritten: 'Digest the First Hunger once',
 })[id];
 const clock = (s) => fmtTime(s);
 /** army sizes over the battle, drawn like a pen chart in the atlas */
@@ -440,11 +441,12 @@ export function createScreens(game, ui) {
   return { memory, title, strains, planet, event, feast: event, market, splice, result, runEnd, victory: (d) => runEnd({ ...d, won: true }), defeat: (d) => runEnd({ ...d, won: false }), pause, settings, codex };
 }
 
-const GENE_NAME = { 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };
+const GENE_NAME = { 'refine.rate': 'Refining', 'creep.radius': 'Creep reach', 'build.cost': 'Organ cost', 'unit.hp': 'Body health', 'extract.rate': 'Extraction', 'stinger.dmg': 'Stinger damage', 'stinger.hp': 'Stinger health', 'weaver.heal': 'Weaver mending', 'weaver.hp': 'Weaver health', 'mindreaver.dmg': 'Mindreaver damage', 'mindreaver.hp': 'Mindreaver health' };
 /** a strain's own numbers: [what, how much, good for you] */
 function strainGenes(s) {
   const out = Object.entries(s.mods).map(([k, v]) => [GENE_NAME[k] || k, `${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`, k === 'build.cost' ? v < 1 : v > 1]);
   for (const [k, v] of Object.entries(s.adds)) out.unshift([k === 'psyche.cap' ? 'Psyche' : k, `+${v}`, true]);
+  if (s.flags.includes('unwritten')) out.push(['Each evolution', '+0.8%', true], ['Rerolls', '+1', true]);
   if (!out.length) return [['Every gene', 'as it was', true], ['Weakness', 'none', true]];
   return out.length > 5 ? [...out.slice(0, 4), out.find((x) => !x[2])].filter((x, i, a) => x && a.indexOf(x) === i) : out;
 }

@@ -17,12 +17,12 @@ export const GENES = 8;
 export const MEMORY = [
   n('bloomkin', 'minds', 'The Bloomkin', 3, 'Wake the Bloomkin strain.', { strain: 'bloomkin' }),
   n('silence', 'minds', 'The Silence', 6, 'Wake the Silence strain.', { strain: 'silence' }),
+  n('unwritten', 'minds', 'The Unwritten', 8, 'Wake the Unwritten strain.', { strain: 'unwritten' }),
   n('birthright', 'minds', 'Birthright', 5, 'Begin each run by choosing one of three common evolutions.', { inherit: 'boon' }),
   n('heirloom', 'minds', 'Heirloom', 7, 'A plasmid joins the gifts you choose from at birth.', { inherit: 'plasmid' }),
   n('nobleblood', 'minds', 'Noble Blood', 9, 'A rare evolution joins the gifts you choose from at birth.', { inherit: 'rare' }),
   n('chance', 'minds', 'What Survives', 12, 'Once a run, a lost battle costs one random evolution instead of the run.', { secondChance: 1 }),
   n('twoborn', 'minds', 'Born of Two', 13, 'A Chimera joins the gifts you choose from at birth.', { inherit: 'chimera' }),
-  n('chance2', 'minds', 'What Survives Again', 16, 'A second lost battle each run costs one random evolution instead of the run.', { secondChance: 1 }),
 
   n('reroll1', 'will', 'Second Thought', 2, 'Once a battle, reroll the evolution cards.', { rerolls: 1 }),
   n('banish', 'will', 'Refusal', 4, 'Once a battle, banish a card: it is never offered again this run.', { banishes: 1 }),

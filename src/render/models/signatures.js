@@ -129,4 +129,32 @@ function hollow() {
   return s.build({ tris: 4200, rough: 0.2 });
 }
 
-export const SIGNATURE_BUILDERS = { cantor, sower, sower_rooted, hollow };
+// Unfinished on purpose: two strands wound down its back for a spine, one arm grown far past the other, a face of eyes.
+function changeling() {
+  const s = new Sculpt();
+  s.ell([-0.36, 0.6, 0], [0.24, 0.2, 0.21], { mat: MAT.flesh, anim: B });
+  s.ell([0.2, 0.72, 0], [0.26, 0.22, 0.24], { mat: MAT.flesh, k: 0.05, anim: B });
+  s.horn([[-0.4, 0.6, 0], [-0.08, 0.64, 0], [0.2, 0.72, 0]], [0.15, 0.1, 0.14], { mat: MAT.fleshT, k: 0.07, anim: B });
+  // the double strand, standing clear of the back so it reads from above
+  const N = 26, at = (t, off) => { const a = t * Math.PI * 4.6 + off, r = 0.17 * Math.min(1, Math.sin(t * Math.PI) * 2.2 + 0.25); return [-0.98 + t * 1.42, 0.7 + Math.sin(t * Math.PI) * 0.24 + Math.sin(a) * r * 0.8, Math.cos(a) * r * 1.35]; };
+  for (const [off, mat] of [[0, MAT.gel], [2.5, MAT.pale]]) s.tube(Array.from({ length: N }, (_, i) => at(i / (N - 1), off)), [0.012, 0.045, 0.05, 0.045, 0.018], { mat, sides: 6, seg: 52, k: 0.004, anim: [1, 0, 1.2] });
+  for (let i = 2; i < 17; i++) { const t = i / 18; s.tube([at(t, 0), at(t, 2.5)], [0.02, 0.02], { mat: i % 2 ? MAT.gel : MAT.bone, sides: 4, seg: 2, k: 0.003, anim: [1, 0, 1.2] }); }
+  // a blank mask set with too many eyes
+  s.horn([[0.36, 0.76, 0], [0.56, 0.8, 0], [0.74, 0.68, 0]], [0.15, 0.16, 0.05], { mat: MAT.chitin, k: 0.05, anim: B });
+  s.ell([0.6, 0.86, 0], [0.18, 0.08, 0.15], { mat: MAT.pale, k: 0.02, rot: [0, 0, -0.5], anim: B });
+  for (const [x, y, z, r] of [[0.7, 0.87, 0.05, 0.034], [0.63, 0.92, 0.1, 0.026], [0.74, 0.8, 0.11, 0.022], [0.55, 0.95, 0.03, 0.02]]) s.ball([x, y, z], r, { mat: MAT.eye, k: 0.005, mirror: true, anim: B });
+  spike(s, [[0.7, 0.66, 0.08], [0.86, 0.56, 0.12], [0.9, 0.44, 0.05]], 0.035, { mirror: true });
+  // the great arm: a scythe still growing plates; the small one has only just begun
+  s.tube([[0.24, 0.78, 0.2], [0.16, 0.98, 0.5], [0.42, 0.74, 0.7]], [0.12, 0.09, 0.07], { mat: MAT.flesh, mat2: MAT.chitin, sides: 7, seg: 9, rib: 0.1, anim: [0, -0.8, 0] });
+  s.tube([[0.42, 0.74, 0.7], [0.82, 0.74, 0.68], [1.1, 0.5, 0.46], [1.2, 0.2, 0.26]], [0.07, 0.105, 0.05, 0.003], { mat: MAT.boneD, mat2: MAT.bone, from: 0.35, flat: 0.45, sides: 5, seg: 12, anim: [0, -0.8, 0], animTip: [0, -1.3, 0] });
+  for (let i = 0; i < 3; i++) s.ell([0.18 + i * 0.13, 0.99 - i * 0.09, 0.46 + i * 0.1], [0.1, 0.05, 0.1], { mat: MAT.plate, k: 0.012, rot: [0.5, 0, -0.5], anim: [0, -0.8, 0] });
+  s.tube([[0.28, 0.74, -0.2], [0.44, 0.7, -0.38], [0.66, 0.6, -0.32], [0.76, 0.48, -0.24]], [0.07, 0.045, 0.03, 0.004], { mat: MAT.flesh, mat2: MAT.pale, sides: 6, seg: 9, anim: [0, -0.6, 0] });
+  // legs, and buds of legs it has not needed yet
+  limb(s, [[0.14, 0.62, 0.14], [0.3, 0.6, 0.38], [0.2, 0.28, 0.42], [0.36, 0.0, 0.44]], [0.11, 0.07, 0.045, 0.012], { phase: 0 });
+  limb(s, [[-0.4, 0.58, 0.14], [-0.56, 0.68, 0.38], [-0.54, 0.28, 0.4], [-0.68, 0.0, 0.46]], [0.12, 0.08, 0.045, 0.012], { phase: Math.PI });
+  for (const [x, z] of [[-0.12, 0.17], [-0.24, 0.2], [0.02, 0.2]]) s.ell([x, 0.56, z], [0.05, 0.07, 0.05], { mat: MAT.sac, k: 0.02, mirror: true, anim: B });
+  s.paint = hide(1, 0.24, 1.2);
+  return s.build({ tris: 6500, rough: 0.22 });
+}
+
+export const SIGNATURE_BUILDERS = { cantor, sower, sower_rooted, hollow, changeling };

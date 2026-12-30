@@ -12,7 +12,7 @@ export const numbers = (s) => String(s).split(/([+\-−]?\d+(?:\.\d+)?%?)/).map(
 const BY_FLAG = {
   bloodtithe: ['ravager', 2], cannibal: ['ravager', 1], twinbirth: ['skitter', 2], volatile: ['skitter', 3], frenzy: ['skitter', 1], thorns: ['carapace', 3], regrowth: ['ravager', 1], splitter: ['ravager', 2],
   phoenixheart: ['heart', 1], corrosive: ['quill', 1], lifesteal: ['stinger', 2], mirecreep: ['polyp', 3], thirdeye: ['mindreaver', 1], homecreep: ['synapse', 2], symbiosis: ['gizzard', 2], overgrowth: ['polyp', 1], scavenger: ['skitter', 5],
-  refrain: ['cantor', 1], perennial: ['sower', 3], taproot: ['sower_rooted', 1], unheard: ['hollow', 1], cleancut: ['hollow', 2], selection: ['alpha', 1], mitosis: ['skitter', 2], telomere: ['ravager', 3], contagion: ['bombard', 1], codebreaker: ['heart', 1],
+  refrain: ['cantor', 1], perennial: ['sower', 3], taproot: ['sower_rooted', 1], unheard: ['hollow', 1], cleancut: ['hollow', 2], openbook: ['changeling', 1], testament: ['changeling', 2], selection: ['alpha', 1], mitosis: ['skitter', 2], telomere: ['ravager', 3], contagion: ['bombard', 1], codebreaker: ['heart', 1],
   quickstudy: ['cortex', 1], transfer: ['mindreaver', 2], livingsoil: ['polyp', 2], perfectcopy: ['quill', 2], junkdna: [null, 1], polyploid: [null, 1], recombine: [null, 1], genesis: ['crucible', 1], atavism: ['behemoth', 1], founder: [null, 1], menagerie: ['weaver', 1], secondstrand: [null, 1],
 };
 const BY_KEY = {

@@ -7,7 +7,7 @@ import { mulberry32 } from '../src/sim/util.js';
 import { RES } from '../src/config/resources.js';
 const [l = 4, seed = 401] = process.argv.slice(2).map(Number), o = layerOpts(l);
 const evolve = (s, strain, n) => { const rng = mulberry32(s), t = { boons: [], strain }; for (let i = 0; i < n; i++) t.boons.push(...rollBoons(rng, t, 1)); return t.boons; };
-const mine = ['choir', 'bloomkin', 'silence'][seed % 3], his = l === 5 ? 'hunger' : ['rot', 'glass', 'pale'][(seed + l) % 3], biome = ['dunes', 'fungal', 'caldera', 'redmarsh', 'boneflats'][(seed + l) % 5];
+const mine = ['choir', 'bloomkin', 'silence', 'unwritten'][seed % 4], his = l === 5 ? 'hunger' : ['rot', 'glass', 'pale'][(seed + l) % 3], biome = ['dunes', 'fungal', 'caldera', 'redmarsh', 'boneflats'][(seed + l) % 5];
 const w = new World({ seed, biome, size: o.size, strains: [mine, his], aiTeams: [0, 1], difficulty: o.diff, skill: [9, o.diff], boss: o.boss, boons: [evolve(seed * 31 + 5, mine, o.boons), evolve(seed * 53 + 11, his, o.boonsB)], start: { biomass: 220, calcite: 80 },
   aiFactory: (world, id) => createAI(world, id, { difficulty: id ? o.diff : 1, proxy: id === 0 }) });
 console.log(mine, his, biome);

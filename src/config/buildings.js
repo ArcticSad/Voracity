@@ -80,7 +80,7 @@ export const BUILDINGS = {
     armor: 2,
     name: 'War Den', desc: 'Hatches Ravagers, Bombards, Stingers and Weavers.',
     cat: 'hatch', size: 3, hp: 650, cost: c(120, { chitin: 55 }), time: 12, hotkey: '2', needsCreep: true,
-    makes: ['ravager', 'bombard', 'stinger', 'weaver', 'cantor', 'sower', 'hollow'],
+    makes: ['ravager', 'bombard', 'stinger', 'weaver', 'cantor', 'sower', 'hollow', 'changeling'],
   },
   crucible: {
     armor: 2,

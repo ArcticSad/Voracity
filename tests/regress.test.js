@@ -130,7 +130,7 @@ describe('elite spoils', () => {
 });
 
 describe('War Den', () => {
-  for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow']]) {
+  for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling']]) {
     it(`hatches a ${kind} from stocked matter`, () => {
       const w = flatWorld({ strains: [strain, 'rot'], hazards: false });
       const den = grow(w, 'warden', 30, 30);

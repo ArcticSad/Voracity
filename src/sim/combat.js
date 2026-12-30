@@ -2,12 +2,13 @@
 import { UNITS, HEART_COAT } from '../config/units.js';
 import { BUILDINGS } from '../config/buildings.js';
 import { RI } from '../config/resources.js';
-import { unitStat, has, mul } from './mods.js';
+import { unitStat, has, mul, PAGE } from './mods.js';
 import { emit } from './util.js';
 import { killBuilding } from './build.js';
 import { queryUnits, navState } from './pathing.js';
 import { spawnUnit } from './units.js';
 import { spawnProjectile } from './projectiles.js';
+import { rewrite, bequeath } from './signatures.js';
 import { QUICKENING } from './world.js';
 
 const BCELL = 8;
@@ -143,7 +144,7 @@ function homeGuard(world, u, src) {
 }
 
 /** A selected line hits harder with every kill. */
-const prowess = (world, src) => (src?.kills > 0 && has(world.teams[src.team], 'selection') ? 1 + 0.04 * Math.min(10, src.kills) : 1);
+const prowess = (world, src) => (1 + PAGE * (src?.pages ?? 0)) * (src?.kills > 0 && has(world.teams[src.team], 'selection') ? 1 + 0.04 * Math.min(10, src.kills) : 1);
 
 export function damageUnit(world, u, dmg, src, opts) {
   if (!u || u.dead || !(dmg > 0)) return 0;
@@ -188,6 +189,8 @@ export function killUnit(world, u, src) {
     if (gain && killer.pool) killer.pool[RI.biomass] += gain;
   }
   if (killer && src.maxHp && !isBuilding(src)) src.kills = (src.kills ?? 0) + 1;
+  if (killer && !src.dead && UNITS[src.kind]?.rewrites) rewrite(world, src);
+  if (def.rewrites) bequeath(world, u);
   if (killer && src.kind !== 'contagion' && has(killer, 'contagion')) {
     emit(world, 'explode', { kind: 'volatile', x: u.x, y: u.y, r: 1.5, team: src.team });
     splash(world, src.team, u.x, u.y, 1.5, 16, { team: src.team, kind: 'contagion' }, { organs: false });
@@ -232,7 +235,9 @@ export function heartCoat(world, src) {
   // the first regions' Hearts are younger things, the deep ones old and hard (the First Hunger has its own hide)
   const d = world.difficulty;
   const soft = d < 1.05 ? 1 + 0.4 * Math.min(1, (1.05 - d) / 0.35) : world.boss ? 0.55 : 1 / (1 + 0.8 * Math.min(1, (d - 1.05) / 0.45));
-  const share = (range[0] + (range[1] - range[0]) * age) * soft * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
+  // and a Heart that is struck by a much-evolved brood has had to evolve a hide to match
+  const met = 1 / (1 + 0.013 * (world.teams[src.team].boons?.length ?? 0));
+  const share = (range[0] + (range[1] - range[0]) * age) * soft * met * (has(world.teams[src.team], 'codebreaker') ? 1.6 : 1);
   const thin = world.quickening ? Math.min(1, (world.time - world.quickenAt) / 240) : 0;
   return share + Math.max(0, 1 - share) * thin * 0.7;
 }

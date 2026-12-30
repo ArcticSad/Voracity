@@ -109,6 +109,8 @@ export const BOONS = [
   b('unheard', 'Unheard', 'mind', 'rare', 'Hollows are only noticed within 2 tiles.', 'Not a footfall. Not a thought.', { flags: ['unheard'], strain: 'silence' }),
   b('clean_cut', 'Clean Cut', 'venom', 'rare', 'A Hollow\'s strike from hiding deals four times damage, not three.', 'Over before it began.', { flags: ['cleancut'], strain: 'silence' }),
   // ancestral shapes: only offered once Ancestral Memory holds them
+  b('open_book', 'The Open Book', 'helix', 'rare', 'Changelings can hold 16 pages, not 10.', 'There is always room in the margin.', { flags: ['openbook'], strain: 'unwritten' }),
+  b('last_testament', 'Last Testament', 'swarm', 'rare', 'A dying Changeling passes on all its pages, not half, and Changelings are 20% faster.', 'It finishes the sentence in another mouth.', { flags: ['testament'], mods: { 'changeling.speed': 1.2 }, strain: 'unwritten' }),
   b('mother_of_teeth', 'Mother of Teeth', 'swarm', 'rare', 'Skitters +50% damage, +30% health and +15% speed. Quillbacks and Ravagers -30% damage.', 'Only the small ones are loved.', { mods: { 'skitter.dmg': 1.5, 'skitter.hp': 1.3, 'skitter.speed': 1.15, 'quill.dmg': 0.7, 'ravager.dmg': 0.7 }, locked: 'ancestors1' }),
   b('iron_court', 'The Iron Court', 'carapace', 'rare', 'Ravagers +45% health, +25% damage, +2 armour. Skitters -25% health.', 'The plated ones are fed first.', { mods: { 'ravager.hp': 1.45, 'ravager.dmg': 1.25, 'skitter.hp': 0.75 }, adds: { 'ravager.armor': 2 }, locked: 'ancestors1' }),
   b('furnace_gut', 'Furnace Gut', 'bloom', 'rare', 'Refining +60% and veins 40% faster. Extraction -15%.', 'Less eaten, more made.', { mods: { 'refine.rate': 1.6, 'vein.speed': 1.4, 'extract.rate': 0.85 }, locked: 'ancestors2' }),

@@ -10,6 +10,8 @@ const teamOf = (world, t) => (typeof t === 'object' ? t : world.teams[t]);
 
 export const mul = (team, key) => team?.mods?.mul?.[key] ?? 1;
 export const add = (team, key) => team?.mods?.add?.[key] ?? 0;
+/** what one page is worth to a Changeling, in health and damage */
+export const PAGE = 0.07;
 export const has = (team, flag) => !!team?.flags?.has(flag);
 
 export function unitStat(world, team, kind, stat) {
@@ -44,6 +46,7 @@ export function recompute(world, teamId) {
   for (const id of team.vials ?? []) if (VIAL_BY_ID[id]) apply(VIAL_BY_ID[id]);
   for (const t of traitsOf(boons)) apply(t);
   const every = (k, v) => { mods.mul[k] = (mods.mul[k] ?? 1) * v; };
+  if (flags.has('unwritten')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.008 * boons.length);
   if (flags.has('junkdna')) every('unit.hp', 1 + 0.015 * boons.length);
   if (flags.has('founder')) for (const k of ['unit.hp', 'unit.dmg']) every(k, 1 + 0.05 * Object.keys(lineages(boons)).length);
   if (flags.has('menagerie')) every('unit.dmg', 1 + 0.02 * (team.plasmids?.length ?? 0));
@@ -68,7 +71,7 @@ export function recompute(world, teamId) {
     e.maxHp = max;
   };
   for (const u of world.units?.values() ?? []) {
-    if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp'));
+    if (u.team === team.id && UNITS[u.kind]) rescale(u, unitStat(world, team, u.kind, 'hp') * (1 + PAGE * (u.pages ?? 0)));
   }
   for (const b of world.buildings?.values() ?? []) {
     if (b.team === team.id && BUILDINGS[b.kind]) // a gentle rival's Heart is as stout as any: a rush must not end a run early

@@ -69,8 +69,6 @@ describe('ancestral memory', () => {
     expect(run.boons.length).toBe(1);
     expect(run.boons).not.toContain(out.lost);
     expect(run.pending).toBe(null);
-    // the eighth gene of the first chromosome buys a second
-    expect(reprieve(run)?.lost).toBeTruthy();
     expect(reprieve(run)).toBe(null);
     const once = newRun(5, 'choir', ['chance']);
     once.boons = ['thick_hide', 'fat_roots'];

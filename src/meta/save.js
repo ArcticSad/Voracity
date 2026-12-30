@@ -101,6 +101,7 @@ export function unlockedStrains(meta = loadMeta()) {
   const out = ['choir'];
   if (meta.regions >= 2 || bought.includes('bloomkin')) out.push('bloomkin');
   if (meta.wins >= 1 || meta.bestLayer >= 4 || bought.includes('silence')) out.push('silence');
+  if (meta.wins >= 1 || bought.includes('unwritten')) out.push('unwritten');
   return out;
 }
 

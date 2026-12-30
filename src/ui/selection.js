@@ -1,4 +1,6 @@
 import { el, btn, text, toggle, width, keyed, show, cap } from './dom.js';
+import { SIG } from '../sim/signatures.js';
+import { unitStat, has, PAGE } from '../sim/mods.js';
 import { strainAllows } from '../config/units.js';
 import { BUILDINGS, UNITS, RES, resName, recipeOf, makesOf, costList } from './cfg.js';
 import { resIcon } from './icons.js';
@@ -66,15 +68,24 @@ export function createSelection(game) {
   const local = () => game.local || 0;
   const thing = (id) => world().units.get(id) || world().buildings.get(id);
 
-  function statLine(def, extra = []) {
+
+  /** a body as its genome has made it: figures an evolution has raised are lit, lowered ones dimmed */
+  function bodyLine(o, def) {
+    const w = world(), team = w.teams[o.team], wild = team.kind === 'neutral';
+    const book = 1 + PAGE * (o.pages ?? 0), prey = has(team, 'selection') ? 1 + 0.04 * Math.min(10, o.kills ?? 0) : 1;
+    const now = (k) => (wild ? def[k] : unitStat(w, team, o.kind, k)) ?? 0;
+    const row = (name, k, by = 1, digits = 1, less = false, unit = '') => {
+      const v = +(now(k) * by).toFixed(digits), base = def[k] ?? 0, up = less ? v < base : v > base;
+      return [name, v + unit, v === base ? '' : up ? 'up' : 'down'];
+    };
     const s = [];
-    if (def.dmg) s.push(['Damage', def.dmg], ['Range', def.range], ['Cooldown', def.cd + 's']);
-    if (def.turret) s.push(['Damage', def.turret.dmg], ['Range', def.turret.range]);
-    if (def.speed) s.push(['Speed', def.speed]);
-    if (def.armor) s.push(['Armour', def.armor]);
-    if (def.heal) s.push(['Heals', def.heal + '/s']);
-    s.push(...extra);
-    return el('dl', 'stats num', s.map(([k, v]) => el('div', null, el('dt', null, k), el('dd', null, v))));
+    if (def.dmg) s.push(row('Damage', 'dmg', book * prey, 0), row('Range', 'range'), row('Cooldown', 'cd', 1, 2, true, 's'));
+    if (def.heal) s.push(row('Heals', 'heal', 1, 0, false, '/s'));
+    s.push(row('Speed', 'speed'));
+    if (now('armor')) s.push(row('Armour', 'armor', 1, 0));
+    if (def.rewrites) s.push(['Pages', `${o.pages ?? 0}/${has(team, 'openbook') ? SIG.book.open : SIG.book.pages}`, o.pages ? 'up' : '']);
+    else if (o.kills) s.push(['Kills', o.kills, '']);
+    return s;
   }
 
   const rootButton = (units) => btn('act', () => issue({ t: 'root', units }), 'Root / uproot', el('kbd', null, 'G'));
@@ -88,12 +99,12 @@ export function createSelection(game) {
     const hpBar = el('i'), hpTxt = el('span', 'num');
     const status = el('div', 'status'), prog = el('i'), progWrap = el('div', 'bar craft', prog);
     const inv = el('div', 'inv'), supply = el('div', 'supply num');
-    const acts = el('div', 'sel-act');
+    const acts = el('div', 'sel-act'), figures = el('dl', 'stats num');
     const head = el('div', 'sel-id', portraitNode(game, t.kind, def.name), el('div', 'bar hp', hpBar), hpTxt);
     const desc = mine && (cat === 'hatch' || cat === 'refine') ? '' : el('p', { class: 'desc', title: def.desc || '' }, def.desc || '');
     const body = el('div', 'sel-body',
       el('h2', null, def.name, t.team === 2 ? el('em', 'foe', 'wild') : mine ? '' : el('em', 'foe', 'rival')),
-      isUnit ? [desc, statLine(def, [['Psyche', def.psyche || 0]])] : [status, progWrap, supply, desc, inv, mine && cat === 'refine' ? recipeNode(def) || '' : '']);
+      isUnit ? [desc, figures] : [status, progWrap, supply, desc, inv, mine && cat === 'refine' ? recipeNode(def) || '' : '']);
     if (mine && !isUnit) {
       if (cat === 'hatch') {
         const picks = (makesOf(t.kind) || []).filter((k) => strainAllows(world().teams[local()].strain, k)).map((k) => {
@@ -129,7 +140,11 @@ export function createSelection(game) {
       width(hpBar, o.hp / o.maxHp);
       toggle(hpBar, 'low', o.hp / o.maxHp < 0.35);
       text(hpTxt, `${Math.ceil(o.hp)}/${Math.ceil(o.maxHp)}`);
-      if (isUnit) return;
+      if (isUnit) {
+        const rows = bodyLine(o, def);
+        keyed(figures, rows.join(';'), () => rows.map(([k, v, how]) => el('div', how, el('dt', null, k), el('dd', null, v))));
+        return;
+      }
       const [msg, sev] = organStatus(world(), o);
       text(status, msg);
       status.className = 'status ' + sev;

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { flatWorld, grow, run, paint } from './helpers.js';
 import { spawnUnit } from '../src/sim/units.js';
-import { canSee } from '../src/sim/combat.js';
+import { canSee, killUnit } from '../src/sim/combat.js';
+import { recompute } from '../src/sim/mods.js';
 import { rollBoons, BOON_BY_ID } from '../src/config/boons.js';
 import { mulberry32 } from '../src/sim/util.js';
 
@@ -12,10 +13,10 @@ const creepAt = (w, x, y) => w.creep[Math.floor(y) * w.W + Math.floor(x)];
 
 describe('strain filter', () => {
   it('lets only the owning strain hatch a signature creature', () => {
-    for (const [strain, mine] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow']]) {
+    for (const [strain, mine] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling']]) {
       const w = make(strain);
       const den = grow(w, 'warden', 20, 8);
-      for (const kind of ['cantor', 'sower', 'hollow']) {
+      for (const kind of ['cantor', 'sower', 'hollow', 'changeling']) {
         w.runCommand(0, { t: 'make', id: den.id, unit: null });
         w.runCommand(0, { t: 'make', id: den.id, unit: kind });
         expect(den.make).toBe(kind === mine ? kind : null);
@@ -23,7 +24,7 @@ describe('strain filter', () => {
     }
   });
   it('rolls a creature boon only for its strain', () => {
-    for (const strain of ['choir', 'bloomkin', 'silence', 'rot']) {
+    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten', 'rot']) {
       const rng = mulberry32(5), seen = new Set();
       for (let i = 0; i < 1500; i++) for (const id of rollBoons(rng, { boons: [], strain }, 3)) if (BOON_BY_ID[id].strain) seen.add(BOON_BY_ID[id].strain);
       expect([...seen]).toEqual(strain === 'rot' ? [] : [strain]);
@@ -145,7 +146,7 @@ describe('determinism', () => {
   it('replays identically with all three at work', () => {
     const play = () => {
       const out = [];
-      for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow']]) {
+      for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling']]) {
         const w = make(strain, { seed: 11 });
         const mine = [at(w, 0, kind, 28, 30), at(w, 0, kind, 28, 33), at(w, 0, 'skitter', 27, 31)];
         for (let i = 0; i < 5; i++) at(w, 1, 'skitter', 36 + i, 31);
@@ -158,5 +159,25 @@ describe('determinism', () => {
       return JSON.stringify(out);
     };
     expect(play()).toBe(play());
+  });
+});
+
+describe('the Changeling', () => {
+  it('adds a page for every kill, to a limit, and leaves half to its nearest kin', () => {
+    const w = make('unwritten'), u = at(w, 0, 'changeling', 30, 30), kin = at(w, 0, 'changeling', 34, 30), far = at(w, 0, 'changeling', 55, 50);
+    const hp = u.maxHp;
+    for (let i = 0; i < 13; i++) killUnit(w, at(w, 1, 'skitter', 31, 30), u);
+    expect(u.pages).toBe(10);
+    expect(u.maxHp).toBeCloseTo(hp * 1.7);
+    recompute(w, 0);
+    expect(u.maxHp).toBeCloseTo(hp * 1.7);
+    killUnit(w, u, null);
+    expect(kin.pages).toBe(5);
+    expect(kin.maxHp).toBeCloseTo(hp * 1.35);
+    expect(far.pages ?? 0).toBe(0);
+  });
+  it('and its strain grows with every evolution carried', () => {
+    const hp = (boons) => at(make('unwritten', { boons: [boons, []] }), 0, 'behemoth', 30, 30).maxHp;
+    expect(hp(['deep_well', 'deep_well', 'third_eye']) / hp([])).toBeCloseTo(1.024);
   });
 });

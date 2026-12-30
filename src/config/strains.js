@@ -12,6 +12,9 @@ export const STRAINS = {
   silence: s('silence', 'The Silence', 'Thought Without Sound', '#5a4fb0', '#b7a8ff', '#35305f',
     '+12 psyche and stronger nerve-born predators, but extraction is 10% slower.',
     { player: true, signature: 'Hollow: unseen until it strikes, and the first strike is threefold.', adds: { 'psyche.cap': 12 }, mods: { 'extract.rate': 0.9, 'stinger.dmg': 1.2, 'stinger.hp': 1.15, 'weaver.heal': 1.25, 'weaver.hp': 1.15, 'mindreaver.dmg': 1.2, 'mindreaver.hp': 1.15 } }),
+  unwritten: s('unwritten', 'The Unwritten', 'Nothing Is Final', '#1fae86', '#a6ffe0', '#15574a',
+    'Bodies start with 12% less health, then gain 0.8% health and damage for every evolution you carry. One more reroll in each battle.',
+    { player: true, rerolls: 1, flags: ['unwritten'], signature: 'Changeling: every kill rewrites it larger and stronger, and what it learned outlives it.', mods: { 'unit.hp': 0.88, 'refine.rate': 1.08 } }),
   rot: s('rot', 'The Rot Concord', 'Everything Returns', '#7c9a2e', '#d4f26a', '#44521d',
     'Drowns its prey in bodies.',
     { mods: { 'hatch.time': 0.9, 'skitter.hp': 1.1 }, ai: { aggression: 0.8, expand: 0.6, tech: 0.3, air: 0.1, turtle: 0.1 } }),
@@ -25,5 +28,5 @@ export const STRAINS = {
     'The oldest mind on Voracity. It wants everything.',
     { boss: true, mods: { 'unit.hp': 1.1, 'unit.dmg': 1.1, 'extract.rate': 1.15 }, adds: { 'psyche.cap': 20 }, ai: { aggression: 0.75, expand: 0.8, tech: 0.9, air: 0.5, turtle: 0.4 } }),
 };
-export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence'];
+export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten'];
 export const RIVAL_STRAINS = ['rot', 'glass', 'pale'];
