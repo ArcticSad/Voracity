@@ -1,7 +1,7 @@
 // One encounter, opened and its first choice taken: node scripts/play.mjs "http://localhost:5199/" --steps=scripts/steps-event.mjs --name=ev
 export default async ({ page, shot, sleep }) => {
   await page.waitForSelector('.menu .day', { timeout: 60000 }); await page.click('.menu .day'); await sleep(1500);
-  for (const id of ['champions_wetnurse', 'lawgiver', 'museum', 'wager']) {
+  for (const id of ['rehearsal', 'errata', 'dare', 'collector', 'quiet_ground']) {
     await page.evaluate(async (id) => {
       const g = window.__game.game, { EVENT_BY_ID } = await import('/src/config/events.js'), ev = EVENT_BY_ID[id];
       delete g.run.splice; g.run.codons = 200; if (!g.run.boons.length) g.run.boons.push('thick_hide');

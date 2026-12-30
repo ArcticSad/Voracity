@@ -101,7 +101,7 @@ describe('the run', () => {
     for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted']) for (let seed = 1; seed < 40; seed++) {
       for (const n of R.newRun(seed, strain).nodes) if (own[n.event?.id]) { expect(own[n.event.id]).toBe(strain); met.add(n.event.id); }
     }
-    expect(met.size).toBe(10);
+    expect(met.size).toBe(15);
     for (const e of EVENTS) for (const c of e.choices) if (c.effect.boon && e.strain) expect(BOON_BY_ID[c.effect.boon].strain).toBe(e.strain);
     expect(PLASMIDS.length).toBeGreaterThanOrEqual(26);
     expect(BOONS.length).toBeGreaterThanOrEqual(100);
@@ -313,9 +313,10 @@ describe('what a choice says', () => {
     const all = [...[...EVENTS, ...TALES].flatMap((e) => e.choices.map((c) => [e.id, c])), ...FEAST_BONUSES.map((c) => ['feast', c]), ...REST_CHOICES.map((c) => ['rest', c])];
     for (const [id, c] of all) {
       const e = c.effect, say = c.text.replace(/−/g, '-'), at = `${id}: ${c.text}`;
-      const nums = (x) => [x.codons, x.essence, ...Object.values(x.bonus ?? {}).map(Math.abs)].filter(Boolean);
+      const nums = (x) => [Math.abs(x.codons ?? 0), x.essence, ...Object.values(x.bonus ?? {}).map(Math.abs)].filter(Boolean);
       for (const n of [...nums(e), ...nums(e.gamble?.win ?? {}), ...nums(e.gamble?.lose ?? {}), ]) expect(say.match(/\d+/g) ?? [], at).toContain(String(n));
       if (c.cost) expect(say, `${at} (the price is on the button, after discounts)`).not.toMatch(/pay \d/i);
+      for (const x of [e, e.gamble?.win, e.gamble?.lose]) if (x?.codons < 0) expect(say, at).toContain(`lose ${-x.codons} Codons`);
       if (e.difficulty > 0) expect(say, at).toMatch(/fiercer/);
       if (e.difficulty < 0) expect(say, at).toMatch(/weak/);
       if (e.rivalBoon) expect(say, at).toMatch(new RegExp(`rivals gain ${e.rivalBoon} evolution`));
