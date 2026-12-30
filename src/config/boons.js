@@ -121,6 +121,8 @@ export const BOONS = [
   b('single_will', 'The Single Will', 'mind', 'apex', 'All units +40% health and +30% damage. -20 psyche.', 'Fewer mouths. Each one a god.', { mods: { 'unit.hp': 1.4, 'unit.dmg': 1.3 }, adds: { 'psyche.cap': -20 }, locked: 'ancestors3' }),
   b('rooted_mind', 'The Rooted Mind', 'carapace', 'apex', 'Turrets +60% damage and +30% range, organs +35% health. Units -20% speed.', 'The mountain does not go hunting.', { mods: { 'turret.dmg': 1.6, 'turret.range': 1.3, 'build.hp': 1.35, 'unit.speed': 0.8 }, locked: 'ancestors3' }),
   b('world_womb', 'World Womb', 'bloom', 'apex', 'Extraction and refining +30%. Units have -10% damage.', 'The planet itself feeds you.', { mods: { 'extract.rate': 1.3, 'refine.rate': 1.3, 'unit.dmg': 0.9 } }),
+  b('long_needle', 'The Long Needle', 'carapace', 'rare', 'Stitchers gather from 10 tiles, and need 6 lesser bodies, not 8.', 'It can thread you from across a valley.', { flags: ['needle'], strain: 'grafted' }),
+  b('spare_parts', 'Spare Parts', 'swarm', 'rare', 'With every Ravager a Stitcher sews, 2 Skitters crawl out of what was left.', 'Waste is a kind of hunger.', { flags: ['spareparts'], strain: 'grafted' }),
   // ---- second generation: replication, repair and splicing ----
   b('replication_fork', 'Replication Fork', 'swarm', 'common', 'Skitters and Quillbacks hatch 18% faster.', 'The strand opens, and there are two.', { mods: { 'hatch.t1': 0.82 } }),
   b('pack_gene', 'Pack Gene', 'swarm', 'common', 'Skitters gain +12% health and speed.', 'Inherited from something that hunted in circles.', { mods: { 'skitter.hp': 1.12, 'skitter.speed': 1.12 } }),

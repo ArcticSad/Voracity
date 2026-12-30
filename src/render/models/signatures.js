@@ -157,4 +157,33 @@ function changeling() {
   return s.build({ tris: 6500, rough: 0.22 });
 }
 
-export const SIGNATURE_BUILDERS = { cantor, sower, sower_rooted, hollow, changeling };
+// A seamstress: a stooped body under a bundle of other people's parts, two long needles, thread between them.
+function stitcher() {
+  const s = new Sculpt();
+  s.ell([-0.2, 0.62, 0], [0.32, 0.2, 0.24], { mat: MAT.flesh, anim: B });
+  s.horn([[-0.05, 0.66, 0], [0.26, 0.84, 0], [0.5, 0.72, 0]], [0.18, 0.13, 0.1], { mat: MAT.fleshT, k: 0.06, anim: B });
+  // the bundle: a sac, a plate, somebody's ribs, a skull, none of them matching
+  s.ell([-0.42, 0.92, 0.08], [0.26, 0.22, 0.22], { mat: MAT.sac, k: 0.03, anim: [1, 0, 1] });
+  s.ell([-0.16, 0.98, -0.14], [0.22, 0.15, 0.2], { mat: MAT.plate, k: 0.02, rot: [0.4, 0, 0.3], anim: [1, 0, 1] });
+  s.ell([-0.6, 0.82, -0.16], [0.17, 0.17, 0.17], { mat: MAT.flesh, k: 0.03, anim: [1, 0, 1] });
+  s.ell([-0.2, 1.08, 0.12], [0.14, 0.11, 0.11], { mat: MAT.bone, k: 0.01, anim: [1, 0, 1] });
+  for (const z of [0.08, 0.17]) s.ball([-0.08, 1.1, z], 0.028, { mat: MAT.eye, k: 0.004, anim: [1, 0, 1] });
+  for (let i = 0; i < 4; i++) s.tube([[-0.68 + i * 0.13, 0.7, 0.26], [-0.72 + i * 0.13, 1.0, 0.3], [-0.62 + i * 0.13, 1.17, 0.06]], [0.035, 0.032, 0.008], { mat: MAT.bone, mat2: MAT.boneD, from: 0.7, sides: 5, seg: 7, anim: [1, 0, 1] });
+  // thread wound round all of it
+  for (let i = 0; i < 4; i++) { const x = -0.62 + i * 0.17; s.tube(Array.from({ length: 9 }, (_, k) => { const a = k / 8 * Math.PI * 1.7 - 0.6; return [x + k * 0.012, 0.86 + Math.sin(a) * 0.29, Math.cos(a) * 0.31]; }), [0.014, 0.018, 0.014], { mat: MAT.gel, sides: 4, seg: 16, k: 0.003, anim: [1, 0, 1] }); }
+  // a narrow face with one good eye
+  s.horn([[0.46, 0.74, 0], [0.64, 0.7, 0], [0.84, 0.54, 0]], [0.12, 0.11, 0.02], { mat: MAT.chitin, k: 0.04, anim: B });
+  s.ball([0.62, 0.79, 0.07], 0.05, { mat: MAT.eye, k: 0.005, anim: B }); s.ball([0.62, 0.78, -0.08], 0.024, { mat: MAT.eye, k: 0.005, anim: B });
+  // the needles
+  for (const z of [1, -1]) {
+    s.tube([[0.22, 0.76, 0.15 * z], [0.3, 1.12, 0.42 * z], [0.66, 1.2, 0.46 * z]], [0.085, 0.065, 0.05], { mat: MAT.flesh, mat2: MAT.chitin, sides: 6, seg: 9, rib: 0.08, anim: [0, -0.8, 0] });
+    s.tube([[0.66, 1.2, 0.46 * z], [1.0, 0.82, 0.32 * z], [1.24, 0.16, 0.14 * z]], [0.055, 0.036, 0.003], { mat: MAT.boneD, mat2: MAT.bone, from: 0.2, sides: 5, seg: 10, anim: [0, -0.8, 0], animTip: [0, -1.3, 0] });
+  }
+  s.tube([[1.0, 0.82, 0.32], [0.96, 0.6, 0], [1.0, 0.82, -0.32]], [0.012, 0.014, 0.012], { mat: MAT.gel, sides: 4, seg: 10, k: 0.003, anim: [0, -0.8, 0] });
+  limb(s, [[0.1, 0.6, 0.15], [0.24, 0.62, 0.4], [0.18, 0.28, 0.46], [0.32, 0.0, 0.5]], [0.1, 0.065, 0.042, 0.012], { phase: 0 });
+  limb(s, [[-0.36, 0.58, 0.16], [-0.5, 0.68, 0.42], [-0.5, 0.28, 0.46], [-0.64, 0.0, 0.52]], [0.11, 0.075, 0.045, 0.012], { phase: Math.PI });
+  s.paint = hide(1, 0.24, 1.2);
+  return s.build({ tris: 6500, rough: 0.22 });
+}
+
+export const SIGNATURE_BUILDERS = { cantor, sower, sower_rooted, hollow, changeling, stitcher };

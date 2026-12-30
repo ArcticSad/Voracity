@@ -13,10 +13,10 @@ const creepAt = (w, x, y) => w.creep[Math.floor(y) * w.W + Math.floor(x)];
 
 describe('strain filter', () => {
   it('lets only the owning strain hatch a signature creature', () => {
-    for (const [strain, mine] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling']]) {
+    for (const [strain, mine] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling'], ['grafted', 'stitcher']]) {
       const w = make(strain);
       const den = grow(w, 'warden', 20, 8);
-      for (const kind of ['cantor', 'sower', 'hollow', 'changeling']) {
+      for (const kind of ['cantor', 'sower', 'hollow', 'changeling', 'stitcher']) {
         w.runCommand(0, { t: 'make', id: den.id, unit: null });
         w.runCommand(0, { t: 'make', id: den.id, unit: kind });
         expect(den.make).toBe(kind === mine ? kind : null);
@@ -24,7 +24,7 @@ describe('strain filter', () => {
     }
   });
   it('rolls a creature boon only for its strain', () => {
-    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten', 'rot']) {
+    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted', 'rot']) {
       const rng = mulberry32(5), seen = new Set();
       for (let i = 0; i < 1500; i++) for (const id of rollBoons(rng, { boons: [], strain }, 3)) if (BOON_BY_ID[id].strain) seen.add(BOON_BY_ID[id].strain);
       expect([...seen]).toEqual(strain === 'rot' ? [] : [strain]);
@@ -146,7 +146,7 @@ describe('determinism', () => {
   it('replays identically with all three at work', () => {
     const play = () => {
       const out = [];
-      for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling']]) {
+      for (const [strain, kind] of [['choir', 'cantor'], ['bloomkin', 'sower'], ['silence', 'hollow'], ['unwritten', 'changeling'], ['grafted', 'stitcher']]) {
         const w = make(strain, { seed: 11 });
         const mine = [at(w, 0, kind, 28, 30), at(w, 0, kind, 28, 33), at(w, 0, 'skitter', 27, 31)];
         for (let i = 0; i < 5; i++) at(w, 1, 'skitter', 36 + i, 31);

@@ -6,7 +6,7 @@ import { rollBoons } from '../src/config/boons.js';
 import { UNITS } from '../src/config/units.js';
 import { mulberry32 } from '../src/sim/util.js';
 import { layerOpts } from './duel.mjs';
-const law = process.argv[5]; const [l = 1, from = 1, games = 2] = process.argv.slice(2, 5).map(Number), o = layerOpts(l), MINE = ['choir', 'bloomkin', 'silence', 'unwritten'];
+const law = process.argv[5]; const [l = 1, from = 1, games = 2] = process.argv.slice(2, 5).map(Number), o = layerOpts(l), MINE = ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted'];
 for (let seed = from; seed < from + games; seed++) {
   const rng = mulberry32(seed), me = MINE[seed % 4], mine = { boons: [], strain: me }, theirs = { boons: [], strain: 'rot' };
   for (let i = 0; i < o.boons; i++) mine.boons.push(...rollBoons(rng, mine, 1));

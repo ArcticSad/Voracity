@@ -75,7 +75,7 @@
 /* strains */
 .screens > .screen.strains { background: radial-gradient(ellipse at 50% 30%, #2a0f18, #0a0406 74%); }
 .strains .cards { gap: 22px; }
-#vui .strain { position: relative; width: min(372px, 23.4vw); display: flex; flex-direction: column; text-align: left; border-radius: 12px; overflow: hidden; color: var(--letter); isolation: isolate;
+#vui .strain { position: relative; width: min(318px, 18.7vw); display: flex; flex-direction: column; text-align: left; border-radius: 12px; overflow: hidden; color: var(--letter); isolation: isolate;
   background: linear-gradient(180deg, color-mix(in srgb, var(--strain) 16%, var(--gel-2)), var(--gel) 85%);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--strain) 65%, #000), 0 20px 50px rgba(0,0,0,.6); transition: transform .2s cubic-bezier(.2,.8,.25,1), box-shadow .2s; }
 #vui .strain:hover:not(.locked), #vui .strain:focus-visible:not(.locked) { transform: translateY(-8px); outline: none; box-shadow: inset 0 0 0 2px var(--strain-hi), 0 0 44px color-mix(in srgb, var(--strain) 60%, #0000), 0 24px 60px rgba(0,0,0,.7); }
@@ -256,13 +256,13 @@
 .choice .returns { display: block; margin-top: 3px; font: italic 13.5px var(--serif); color: #e7a7ff; }
 .tale { align-self: center; font: italic 14px var(--serif); color: #e7a7ff; padding: 6px 13px; border: 1px dashed #8d5aa5; border-radius: 22px; background: rgba(12,5,8,.82); }
 @media (max-height: 800px) {
-  .strain .gart { height: 178px !important; } .strain .gart img { object-position: 50% 30%; }
+  .strain .gart { height: 146px !important; } .strain .gart img { object-position: 50% 30%; }
   .strains .depths { margin-top: 4px; padding: 9px 16px; } .screens > .screen.strains { gap: 8px; padding-top: 14px; padding-bottom: 8px; }
 }
 .asks p { display: flex; flex-wrap: wrap; gap: 3px 6px; font: 13.5px/1.3 var(--serif); color: #f0d9b0; } .asks span:not(:last-child)::after { content: ' ·'; color: #8a6a5a; }
 .foe-genome { display: grid; gap: 6px; } .foe-genome .lineages { flex-wrap: wrap; }
 .region { overflow-y: auto; scrollbar-width: thin; }
-.strains .cards { gap: min(22px, 1.4vw); }
+.strains .cards { gap: min(16px, .9vw); flex-wrap: nowrap; }
 .sel .stats .up dd { color: #9ff0b8; } .sel .stats .down dd { color: #f0a08f; }
 .screens > .screen.tangle { background: radial-gradient(ellipse at 50% 20%, #26101a, #090406 75%); }
 .tangled .story { max-width: 74ch; }
@@ -341,3 +341,5 @@
 #vui .mate { padding: 5px 12px; font: 15px var(--serif); color: #eadccd; background: #150b11; border: 1px solid color-mix(in srgb, var(--gene) 60%, #2a1820); border-radius: 14px; } #vui .mate:hover { background: color-mix(in srgb, var(--gene) 25%, #150b11); } #vui .mate.on { background: color-mix(in srgb, var(--gene) 60%, #150b11); color: #fff; }
 .bedding .stall-row { margin: 0; } #vui .bedding .act.primary { background: var(--oxblood-hi); border-color: #c06a50; }
 @media (prefers-reduced-motion: reduce) { .child.born { animation: none; } }
+@media (max-width: 1500px) { .strain .genome { font-size: 12px; gap: 3px 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .strain .genome > span { gap: 5px; line-height: 1.1; } .strain .genome i { flex: none; } .strain .sbody { padding-left: 14px; padding-right: 14px; } .strain .bname { font-size: 24px; } }
+@media (max-height: 800px) { .strain .gart { height: 210px; } .strain .sig { font-size: 12.5px; } }

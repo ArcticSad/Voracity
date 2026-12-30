@@ -18,6 +18,7 @@ export const UNITS = {
   sower: u({ name: 'Sower', desc: 'Leaves creep where it walks. Can root (G) into a garden that spreads creep and heals.', hp: 300, dmg: 9, range: 0.9, cd: 1.4, speed: 1.7, armor: 2, radius: 0.65, psyche: 3, sight: 8, cost: { biomass: 16, chitin: 8 }, time: 14, tier: 2, strain: 'bloomkin', roots: true }),
   hollow: u({ name: 'Hollow', desc: 'Unseen beyond 3 tiles until it strikes. Its first blow from hiding deals triple damage. Severs veins and extractors.', hp: 120, dmg: 22, range: 0.8, cd: 1.2, speed: 3.4, radius: 0.4, psyche: 3, sight: 9, cost: { biomass: 10, neurogel: 8 }, time: 13, tier: 2, strain: 'silence', stealth: true, vsSoft: 2 }),
   changeling: u({ name: 'Changeling', desc: 'Every kill adds a page: +7% health and damage each, up to 10, and it mends. When it dies, half its pages pass to the nearest Changeling within 9.', hp: 230, dmg: 21, range: 0.9, cd: 1.0, speed: 3.1, armor: 1, radius: 0.5, psyche: 3, sight: 8, cost: { biomass: 12, neurogel: 6 }, time: 12, tier: 2, strain: 'unwritten', rewrites: true }),
+  stitcher: u({ name: 'Stitcher', desc: 'Gathers the fallen of either brood within 7. From every 8 lesser bodies, or fewer great ones, it sews a Ravager.', hp: 240, dmg: 16, range: 1.1, cd: 1.1, speed: 2.7, armor: 1, radius: 0.5, psyche: 3, sight: 8, cost: { biomass: 12, neurogel: 6 }, time: 12, tier: 2, strain: 'grafted', sews: true }),
   prowler: u({ name: 'Prowler', desc: 'Lean wild hunter guarding its nest.', hp: 110, dmg: 10, range: 0.7, cd: 0.9, speed: 3.2, armor: 1, radius: 0.4, neutral: true, bounty: 10 }),
   spitjaw: u({ name: 'Spitjaw', desc: 'Wild spitter with a long throat.', hp: 130, dmg: 13, range: 5, cd: 1.4, speed: 2.4, radius: 0.45, proj: 'sting', hitsAir: true, neutral: true, bounty: 14 }),
   alpha: u({ name: 'Alpha', desc: 'Old apex of the wilds.', hp: 1100, dmg: 45, range: 1.3, cd: 1.6, speed: 2.2, armor: 4, radius: 0.95, aoe: 1.2, sight: 9, neutral: true, bounty: 120, tier: 3 }),
@@ -45,6 +46,6 @@ export const NEUTRAL_LEASH = 14;
 export const PSYCHE_BASE = 30;
 export const PSYCHE_MAX = 160;
 export const UNIT_KINDS = Object.keys(UNITS);
-export const SIGNATURE = { choir: 'cantor', bloomkin: 'sower', silence: 'hollow', unwritten: 'changeling' };
+export const SIGNATURE = { choir: 'cantor', bloomkin: 'sower', silence: 'hollow', unwritten: 'changeling', grafted: 'stitcher' };
 /** May this strain hatch this kind? Signature creatures belong to one strain. */
 export const strainAllows = (strain, kind) => !UNITS[kind]?.strain || UNITS[kind].strain === strain;

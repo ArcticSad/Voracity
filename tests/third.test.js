@@ -92,3 +92,22 @@ describe('the Errant Code', () => {
     expect(count(['choir', 'errant']) - count(['choir', 'rot'])).toBe(3);
   });
 });
+
+describe('the Grafted', () => {
+  it('takes one evolution of the rival, once a battle', () => {
+    const w = flatWorld({ hazards: false, omens: false, strains: ['grafted', 'rot'], boons: [[], ['thick_hide', 'caustic']] });
+    for (let i = 0; i < 80; i++) w.step();
+    expect(w.teams[0].boons.length).toBe(1);
+    expect(['thick_hide', 'caustic']).toContain(w.teams[0].boons[0]);
+  });
+  it('sews a Ravager from eight lesser dead of either side, and nothing is sewn twice', () => {
+    const w = flatWorld({ hazards: false, omens: false, strains: ['grafted', 'rot'] }), s = spawnUnit(w, 0, 'stitcher', 40, 40);
+    const rav = () => [...w.units.values()].filter((u) => u.kind === 'ravager' && u.team === 0);
+    for (let i = 0; i < 8; i++) { expect(rav().length).toBe(0); killUnit(w, spawnUnit(w, i % 2, 'skitter', 42, 40), null); }
+    expect(rav().length).toBe(1);
+    killUnit(w, rav()[0], null);
+    expect(s.scraps).toBe(0);
+    killUnit(w, spawnUnit(w, 1, 'skitter', 60, 40), null);
+    expect(s.scraps).toBe(0);
+  });
+});

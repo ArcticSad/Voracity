@@ -35,6 +35,7 @@ export const DEEDS = [
   deed('as_bloomkin', 'Overgrown', 'Digest it as the Bloomkin.', 3, 'carapace', ['sower', 1], (d) => digested(d) && d.run.strain === 'bloomkin'),
   deed('as_silence', 'Without a Sound', 'Digest it as the Silence.', 3, 'mind', ['hollow', 1], (d) => digested(d) && d.run.strain === 'silence'),
   deed('as_unwritten', 'Rewritten', 'Digest it as the Unwritten.', 3, 'bloom', ['changeling', 1], (d) => digested(d) && d.run.strain === 'unwritten'),
+  deed('as_grafted', 'Whose Hands Are These', 'Digest it as the Grafted.', 3, 'mind', ['stitcher', 1], (d) => digested(d) && d.run.strain === 'grafted'),
   deed('face_mirror', 'Know Thyself', 'Digest the Mirror.', 4, 'helix', ['changeling', 1], (d) => digested(d) && d.face === 'mirror'),
   deed('face_hearts', 'Four Hearts Stilled', 'Digest the Many-Hearted.', 4, 'bloom', ['heart', 3], (d) => digested(d) && d.face === 'hearts'),
   deed('bare_handed', 'Bare Handed', 'Digest it carrying no more than 2 plasmids.', 4, 'venom', ['skitter', 1], (d) => digested(d) && (d.run.plasmids ?? []).length <= 2),

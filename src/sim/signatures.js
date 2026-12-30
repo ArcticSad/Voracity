@@ -4,6 +4,7 @@ import { UNITS } from '../config/units.js';
 import { has, mul, PAGE } from './mods.js';
 import { emit } from './util.js';
 import { queryUnits, rebuildHash } from './pathing.js';
+import { spawnUnit } from './units.js';
 import { edgeDist, damageUnit, damageBuilding, isBuilding } from './combat.js';
 import { BUILDINGS } from '../config/buildings.js';
 
@@ -11,9 +12,33 @@ export const SIG = {
   song: { r: 5, refrainR: 7, atkSpeed: 1.2, speed: 1.1 },
   trail: { life: 40, perennial: 90, r: 1.15 },
   root: { time: 1.5, creepR: 5, healR: 5, heal: 5 },
+  sew: { reach: 7, far: 10, need: 8, few: 6 },
   book: { pages: 10, open: 16, heal: 0.18, reach: 9 },
   stealth: { r: 3, unheardR: 2, turretR: 6, linger: 2.5, ambush: 3, cleanCut: 4 },
 };
+
+/** What falls near a Stitcher goes into its bundle; a full bundle gets up and fights. Each body goes to the nearest one. */
+export function gather(world, dead) {
+  let best = null, bd = Infinity;
+  for (const s of world.units.values()) {
+    if (!UNITS[s.kind].sews || s.dead) continue;
+    const r = has(world.teams[s.team], 'needle') ? SIG.sew.far : SIG.sew.reach, d = Math.hypot(s.x - dead.x, s.y - dead.y);
+    if (d <= r && d < bd) { bd = d; best = s; }
+  }
+  if (!best || dead.sewn) return;
+  const team = world.teams[best.team];
+  best.scraps = (best.scraps ?? 0) + (UNITS[dead.kind].psyche || 2);
+  if (best.scraps < (has(team, 'needle') ? SIG.sew.few : SIG.sew.need)) return;
+  best.scraps = 0;
+  const rise = ['ravager', ...(has(team, 'spareparts') ? ['skitter', 'skitter'] : [])];
+  rise.forEach((kind, i) => {
+    const u = spawnUnit(world, best.team, kind, best.x + Math.cos(i * 2.1) * 1.2, best.y + Math.sin(i * 2.1) * 1.2);
+    u.sewn = true; // nothing is sewn twice
+    if (best.order.t === 'amove') u.order = { ...best.order };
+  });
+  if (team.stats) team.stats.sewn = (team.stats.sewn ?? 0) + 1;
+  emit(world, 'page', { x: best.x, y: best.y, id: best.id, pages: 1, team: best.team });
+}
 
 /** A Changeling grows by `n` pages, as far as it can hold them. */
 export function addPages(world, u, n) {

@@ -9,7 +9,7 @@ import { killBuilding } from './build.js';
 import { queryUnits, navState } from './pathing.js';
 import { spawnUnit } from './units.js';
 import { spawnProjectile } from './projectiles.js';
-import { rewrite, bequeath } from './signatures.js';
+import { rewrite, bequeath, gather } from './signatures.js';
 import { QUICKENING } from './world.js';
 
 const BCELL = 8;
@@ -185,6 +185,7 @@ export function killUnit(world, u, src) {
   emit(world, 'death', { id: u.id, kind: u.kind, a: u.a, x: u.x, y: u.y, team: u.team });
   if (team?.stats) team.stats.unitsLost = (team.stats.unitsLost ?? 0) + 1;
 
+  gather(world, u);
   if (u.team < 2 && has(team, 'ossuary') && team.pool) team.pool[RI.calcite] += 4;
   if (u.team < 2 && has(team, 'avenge')) for (const v of world.units.values()) if (v.team === u.team && Math.abs(v.x - u.x) < 4 && Math.abs(v.y - u.y) < 4) v.grief = world.time + 3;
   const killer = src && src.team !== u.team ? world.teams[src.team] : null;

@@ -413,6 +413,8 @@ const FLAGS = {
   rigor: (make, T) => { const w = make(); return throe(w, T).heart.clenchUntil; },
   stillbirth: (make, T) => { const w = make(); return -throe(w, 1 - T).health; },
   midwife: (make, T) => { const w = make(); return -throe(w, 1 - T).born; },
+  needle: (make, T) => { const w = make(); solo(w, T, 'stitcher', 30, 30); for (let i = 0; i < 6; i++) killUnit(w, solo(w, 1 - T, 'skitter', 39, 30), null); return w.teams[T].stats.sewn ?? 0; },
+  spareparts: (make, T) => { const w = make(); solo(w, T, 'stitcher', 30, 30); for (let i = 0; i < 8; i++) killUnit(w, solo(w, 1 - T, 'skitter', 32, 30), null); return [...w.units.values()].filter((u) => u.team === T).length; },
   openbook: (make, T) => { const w = make(), u = solo(w, T, 'changeling', 30, 30); for (let i = 0; i < 20; i++) killUnit(w, solo(w, 1 - T, 'skitter', 31, 30), u); return u.pages; },
   testament: (make, T) => { const w = make(), u = solo(w, T, 'changeling', 30, 30), kin = solo(w, T, 'changeling', 32, 30); u.pages = 6; killUnit(w, u, null); return kin.pages ?? 0; },
   menagerie: (make, T) => firstHit(() => { const w = make(); w.teams[T].plasmids.push('one', 'two'); recompute(w, T); return w; }, T, 'ravager'),

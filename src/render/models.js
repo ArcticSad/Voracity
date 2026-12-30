@@ -21,6 +21,7 @@ export const UNIT_LOOK = {
   sower: { scale: 0.95, neck: 0.4, gait: [0.146, 0.09, 0.14, 0.0] },
   sower_rooted: { scale: 0.95, neck: 9, gait: [0.0, 0.0, 0.0, 0.0] },
   hollow: { scale: 1.0, neck: 0.28, gait: [0.26, 0.17, 0.3, 0.0] },
+  stitcher: { scale: 1.0, neck: 0.4, gait: [0.23, 0.165, 0.32, 0.0] },
   changeling: { scale: 1.0, neck: 0.4, gait: [0.23, 0.165, 0.32, 0.0] },
   prowler: { scale: 0.95, neck: 0.3, gait: [0.227, 0.165, 0.267, 0.0] },
   spitjaw: { scale: 0.95, neck: 0.3, gait: [0.227, 0.165, -0.12, 0.0] },

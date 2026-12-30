@@ -4,7 +4,7 @@ A roguelike real-time strategy game about a living factory. You are a hivemind o
 
 Cross the planet front by front: take a rival's region, then choose where to go next.
 
-- **Four strains.** The Choir, the Bloomkin, the Silence and the Unwritten, each with a creature only it can hatch.
+- **Five strains.** The Choir, the Bloomkin, the Silence, the Unwritten and the Grafted, each with a creature only it can hatch.
 - **Evolutions** belong to six lineages. Three of a lineage express a trait, six express a second, and two deep lineages
   can meet in a Chimera. You evolve by sating Hungers in battle; which Hungers depends on the region.
 - **Between battles** there are Gene Markets, splicing pools, vaults, dormancies, tangled strands to mend and strange

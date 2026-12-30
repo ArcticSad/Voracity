@@ -53,6 +53,13 @@ export function stepMilestones(world) {
       const from = (world.teams[1 - team.id]?.boons ?? []).filter((id) => own(id) < (BOON_BY_ID[id]?.max ?? 0));
       if (from.length) take(world, team, from[Math.floor(world.rng() * from.length)]);
     }
+    if (has(team, 'grafted') && !team.graft) {
+      team.graft = true;
+      const own = (id) => team.boons.filter((x) => x === id).length;
+      const from = (world.teams[1 - team.id]?.boons ?? []).filter((id) => BOON_BY_ID[id] && !BOON_BY_ID[id].strain && own(id) < BOON_BY_ID[id].max);
+      const id = from.length ? from[Math.floor(world.rng() * from.length)] : rollBoons(world.rng, team, 1, (x) => x.rarity === 'common')[0];
+      if (id) take(world, team, id);
+    }
     if (has(team, 'errant') && world.time >= ERRANT_EVERY * ((team.erred ?? 0) + 1)) {
       team.erred = (team.erred ?? 0) + 1;
       offerPick(world, team);

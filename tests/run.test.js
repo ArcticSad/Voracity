@@ -37,7 +37,7 @@ describe('the run', () => {
 
   it('can be walked from birth to the First Hunger with any choices, and never goes broke or stuck', () => {
     for (let seed = 1; seed < 150; seed++) {
-      let run = R.newRun(seed, ['choir', 'bloomkin', 'silence', 'unwritten'][seed % 4]);
+      let run = R.newRun(seed, ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted'][seed % 5]);
       let r = seed * 7;
       const rnd = (n) => (r = (r * 48271) % 2147483647) % n;
       let steps = 0;
@@ -98,10 +98,10 @@ describe('the run', () => {
     expect(new Set(EVENTS.map((e) => e.id)).size).toBe(EVENTS.length);
     for (const e of EVENTS) expect(e.choices.some((c) => !c.cost && !c.needs)).toBe(true);
     const own = Object.fromEntries(EVENTS.filter((e) => e.strain).map((e) => [e.id, e.strain])), met = new Set();
-    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten']) for (let seed = 1; seed < 40; seed++) {
+    for (const strain of ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted']) for (let seed = 1; seed < 40; seed++) {
       for (const n of R.newRun(seed, strain).nodes) if (own[n.event?.id]) { expect(own[n.event.id]).toBe(strain); met.add(n.event.id); }
     }
-    expect(met.size).toBe(8);
+    expect(met.size).toBe(10);
     for (const e of EVENTS) for (const c of e.choices) if (c.effect.boon && e.strain) expect(BOON_BY_ID[c.effect.boon].strain).toBe(e.strain);
     expect(PLASMIDS.length).toBeGreaterThanOrEqual(26);
     expect(BOONS.length).toBeGreaterThanOrEqual(100);

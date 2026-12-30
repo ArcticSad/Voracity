@@ -15,6 +15,9 @@ export const STRAINS = {
   unwritten: s('unwritten', 'The Unwritten', 'Nothing Is Final', '#1fae86', '#a6ffe0', '#15574a',
     'Bodies start with 12% less health, then gain 0.8% health and damage for every evolution you carry. One more reroll in each battle.',
     { player: true, rerolls: 1, flags: ['unwritten'], signature: 'Changeling: every kill rewrites it larger and stronger, and what it learned outlives it.', mods: { 'unit.hp': 0.88, 'refine.rate': 1.08 } }),
+  grafted: s('grafted', 'The Grafted', 'Made of Everyone Else', '#3a63c8', '#b4ccff', '#1f356e',
+    'Every battle begins with one of the rival\'s evolutions already yours, to keep. Bodies have 7% less health and take 8% longer to hatch.',
+    { player: true, flags: ['grafted'], signature: 'Stitcher: sews the fallen of either brood into new Ravagers.', mods: { 'unit.hp': 0.93, 'hatch.time': 1.08 } }),
   rot: s('rot', 'The Rot Concord', 'Everything Returns', '#7c9a2e', '#d4f26a', '#44521d',
     'Drowns its prey in bodies.',
     { mods: { 'hatch.time': 0.9, 'skitter.hp': 1.1 }, ai: { aggression: 0.8, expand: 0.6, tech: 0.3, air: 0.1, turtle: 0.1 } }),
@@ -31,7 +34,7 @@ export const STRAINS = {
     'The oldest mind on Voracity. It wants everything.',
     { boss: true, mods: { 'unit.hp': 1.1, 'unit.dmg': 1.1, 'extract.rate': 1.15 }, adds: { 'psyche.cap': 20 }, ai: { aggression: 0.75, expand: 0.8, tech: 0.9, air: 0.5, turtle: 0.4 } }),
 };
-export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten'];
+export const PLAYER_STRAINS = ['choir', 'bloomkin', 'silence', 'unwritten', 'grafted'];
 export const RIVAL_STRAINS = ['rot', 'glass', 'pale', 'errant'];
 /** Seconds between the Errant Code's mutations. */
 export const ERRANT_EVERY = 180;

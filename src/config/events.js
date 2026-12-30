@@ -209,6 +209,16 @@ export const EVENTS = [
     c('Copy its best page. Copy one of your evolutions.', { splice: 'copy' }, { needs: 1, cost: 30 }),
     c('Forgive it. Gain a common evolution and 2 essence.', { common: 1, essence: 2 }))),
 
+  only('grafted', e('own_hand', 'worm', 'A Hand You Do Not Remember', 'It is sewn on very neatly. It has been writing to somebody.',
+    c('Let it finish the letter. Gain The Long Needle.', { boon: 'long_needle' }, { cost: 45 }),
+    c('Read what it wrote. Choose one of three evolutions.', { pick: { what: 'boon' } }, { cost: 30 }),
+    c('Give it back. Remove one evolution, gain 50 Codons.', { splice: 'excise', codons: 50 }, { needs: 1 }),
+    c('Hold it for a while. Gain 2 essence.', { essence: 2 }))),
+  only('grafted', e('the_donors', 'feast', 'The Donors', 'They have come to ask after their parts. They are not angry. They would like to see how the legs are doing.',
+    c('Show them. Gain Spare Parts; lose 60 biomass at each battle start.', { boon: 'spare_parts', bonus: { biomass: -60 } }),
+    c('Return the oldest piece. Lose a random evolution, gain a rare one.', { lose: 1, rare: 1 }, { needs: 1 }),
+    c('Offer them a place. Gain a common evolution and a vial.', { common: 1, vials: 1 }))),
+
   // ---------- of Hearts, and the ground ----------
   e('stopped_heart', 'feast', 'A Heart, Stopped', 'It clenched, and never opened. There are things alive in there. You can hear them being patient.',
     c('Cut it open. Gain Stillbirth.', { boon: 'stillbirth' }, { cost: 50 }),

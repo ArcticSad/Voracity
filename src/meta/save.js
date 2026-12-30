@@ -114,6 +114,7 @@ export function unlockedStrains(meta = loadMeta()) {
   if (meta.regions >= 2 || bought.includes('bloomkin')) out.push('bloomkin');
   if (meta.wins >= 1 || meta.bestLayer >= 4 || bought.includes('silence')) out.push('silence');
   if (meta.wins >= 1 || bought.includes('unwritten')) out.push('unwritten');
+  if (meta.deeds?.includes('champion')) out.push('grafted');
   return out;
 }
 
