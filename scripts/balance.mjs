@@ -9,7 +9,7 @@ const mine = ['choir', 'bloomkin', 'silence', 'unwritten'], theirs = ['rot', 'gl
 const jobs = layers.flatMap((l) => Array.from({ length: games }, (_, i) => ({ l, seed: from + i + l * 100, i })));
 const out = [];
 const one = (j) => new Promise((ok) => {
-  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, ...(process.argv.includes('--lords') ? ['--lords'] : []), '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 4], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
+  const p = spawn(process.execPath, [script, '--seeds', j.seed, '--layer', j.l, ...(arg('law', '') ? ['--law', arg('law', '')] : []), ...(process.argv.includes('--lords') ? ['--lords'] : []), '--proxy', '--json', '--minutes', arg('minutes', 36), '--a', mine[j.i % 4], '--b', j.l === 5 ? 'hunger' : theirs[(j.i + j.l) % 3], '--biome', biomes[(j.i + j.l) % 5]].map(String));
   let s = '', err = '';
   p.stdout.on('data', (d) => (s += d)); p.stderr.on('data', (d) => (err += d));
   p.on('close', () => { try { out.push({ l: j.l, ...JSON.parse(s) }); } catch { console.log('failed', j, err.slice(0, 300)); } ok(); });

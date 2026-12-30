@@ -1,4 +1,5 @@
 // Full-screen pages: title, strains, planet atlas, events, results, pause, settings, codex.
+import { CHAMPIONS } from '../config/champions.js';
 import { el, btn, text, fmtTime, cap } from './dom.js';
 import { RULE } from './wither.js';
 import { autoScale } from './ui.js';
@@ -585,6 +586,7 @@ export function createScreens(game, ui) {
       ['Laws of the ground', 'Some regions have a law of their own, written on the planet map. It binds both broods alike, so choose the ground that suits what you have become.'],
       ['Throes', `Twice as it fails, and three times in the deeper regions, a Heart clenches shut for ${THROES.clench} seconds, stuns what is near it and births a last brood to match your army. Yours does the same for you. Keep something back.`],
       ['Tangled strands', 'A gene in the wrong order. Choose two segments and everything between them turns around. The fewer turns you need to mend it, the better what it reads as.'],
+      ['Champions', 'Every entrenched rival has one, and later some others do too: a single named body, sent for your Heart about nine minutes in. The planet map names it. Killing it pays 40 Codons and a choice of evolution. ' + CHAMPIONS.map((c) => `${c.name}: ${c.desc}`).join(' ')],
       ['Crossing beds', 'Lay two of your evolutions down together. Both are spent, and one of the four children in the square is born: a rare one after either parent, something of both, or two plain ones. For Codons you can rule one out first.'],
       ['Echoing halls', 'Twelve cells, six things, each said twice. Open two at a time: if they are the same, it is yours. You have seven tries and your own memory.'],
       ['The three faces', 'The First Hunger wears one of three faces, and the planet map says which from your first step. ' + Object.values(FACES).map((f) => `${f.name}: ${f.desc}`).join(' ')],

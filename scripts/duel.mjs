@@ -39,7 +39,7 @@ export function duel({ seed = 1, biome = 'dunes', size = 112, a = 'choir', b = '
   };
   const ais = [];
   const aiFactory = (world, id) => { const ai = createAI(world, id, { difficulty: skill[id], rush: rush && id === 0 ? 210 : 0, proxy: proxy && id === 0 }); ais[id] = ai; return ai; };
-  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, champion: process.argv.includes('--lords') && !boss ? { id: CHAMPIONS[seed % CHAMPIONS.length].id, front: Number(process.argv[process.argv.indexOf('--layer') + 1]) || 1 } : null, boss, face: face ?? ['maw', 'mirror', 'hearts'][seed % 3],
+  const world = new World({ seed, biome, size, strains: [a, b], aiTeams: [0, 1], difficulty: skill[1], skill: proxy ? [9, skill[1]] : skill, aiFactory, law: process.argv.includes('--law') ? process.argv[process.argv.indexOf('--law') + 1] : null, champion: process.argv.includes('--lords') && !boss ? { id: CHAMPIONS[seed % CHAMPIONS.length].id, front: Number(process.argv[process.argv.indexOf('--layer') + 1]) || 1 } : null, boss, face: face ?? ['maw', 'mirror', 'hearts'][seed % 3],
     boons: [evolve(seed * 31 + 5, a, boons), evolve(seed * 53 + 11, b, boonsB)], start: { biomass: 220, calcite: 80 } });
 
   // time each AI without touching the sim

@@ -13,5 +13,10 @@ export const LAWS = [
   law('blood_price', 'The Blood Price', 'Every kill pays its brood 2 biomass.', { flags: ['bloodtithe'] }),
   law('restless', 'Restless Ground', 'The hazard of this place comes twice as often.', { restless: 2 }),
   law('stone', 'Stone Ground', 'All bodies have 2 more armour.', { adds: { 'unit.armor': 2 } }),
+  law('gentle', 'Kind Ground', 'Bodies regrow 2% health a second after 5 seconds without fighting.', { flags: ['regrowth'] }),
+  law('sharp', 'Sharp Ground', 'All bodies deal 25% more damage and have 10% less health.', { mods: { 'unit.dmg': 1.25, 'unit.hp': 0.9 } }),
+  law('homeland', 'Every Hill a Home', 'Creep reaches 30% farther, and bodies deal 15% more damage standing on their own.', { mods: { 'creep.radius': 1.3 }, flags: ['homecreep'] }),
+  law('hot_ash', 'A Short Fuse', 'Skitters of both broods burst when they die.', { flags: ['volatile'] }),
+  law('early', 'An Early Spring', 'Refining is 35% faster, and Tier II bodies hatch 20% faster.', { mods: { 'refine.rate': 1.35, 'hatch.t2': 0.8 } }),
 ];
 export const LAW_BY_ID = Object.fromEntries(LAWS.map((l) => [l.id, l]));
